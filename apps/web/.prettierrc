@@ -1,0 +1,12 @@
+{
+	"semi": true,
+	"singleQuote": true,
+	"tabWidth": 4,
+	"useTabs": true,
+	"printWidth": 100,
+	"trailingComma": "all",
+	"bracketSameLine": false,
+	"vueIndentScriptAndStyle": true,
+	"plugins": ["prettier-plugin-organize-imports", "prettier-plugin-tailwindcss"],
+	"tailwindStylesheet": "./app/assets/css/main.css"
+}

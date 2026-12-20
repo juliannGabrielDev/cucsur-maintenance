@@ -1,0 +1,15 @@
+{
+  "name": "cucsur-maintenance",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "turbo run dev --env-mode=loose",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e --env-mode=loose",
+    "check:workspace": "turbo run build test dev --dry"
+  },
+  "devDependencies": {
+    "turbo": "2.11.17"
+  }
+}

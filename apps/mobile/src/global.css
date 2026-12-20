@@ -1,0 +1,172 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+@theme {
+	--font-super: Alan-Sans-ExtraBold;
+	--font-super-black: Alan-Sans-Black;
+	--font-sans: Inter-Regular;
+	--font-sans-italic: Inter-Regular-Italic;
+	--font-sans-medium: Inter-Medium;
+	--font-sans-semibold: Inter-SemiBold;
+	--font-sans-bold: Inter-Bold;
+	--font-display: Poppins-Regular;
+	--font-display-medium: Poppins-Medium;
+	--font-display-semibold: Poppins-SemiBold;
+	--font-display-bold: Poppins-Bold;
+	--font-display-black: Poppins-Black;
+
+	/* Colors */
+	--color-primary: var(--color-blue-500);
+	--color-secondary: #ff9f1c;
+	--color-danger: #ff6b6b;
+	--color-brutalist-blue: var(--color-blue-500);
+	--color-brutalist-green: #55db9c;
+	--color-brutalist-red: #ff6b6b;
+	--color-brutalist-yellow: #ffde59;
+	--color-brutalist-teal: #2dd4bf;
+	--color-brutalist-purple: #545aff;
+	--color-brutalist-cyan: #00e0c6;
+	--color-brutalist-orange: #ff9f1c;
+	--color-brutalist-pink: #ff6b9d;
+}
+
+@layer theme {
+	:root {
+		@variant light {
+			/* Colors */
+			--color-dot: rgba(0, 0, 0, 0.35);
+			/* Shadow */
+			--color-shadow: var(--color-black);
+
+			/* NEW COLORS ==================================================================== */
+			--color-surface-field-focus: #eff6ff;
+			--color-divider: var(--color-zinc-200);
+
+			--color-surface-dim: var(--color-white);
+			--color-surface: var(--color-zinc-100);
+			--color-surface-bright: var(--color-white);
+
+			--color-surface-container-low: var(--color-white);
+			--color-inverse-surface-container-low: var(--color-zinc-950);
+			--color-surface-container: var(--color-white);
+			--color-sc-hover: var(
+				--color-zinc-100
+			); /* surface container hover */
+			--color-inverse-surface-container: #101013;
+			--color-surface-container-high: var(--color-zinc-50);
+			--color-sch-hover: var(
+				--color-zinc-100
+			); /* surface container high hover */
+			--color-inverse-surface-container-high: var(--color-zinc-900);
+			--color-surface-container-highest: var(--color-zinc-200);
+
+			--color-on-surface: var(--color-zinc-800);
+			--color-inverse-on-surface: var(--color-zinc-100);
+			--color-on-surface-variant: var(--color-zinc-600);
+
+			--color-outline: var(--color-zinc-950); /* borders */
+			--color-outline-variant: var(--color-zinc-400);
+			--color-shadow: var(--color-zinc-700);
+			--color-dot: rgba(0, 0, 0, 0.3);
+		}
+
+		@variant dark {
+			/* Colors */
+			--color-dot: rgba(255, 255, 255, 0.15);
+			/* Shadow */
+			--color-shadow: var(--color-zinc-300);
+
+			/* NEW COLORS ==================================================================== */
+			--color-surface-field-focus: #1d1d1e;
+			--color-divider: var(--color-zinc-800);
+
+			--color-surface-dim: var(--color-zinc-950);
+			--color-surface: var(--color-zinc-900);
+			--color-surface-bright: var(--color-zinc-900);
+
+			--color-surface-container-low: var(--color-zinc-950);
+			--color-inverse-surface-container-low: var(--color-white);
+			--color-surface-container: #101013;
+			--color-sc-hover: var(--color-zinc-900);
+			--color-inverse-surface-container: var(--color-white);
+			--color-surface-container-high: var(--color-zinc-900);
+			--color-sch-hover: var(--color-zinc-800);
+			--color-inverse-surface-container-high: var(--color-zinc-50);
+			--color-surface-container-highest: var(--color-zinc-800);
+
+			--color-on-surface: var(--color-zinc-100);
+			--color-inverse-on-surface: var(--color-zinc-800);
+			--color-on-surface-variant: var(--color-zinc-300);
+
+			--color-outline: var(--color-zinc-50);
+			--color-outline-variant: var(--color-zinc-500);
+			--color-shadow: var(--color-zinc-300);
+			--color-dot: rgba(255, 255, 255, 0.15);
+		}
+	}
+}
+
+@layer base {
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		@apply font-bold;
+	}
+
+	h1 {
+		@apply text-4xl;
+		font-family: var(--font-super);
+	}
+	h2 {
+		@apply text-3xl;
+	}
+	h3 {
+		@apply text-2xl;
+	}
+	h4 {
+		@apply text-xl;
+	}
+	h5 {
+		@apply text-lg;
+	}
+	h6 {
+		@apply text-base;
+	}
+}
+
+/* Card */
+.card {
+	@apply bg-surface-container rounded-3xl p-4 shadow-sm;
+}
+
+/*
+Tag
+- StyledText caption, font-sans-semibold
+*/
+.tag {
+	@apply border-outline inline-flex flex-row items-center gap-1.5 rounded-lg border-2 px-2.5 py-0.5 text-xs font-bold shadow-[1px_1px_0px_0px_var(--color-shadow)];
+}
+
+.shadow-brutalist-1 {
+	@apply shadow-[1px_1px_0px_0px_var(--color-shadow)];
+}
+.shadow-brutalist-2 {
+	@apply shadow-[2px_2px_0px_0px_var(--color-shadow)];
+}
+.shadow-brutalist-3 {
+	@apply shadow-[3px_3px_0px_0px_var(--color-shadow)];
+}
+.shadow-brutalist-4 {
+	@apply shadow-[4px_4px_0px_0px_var(--color-shadow)];
+}
+
+/* dividers */
+.divider {
+	@apply h-px w-full bg-zinc-200 dark:bg-zinc-800;
+}
+.divider-dashed {
+	@apply h-px w-full border-t-2 border-dashed border-zinc-400 dark:border-zinc-600;
+}

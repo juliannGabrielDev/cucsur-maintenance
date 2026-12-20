@@ -1,0 +1,242 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Role {
+  MEMBER // Alumno, docente, administrativo
+  DEPARTMENT_HEAD // Jefe / coordinador de departamento
+  TECHNICIAN // Técnico especialista
+  MANAGER // Encargado de servicios generales
+}
+
+enum AccessCodeRole {
+  DEPARTMENT_HEAD
+  TECHNICIAN
+}
+
+enum ReportType {
+  FAULT // Falla de mantenimiento → pasa por jefe
+  SERVICE_REQUEST // Solicitud de servicio → directo al encargado
+}
+
+enum ReportStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+// Lo que el afectado siente/percibe. Un campo de opción simple (ej. "¿Esta falla impide las actividades normales?").
+enum ImpactLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum Priority {
+  LOW // Sin departamento asignado — automático
+  NORMAL
+  HIGH
+  URGENT
+}
+
+// ============================================================
+// MODELOS
+// ============================================================
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(MEMBER)
+  isActive  Boolean  @default(true)
+  avatar    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relación con departamento (null si aún no asignado)
+  departmentId String?
+  department   Department? @relation("DepartmentMembers", fields: [departmentId], references: [id])
+
+  // Solo aplica si role == DEPARTMENT_HEAD
+  headedDepartments Department[] @relation("DepartmentHead")
+
+  // Solo aplica si role == TECHNICIAN
+  specialties String[] @default([])
+
+  // Reportes creados por este usuario
+  reportsCreated Report[] @relation("ReportCreator")
+
+  // Tareas asignadas (solo técnicos)
+  assignedReports Report[] @relation("ReportAssignee")
+
+  // Historial de acciones sobre reportes
+  statusHistory ReportStatusHistory[]
+
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+
+  accessCodeId String?
+  accessCode   AccessCode? @relation("UserAccessCode", fields: [accessCodeId], references: [id])
+  workLogs     WorkLog[]
+
+  @@map("users")
+}
+
+model Department {
+  id   String @id @default(nanoid())
+  name String @unique
+
+  requiresApproval Boolean @default(true)
+  isPublic         Boolean @default(true)
+  enrollmentCode   String? @unique
+  bannerId         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  headUserId String?
+  head       User?   @relation("DepartmentHead", fields: [headUserId], references: [id])
+
+  members     User[]       @relation("DepartmentMembers")
+  reports     Report[]
+  accessCodes AccessCode[]
+
+  @@index([headUserId])
+  @@map("departments")
+}
+
+model Report {
+  id           String     @id @default(cuid())
+  type         ReportType
+  category     String
+  subject      String
+  sede         String
+  location     String
+  description  String
+  evidenceUrls String[]
+
+  status   ReportStatus @default(PENDING_APPROVAL)
+  priority Priority     @default(NORMAL)
+  impact   ImpactLevel  @default(LOW)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  slaDeadline DateTime?
+  createdById String
+  createdBy   User      @relation("ReportCreator", fields: [createdById], references: [id])
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+
+  assignedToId String?
+  assignedTo   User?   @relation("ReportAssignee", fields: [assignedToId], references: [id])
+
+  statusHistory ReportStatusHistory[]
+
+  notifications Notification[]
+  workLogs      WorkLog[]
+
+  @@index([status, slaDeadline])
+  @@index([type, category])
+  @@map("reports")
+}
+
+model ReportStatusHistory {
+  id        String       @id @default(cuid())
+  status    ReportStatus
+  comment   String?
+  createdAt DateTime     @default(now())
+
+  reportId String
+  report   Report @relation(fields: [reportId], references: [id])
+
+  changedById String?
+  changedBy   User?   @relation(fields: [changedById], references: [id])
+
+  @@map("report_status_history")
+}
+
+model WorkLog {
+  id        String   @id @default(cuid())
+  comment   String
+  createdAt DateTime @default(now())
+
+  reportId String
+  report   Report @relation(fields: [reportId], references: [id])
+
+  technicianId String
+  technician   User   @relation(fields: [technicianId], references: [id])
+
+  @@map("work_logs")
+}
+
+// Códigos de acceso para registrar técnicos y jefes de departamento
+model AccessCode {
+  id          String         @id @default(cuid())
+  code        String         @unique @default(cuid())
+  role        AccessCodeRole
+  maxUses     Int            @default(1) // Cuántas veces se puede usar este código (ej. para crear 1 jefe o 1 técnico)
+  currentUses Int            @default(0) // Cuántas veces se ha usado ya
+
+  // Si el Encargado crea un código para un Jefe, lo pre-vincula a su departamento aquí
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+
+  createdAt DateTime @default(now())
+  expiresAt DateTime // El encargado define cuándo vence
+
+  users User[] @relation("UserAccessCode")
+
+  @@map("access_codes")
+}
+
+// Notificaciones en tiempo real para cada usuario
+model Notification {
+  id        String   @id @default(cuid())
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  // Reporte relacionado (opcional)
+  reportId String?
+  report   Report? @relation(fields: [reportId], references: [id])
+
+  @@map("notifications")
+}
+
+// Suscripciones de navegadores para Web Push
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+

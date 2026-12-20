@@ -1,0 +1,193 @@
+<script setup lang="ts">
+	import { Icon } from '@iconify/vue';
+	import { onClickOutside } from '@vueuse/core';
+
+	const { homeHref, notificationsHref, profileHref } = defineProps<{
+		homeHref: string;
+		notificationsHref: string;
+		profileHref: string;
+	}>();
+
+	const colorMode = useColorMode();
+
+	const mobileMenuOpen = ref(false);
+
+	const settingsOpen = ref(false);
+	const settingsRef = ref<HTMLElement | null>(null);
+	onClickOutside(settingsRef, () => {
+		settingsOpen.value = false;
+		confirmingLogout.value = false;
+	});
+
+	const authStore = useAuthStore();
+
+	const confirmingLogout = ref(false);
+
+	function toggleSettings() {
+		settingsOpen.value = !settingsOpen.value;
+		if (!settingsOpen.value) confirmingLogout.value = false;
+	}
+
+	function handleLogoutClick() {
+		if (confirmingLogout.value) {
+			confirmingLogout.value = false;
+			authStore.clearSession();
+			navigateTo('/auth/login');
+		} else {
+			confirmingLogout.value = true;
+		}
+	}
+</script>
+
+<template>
+	<div class="navbar">
+		<div class="navbar__logo-container shadow-low">
+			<NuxtLink :to="homeHref">
+				<img
+					src="~/assets/images/logo.png"
+					class="navbar__logo"
+					alt="CUCSur"
+					width="44px"
+					height="44px"
+				/>
+				<span class="sr-only">CUCSur Sistema de Reportes de Mantenimiento</span>
+			</NuxtLink>
+			<button @click="mobileMenuOpen = !mobileMenuOpen" class="navbar__mobile-menu-button">
+				<Icon
+					v-if="mobileMenuOpen"
+					icon="ion:close"
+					class="navbar__mobile-menu-button-icon"
+				/>
+				<svg v-else viewBox="0 0 24 24" class="navbar__mobile-menu-button-icon">
+					<path
+						fill="currentColor"
+						d="M22 13c0 1.11-.89 2-2 2H4a2 2 0 1 1 0-4h9l2.5 2 2.5-2h2a2 2 0 0 1 2 2M12 3C3 3 3 9 3 9h18s0-6-9-6M3 18c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3v-1H3z"
+					/>
+				</svg>
+				<span class="sr-only">{{ mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú' }}</span>
+			</button>
+		</div>
+		<nav class="navbar__links text-caption shadow-low">
+			<ul class="flex gap-2">
+				<slot />
+			</ul>
+		</nav>
+		<div class="navbar__buttons-group shadow-low">
+			<a :href="notificationsHref" class="btn btn--secondary btn--square">
+				<Icon icon="ion:notifications" />
+				<span class="sr-only">Notificaciones</span>
+			</a>
+			<div ref="settingsRef" class="relative">
+				<button class="btn btn--square" @click="toggleSettings">
+					<Icon icon="ion:settings-sharp" />
+					<span class="sr-only">Configuración</span>
+				</button>
+				<Transition
+					enter-active-class="transition-all duration-150 ease-out"
+					enter-from-class="opacity-0 translate-y-1"
+					leave-active-class="transition-all duration-100 ease-in"
+					leave-to-class="opacity-0 translate-y-1"
+				>
+					<div v-if="settingsOpen" class="settings-menu shadow-low">
+						<a :href="profileHref" class="settings-menu__item">
+							<Icon icon="ion:person-circle-outline" :width="18" :height="18" />
+							Mi perfil
+						</a>
+						<div class="settings-menu__divider" />
+						<div class="settings-menu__item settings-menu__item--no-hover">
+							<Icon icon="ion:contrast-outline" :width="18" :height="18" />
+							<select v-model="colorMode.preference" class="select flex-1">
+								<option value="light">Claro</option>
+								<option value="dark">Oscuro</option>
+								<option value="system">Sistema</option>
+							</select>
+						</div>
+						<div class="mt-6 w-full py-2 pr-4 pl-3">
+							<button
+								class="btn w-full text-sm uppercase"
+								:class="
+									confirmingLogout
+										? 'bg-brutalist-green text-zinc-900'
+										: 'btn--danger'
+								"
+								:title="
+									confirmingLogout
+										? 'Confirmar cierre de sesión'
+										: 'Cerrar sesión'
+								"
+								@click="handleLogoutClick"
+							>
+								{{ confirmingLogout ? '¿Seguro?' : 'Cerrar Sesión' }}
+							</button>
+						</div>
+					</div>
+				</Transition>
+			</div>
+		</div>
+	</div>
+
+	<!-- Menú móvil -->
+	<Transition
+		enter-active-class="transition-transform duration-300 ease-out"
+		enter-from-class="-translate-x-full"
+		leave-active-class="transition-transform duration-200 ease-in"
+		leave-to-class="-translate-x-full"
+	>
+		<div v-if="mobileMenuOpen" class="mobile-menu">
+			<nav>
+				<ul class="mobile-menu__links" @click="mobileMenuOpen = false">
+					<slot />
+				</ul>
+			</nav>
+		</div>
+	</Transition>
+</template>
+
+<style scoped>
+	@reference "@/assets/css/main.css";
+
+	.navbar {
+		@apply sticky top-0 z-200 flex w-full justify-between px-2 pt-2 select-none;
+	}
+	.navbar__mobile-menu-button {
+		@apply block cursor-pointer lg:hidden;
+	}
+	.navbar__mobile-menu-button-icon {
+		@apply size-8 text-on-surface-variant;
+	}
+	.navbar__logo-container {
+		@apply flex w-fit cursor-pointer items-center gap-2 rounded-[20px] bg-surface-container p-2;
+	}
+	.navbar__logo {
+		@apply aspect-square rounded-xl;
+	}
+	.navbar__links {
+		@apply absolute top-2 left-1/2 hidden h-fit -translate-x-1/2 rounded-[20px] bg-surface-container px-2 py-2 lg:block;
+	}
+	.navbar__buttons-group {
+		@apply flex h-fit w-fit gap-2 rounded-[20px] bg-surface-container pt-2 pr-3 pb-3 pl-2;
+	}
+
+	.settings-menu {
+		@apply absolute top-[130%] -right-3 mt-2 flex w-52 flex-col overflow-hidden rounded-[20px] bg-surface-container py-1;
+	}
+	.settings-menu__item {
+		@apply flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium text-on-surface transition-colors duration-100 hover:bg-sc-hover;
+	}
+	.settings-menu__item--no-hover {
+		@apply cursor-default hover:bg-transparent;
+	}
+	.settings-menu__divider {
+		@apply my-1 border-t border-outline-variant;
+	}
+
+	.mobile-menu {
+		@apply fixed inset-0 z-190 flex flex-col items-center justify-center bg-surface-bright lg:hidden;
+	}
+	.mobile-menu nav {
+		@apply w-full max-w-xs px-10;
+	}
+	.mobile-menu__links {
+		@apply flex flex-col gap-6 font-display text-2xl underline;
+	}
+</style>

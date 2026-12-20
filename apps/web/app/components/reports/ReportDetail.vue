@@ -1,0 +1,1642 @@
+<script setup lang="ts">
+	import { Icon } from '@iconify/vue';
+	import { useEventListener } from '@vueuse/core';
+	import { useRoute, useRouter } from 'vue-router';
+	import { formatDateShort } from '~/lib/utils';
+	import { useAuthStore } from '~/stores/auth';
+	import type { ApiReport } from '~/types/api';
+	import {
+		ImpactLevel,
+		ReportStatus,
+		ReportType,
+		Role,
+		TechnicianSpecialty,
+	} from '~/types/domain.types';
+	import {
+		CAMPUS_LABELS,
+		getCategoryConfig,
+		IMPACT_LABELS,
+		STATUS_LABELS,
+	} from '~/utils/labels';
+
+	useHead({ title: 'Detalles del Reporte' });
+
+	const route = useRoute();
+	const { id } = route.params;
+	const { $api } = useNuxtApp();
+	const authStore = useAuthStore();
+
+	const {
+		data: report,
+		pending,
+		error,
+	} = await useAsyncData<ApiReport>(`report-detail-${id}`, () => $api(`/reports/${id}/view`));
+
+	const activeNavbarHrefOverride = useState<string | null>(
+		'active-navbar-href-override',
+		() => null,
+	);
+	activeNavbarHrefOverride.value = null;
+
+	watch(
+		() => report.value,
+		(newReport) => {
+			if (newReport && route.path.startsWith('/manager')) {
+				activeNavbarHrefOverride.value =
+					newReport.type === ReportType.FAULT
+						? '/manager/reports/faults'
+						: '/manager/reports/services';
+			}
+		},
+		{ immediate: true },
+	);
+
+	onUnmounted(() => {
+		if (route.path.startsWith('/manager')) {
+			activeNavbarHrefOverride.value = null;
+		}
+	});
+
+	const router = useRouter();
+
+	const parentRoute = computed(() => {
+		if (route.path.startsWith('/manager')) {
+			if (!report.value) {
+				return { label: 'Reportes', path: '/manager' };
+			}
+			return report.value.type === ReportType.FAULT
+				? { label: 'Fallas', path: '/manager/reports/faults' }
+				: { label: 'Servicios', path: '/manager/reports/services' };
+		}
+		if (route.path.startsWith('/head')) return { label: 'Reportes', path: '/head' };
+		if (route.path.startsWith('/technician')) return { label: 'Tareas', path: '/technician' };
+		return { label: 'Mis Reportes', path: '/member' };
+	});
+
+	function handleBack() {
+		if (typeof window !== 'undefined' && window.history.state?.back) {
+			router.back();
+		} else {
+			navigateTo(parentRoute.value.path);
+		}
+	}
+
+	const formattedDate = (dateStr: string) => {
+		const date = new Date(dateStr);
+		return new Intl.DateTimeFormat('es-ES', {
+			day: '2-digit',
+			month: 'short',
+			year: 'numeric',
+			hour: '2-digit',
+			minute: '2-digit',
+		}).format(date);
+	};
+
+	const imageErrors = ref<Record<string, boolean>>({});
+	const previewUrl = ref<string | null>(null);
+
+	const openPreview = (url: string | undefined) => {
+		if (url) {
+			previewUrl.value = url;
+		}
+	};
+
+	const closePreview = () => {
+		previewUrl.value = null;
+	};
+
+	if (import.meta.client) {
+		useEventListener('keydown', (e: KeyboardEvent) => {
+			if (e.key === 'Escape' && previewUrl.value) {
+				closePreview();
+			}
+		});
+	}
+
+	const hasImageError = (url: string | undefined) => {
+		return !!(url && imageErrors.value[url]);
+	};
+
+	const setImageError = (url: string | undefined) => {
+		if (url) {
+			imageErrors.value[url] = true;
+		}
+	};
+
+	const statusBorderClass = computed(() => {
+		if (!report.value) return '';
+		switch (report.value.status) {
+			case ReportStatus.PENDING_APPROVAL:
+				return 'border-b-brutalist-yellow';
+			case ReportStatus.APPROVED:
+			case ReportStatus.RESOLVED:
+				return 'border-b-brutalist-green';
+			case ReportStatus.REJECTED:
+			case ReportStatus.CANCELLED:
+				return 'border-b-zinc-500';
+			case ReportStatus.ASSIGNED:
+				return 'border-b-brutalist-purple';
+			case ReportStatus.IN_PROGRESS:
+				return 'border-b-blue-600';
+			case ReportStatus.CLOSED:
+			default:
+				return 'border-b-zinc-500';
+		}
+	});
+
+	const statusConfig: Record<ReportStatus, { label: string; class: string; bgClass: string }> = {
+		[ReportStatus.PENDING_APPROVAL]: {
+			label: STATUS_LABELS[ReportStatus.PENDING_APPROVAL],
+			class: 'bg-brutalist-yellow text-zinc-950',
+			bgClass: 'bg-brutalist-yellow/10 border-brutalist-yellow text-brutalist-yellow',
+		},
+		[ReportStatus.APPROVED]: {
+			label: STATUS_LABELS[ReportStatus.APPROVED],
+			class: 'bg-brutalist-green text-zinc-950',
+			bgClass: 'bg-brutalist-green/10 border-brutalist-green text-brutalist-green',
+		},
+		[ReportStatus.REJECTED]: {
+			label: STATUS_LABELS[ReportStatus.REJECTED],
+			class: 'bg-danger text-white',
+			bgClass: 'bg-danger/10 border-danger text-danger',
+		},
+		[ReportStatus.ASSIGNED]: {
+			label: STATUS_LABELS[ReportStatus.ASSIGNED],
+			class: 'bg-brutalist-purple text-white',
+			bgClass: 'bg-brutalist-purple/10 border-brutalist-purple text-brutalist-purple',
+		},
+		[ReportStatus.IN_PROGRESS]: {
+			label: STATUS_LABELS[ReportStatus.IN_PROGRESS],
+			class: 'bg-blue-600 text-white',
+			bgClass: 'bg-blue-600/10 border-blue-600 text-blue-600',
+		},
+		[ReportStatus.RESOLVED]: {
+			label: STATUS_LABELS[ReportStatus.RESOLVED],
+			class: 'bg-brutalist-green text-zinc-950',
+			bgClass: 'bg-brutalist-green/10 border-brutalist-green text-brutalist-green',
+		},
+		[ReportStatus.CLOSED]: {
+			label: STATUS_LABELS[ReportStatus.CLOSED],
+			class: 'bg-zinc-500 text-white',
+			bgClass: 'bg-zinc-500/10 border-zinc-500 text-zinc-500',
+		},
+		[ReportStatus.CANCELLED]: {
+			label: STATUS_LABELS[ReportStatus.CANCELLED],
+			class: 'btn--nothing',
+			bgClass: 'bg-zinc-500/10 border-zinc-500 text-zinc-500',
+		},
+	};
+
+	// --- Status transition compute & state ---
+	const canStart = computed(() => {
+		if (!report.value) return false;
+		const isAssigned = report.value.status === ReportStatus.ASSIGNED;
+		const isTechnician = authStore.user?.role === Role.TECHNICIAN;
+		const isManager = authStore.user?.role === Role.MANAGER;
+
+		if (!isAssigned) return false;
+		if (isManager) return true;
+		if (isTechnician && report.value.assignedToId === authStore.user?.id) return true;
+		return false;
+	});
+
+	const canResolve = computed(() => {
+		if (!report.value) return false;
+		const isInProgress = report.value.status === ReportStatus.IN_PROGRESS;
+		const isTechnician = authStore.user?.role === Role.TECHNICIAN;
+		const isManager = authStore.user?.role === Role.MANAGER;
+
+		if (!isInProgress) return false;
+		if (isManager) return true;
+		if (isTechnician && report.value.assignedToId === authStore.user?.id) return true;
+		return false;
+	});
+
+	const canClose = computed(() => {
+		if (!report.value) return false;
+		const isResolved = report.value.status === ReportStatus.RESOLVED;
+		const isManager = authStore.user?.role === Role.MANAGER;
+		return isResolved && isManager;
+	});
+
+	const canReopen = computed(() => {
+		if (!report.value) return false;
+		return (
+			report.value.status === ReportStatus.RESOLVED &&
+			authStore.user?.role === Role.MANAGER
+		);
+	});
+
+	const canCancel = computed(() => {
+		if (!report.value) return false;
+		const status = report.value.status;
+		const role = authStore.user?.role;
+		const isCreator = report.value.createdById === authStore.user?.id;
+
+		if (role === Role.MANAGER) {
+			return status === ReportStatus.PENDING_APPROVAL || status === ReportStatus.APPROVED;
+		}
+		if (role === Role.MEMBER || isCreator) {
+			return status === ReportStatus.PENDING_APPROVAL;
+		}
+		return false;
+	});
+
+	const canAssign = computed(() => {
+		if (!report.value) return false;
+		const isApproved = report.value.status === ReportStatus.APPROVED;
+		const isManager = authStore.user?.role === Role.MANAGER;
+		return isApproved && isManager && !report.value.assignedToId;
+	});
+
+	const canReassign = computed(() => {
+		if (!report.value) return false;
+		const status = report.value.status;
+		const isManager = authStore.user?.role === Role.MANAGER;
+		const isValidStatus =
+			status === ReportStatus.APPROVED ||
+			status === ReportStatus.ASSIGNED ||
+			status === ReportStatus.IN_PROGRESS;
+		return isManager && isValidStatus && !!report.value.assignedToId;
+	});
+
+	// Transitions state
+	type TransitionAction = 'START' | 'RESOLVE' | 'CLOSE' | 'REOPEN' | 'CANCEL';
+	const isTransitionModalOpen = ref(false);
+	const transitionAction = ref<TransitionAction | null>(null);
+	const transitionComment = ref('');
+	const transitionError = ref('');
+	const transitionLoading = ref(false);
+
+	const isTransitionCommentRequired = computed(() => transitionAction.value === 'REOPEN');
+
+	const isTransitionCommentInvalid = computed(() => {
+		const trimmed = transitionComment.value.trim();
+		if (isTransitionCommentRequired.value && !trimmed) return true;
+		if (trimmed && (trimmed.length < 5 || trimmed.length > 500)) return true;
+		return false;
+	});
+
+	const transitionModalTitle = computed(() => {
+		switch (transitionAction.value) {
+			case 'START':
+				return 'Iniciar Trabajo';
+			case 'RESOLVE':
+				return 'Marcar como Resuelto';
+			case 'CLOSE':
+				return 'Cerrar Reporte';
+			case 'REOPEN':
+				return 'Reabrir Reporte';
+			case 'CANCEL':
+				return 'Cancelar Reporte';
+			default:
+				return 'Confirmar Acción';
+		}
+	});
+
+	const transitionModalDescription = computed(() => {
+		switch (transitionAction.value) {
+			case 'START':
+				return '¿Estás seguro de que deseas iniciar el trabajo en este reporte? El estado cambiará a En Progreso.';
+			case 'RESOLVE':
+				return '¿Estás seguro de que la falla o servicio ha sido resuelto?';
+			case 'CLOSE':
+				return '¿Estás seguro de que deseas cerrar este reporte? Esta acción es definitiva.';
+			case 'REOPEN':
+				return 'El reporte volverá a estado En Progreso para que el técnico atienda las observaciones. Indica el motivo de la reapertura.';
+			case 'CANCEL':
+				return '¿Estás seguro de que deseas cancelar este reporte?';
+			default:
+				return '';
+		}
+	});
+
+	function openTransitionModal(action: TransitionAction) {
+		transitionAction.value = action;
+		transitionComment.value = '';
+		transitionError.value = '';
+		isTransitionModalOpen.value = true;
+	}
+
+	async function handleTransition() {
+		if (!transitionAction.value || transitionLoading.value) return;
+
+		const trimmed = transitionComment.value.trim();
+		if (isTransitionCommentRequired.value && !trimmed) {
+			transitionError.value = 'El motivo de la reapertura es obligatorio.';
+			return;
+		}
+
+		if (trimmed && (trimmed.length < 5 || trimmed.length > 500)) {
+			transitionError.value = 'El comentario debe tener entre 5 y 500 caracteres.';
+			return;
+		}
+
+		transitionLoading.value = true;
+		transitionError.value = '';
+
+		let endpoint = '';
+		switch (transitionAction.value) {
+			case 'START':
+				endpoint = `/reports/${id}/start`;
+				break;
+			case 'RESOLVE':
+				endpoint = `/reports/${id}/resolve`;
+				break;
+			case 'CLOSE':
+				endpoint = `/reports/${id}/close`;
+				break;
+			case 'REOPEN':
+				endpoint = `/reports/${id}/reopen`;
+				break;
+			case 'CANCEL':
+				endpoint = `/reports/${id}/cancel`;
+				break;
+		}
+
+		try {
+			await $api(endpoint, {
+				method: 'PATCH',
+				body: { comment: trimmed || undefined },
+			});
+			await refreshNuxtData(`report-detail-${id}`);
+			isTransitionModalOpen.value = false;
+		} catch (err: any) {
+			console.error(err);
+			transitionError.value = err.data?.message || 'Error al procesar el cambio de estado.';
+		} finally {
+			transitionLoading.value = false;
+		}
+	}
+
+	// --- Technician assignment state & fetch ---
+	const isAssignModalOpen = ref(false);
+	const assignSearchInput = ref('');
+	const assignSearch = ref('');
+	const assignPage = ref(1);
+	const assignSpecialty = ref<string>(''); // Empty string represents 'All'
+	const assignComment = ref('');
+	const assignError = ref('');
+	const assignLoading = ref(false);
+
+	const selectedTechnician = ref<any>(null);
+
+	let assignSearchTimeout: any;
+	watch(assignSearchInput, (newVal) => {
+		clearTimeout(assignSearchTimeout);
+		assignSearchTimeout = setTimeout(() => {
+			assignSearch.value = newVal;
+			assignPage.value = 1;
+		}, 500);
+	});
+
+	const { data: techniciansResponse, pending: techniciansPending } = await useAsyncData<any>(
+		'technicians-list',
+		() =>
+			$api('/users/technician/list', {
+				query: {
+					page: assignPage.value,
+					search: assignSearch.value || undefined,
+					specialty: assignSpecialty.value || undefined,
+					limit: 10,
+				},
+			}),
+		{ watch: [assignPage, assignSearch, assignSpecialty] },
+	);
+
+	const technicians = computed(() => techniciansResponse.value?.data ?? []);
+	const assignMeta = computed(() => techniciansResponse.value?.meta);
+
+	function openAssignModal() {
+		selectedTechnician.value = null;
+		assignComment.value = '';
+		assignError.value = '';
+		assignSearchInput.value = '';
+		assignSearch.value = '';
+		assignPage.value = 1;
+		assignSpecialty.value = '';
+		isAssignModalOpen.value = true;
+	}
+
+	async function handleAssign() {
+		if (!selectedTechnician.value || assignLoading.value) return;
+
+		if (
+			assignComment.value.trim() &&
+			(assignComment.value.trim().length < 5 || assignComment.value.trim().length > 500)
+		) {
+			assignError.value = 'El comentario debe tener entre 5 y 500 caracteres.';
+			return;
+		}
+
+		assignLoading.value = true;
+		assignError.value = '';
+
+		const endpoint = report.value?.assignedToId
+			? `/reports/${id}/reassign`
+			: `/reports/${id}/assign`;
+
+		try {
+			await $api(endpoint, {
+				method: 'PATCH',
+				body: {
+					assignedToId: selectedTechnician.value.id,
+					comment: assignComment.value.trim() || undefined,
+				},
+			});
+			await refreshNuxtData(`report-detail-${id}`);
+			isAssignModalOpen.value = false;
+		} catch (err: any) {
+			console.error(err);
+			assignError.value = err.data?.message || 'Error al asignar el técnico.';
+		} finally {
+			assignLoading.value = false;
+		}
+	}
+
+	const priorityLoading = ref(false);
+
+	async function handlePriorityChange(newPriority: any) {
+		if (priorityLoading.value) return;
+		priorityLoading.value = true;
+		try {
+			await $api(`/reports/${id}/priority`, {
+				method: 'PATCH',
+				body: { priority: newPriority },
+			});
+			await refreshNuxtData(`report-detail-${id}`);
+		} catch (err: any) {
+			console.error(err);
+			alert(err.data?.message || 'Error al cambiar la prioridad');
+			await refreshNuxtData(`report-detail-${id}`);
+		} finally {
+			priorityLoading.value = false;
+		}
+	}
+
+	const isManagerOrTechnician = computed(() => {
+		const role = authStore.user?.role;
+		return role === Role.MANAGER || role === Role.TECHNICIAN;
+	});
+
+	const activeTab = ref<'history' | 'worklogs'>('history');
+
+	const canAddWorkLog = computed(() => {
+		if (!report.value) return false;
+		const isTechnician = authStore.user?.role === Role.TECHNICIAN;
+		const isAssigned = report.value.assignedToId === authStore.user?.id;
+		const isStatusValid =
+			report.value.status === ReportStatus.ASSIGNED ||
+			report.value.status === ReportStatus.IN_PROGRESS;
+		return isTechnician && isAssigned && isStatusValid;
+	});
+
+	const isWorkLogModalOpen = ref(false);
+	const workLogComment = ref('');
+	const workLogRequiresAttention = ref(false);
+	const workLogError = ref('');
+	const workLogLoading = ref(false);
+
+	function openWorkLogModal() {
+		workLogComment.value = '';
+		workLogRequiresAttention.value = false;
+		workLogError.value = '';
+		isWorkLogModalOpen.value = true;
+	}
+
+	async function handleAddWorkLog() {
+		if (!workLogComment.value.trim() || workLogLoading.value) return;
+
+		workLogLoading.value = true;
+		workLogError.value = '';
+
+		try {
+			await $api(`/reports/${id}/logs`, {
+				method: 'POST',
+				body: {
+					comment: workLogComment.value.trim(),
+					requiresManagerAttention: workLogRequiresAttention.value,
+				},
+			});
+			await refreshNuxtData(`report-detail-${id}`);
+			isWorkLogModalOpen.value = false;
+		} catch (err: any) {
+			console.error(err);
+			workLogError.value = err.data?.message || 'Error al registrar el trabajo.';
+		} finally {
+			workLogLoading.value = false;
+		}
+	}
+
+	const reportCategoryConfig = computed(() => getCategoryConfig(report.value?.category));
+</script>
+
+<template>
+	<div class="space-y-8 pb-12">
+		<!-- Navigation -->
+		<div class="flex items-center gap-2 px-1">
+			<NuxtLink
+				:to="parentRoute.path"
+				@click.prevent="handleBack"
+				class="cursor-pointer text-sm font-medium text-on-surface-variant underline hover:text-on-surface"
+			>
+				{{ parentRoute.label }}
+			</NuxtLink>
+			<span class="text-sm text-on-surface-variant">/</span>
+			<span class="text-sm font-medium text-on-surface-variant"
+				>Reporte #{{ id?.toString().slice(-8) }}</span
+			>
+		</div>
+
+		<ReportDetailSkeleton v-if="pending" />
+
+		<section
+			v-else-if="error"
+			class="mx-auto flex max-w-xl flex-col items-center gap-4 p-8 text-center"
+		>
+			<img src="~/assets/images/emojis/hole_3d.png" alt="Error" class="h-24 w-24" />
+			<span class="chispas">¡Chispas!</span>
+			<h2>Algo salió mal.</h2>
+			<p class="error-description">
+				No pudimos cargar la información de este reporte o no tienes permisos para verlo.
+			</p>
+			<button
+				type="button"
+				@click="handleBack"
+				class="btn btn--primary mt-4 cursor-pointer uppercase"
+			>
+				<Icon icon="ion:arrow-back" />
+				Volver a {{ parentRoute.label }}
+			</button>
+		</section>
+
+		<div v-else-if="report" class="space-y-8">
+			<!-- Evidence Preview Stack -->
+			<div class="images">
+				<!-- No images state -->
+				<div
+					v-if="!report.evidenceUrls || report.evidenceUrls.length === 0"
+					class="images__card images__card--nothing"
+				>
+					<Icon icon="ion:images-outline" class="images__icon" width="24" />
+					<p class="text-caption">No se adjuntaron imágenes.</p>
+				</div>
+
+				<!-- Stacked images state (2 or more) -->
+				<div v-else-if="report.evidenceUrls.length >= 2" class="relative h-32 w-45">
+					<!-- First image -->
+					<div
+						v-if="!hasImageError(report.evidenceUrls[0])"
+						class="images__card images__card--ok left-0 -rotate-[5deg]"
+						@click="openPreview(report.evidenceUrls[0])"
+					>
+						<img
+							:src="report.evidenceUrls[0]"
+							@error="setImageError(report.evidenceUrls[0])"
+							alt="Evidencia 1"
+							class="size-full object-cover"
+						/>
+					</div>
+					<div v-else class="images__card images__card--error left-0 -rotate-[5deg]">
+						<Icon icon="ion:images-outline" class="images__icon" width="24" />
+						<p class="text-caption">No se pudo cargar.</p>
+					</div>
+
+					<!-- Second image -->
+					<div
+						v-if="!hasImageError(report.evidenceUrls[1])"
+						class="images__card images__card--ok right-0 rotate-15"
+						@click="openPreview(report.evidenceUrls[1])"
+					>
+						<img
+							:src="report.evidenceUrls[1]"
+							@error="setImageError(report.evidenceUrls[1])"
+							alt="Evidencia 2"
+							class="size-full object-cover"
+						/>
+					</div>
+					<div v-else class="images__card images__card--error right-0 rotate-15">
+						<Icon icon="ion:images-outline" class="images__icon" width="24" />
+						<p class="text-caption">No se pudo cargar.</p>
+					</div>
+				</div>
+
+				<!-- Single image state -->
+				<div v-else-if="report.evidenceUrls.length === 1" class="relative size-32">
+					<div
+						v-if="!hasImageError(report.evidenceUrls[0])"
+						class="images__card images__card--ok inset-0"
+						@click="openPreview(report.evidenceUrls[0])"
+					>
+						<img
+							:src="report.evidenceUrls[0]"
+							@error="setImageError(report.evidenceUrls[0])"
+							alt="Evidencia"
+							class="size-full object-cover"
+						/>
+					</div>
+					<div v-else class="images__card images__card--error inset-0">
+						<Icon icon="ion:images-outline" class="images__icon" width="24" />
+						<p class="text-caption">No se pudo cargar la imagen.</p>
+					</div>
+				</div>
+			</div>
+
+			<!-- Header Block -->
+			<div class="brutalist-section" :class="statusBorderClass">
+				<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+					<div class="space-y-3">
+						<div class="flex items-center gap-2">
+							<span
+								class="rounded bg-zinc-950 px-2.5 py-0.5 text-xs font-black tracking-wider text-nowrap text-zinc-50 uppercase dark:bg-zinc-50 dark:text-zinc-950"
+							>
+								Reporte No.
+							</span>
+							<span
+								class="truncate font-mono text-sm font-bold text-nowrap break-all text-on-surface-variant"
+							>
+								#{{ report.id }}
+							</span>
+						</div>
+						<h2
+							class="text-center font-super text-2xl font-bold tracking-tight md:text-left md:text-3xl"
+						>
+							{{ report.subject }}
+						</h2>
+						<div class="flex justify-center md:justify-start">
+							<Chip
+								:label="statusConfig[report.status]?.label"
+								:bgColor="statusConfig[report.status]?.class"
+							/>
+						</div>
+					</div>
+					<div class="flex flex-wrap justify-center gap-2">
+						<button
+							v-if="canStart"
+							class="btn uppercase"
+							type="button"
+							@click="openTransitionModal('START')"
+						>
+							Iniciar Trabajo
+						</button>
+						<button
+							v-if="canResolve"
+							class="btn uppercase"
+							type="button"
+							@click="openTransitionModal('RESOLVE')"
+						>
+							Resolver
+						</button>
+						<button
+							v-if="canClose"
+							class="btn uppercase"
+							type="button"
+							@click="openTransitionModal('CLOSE')"
+						>
+							Cerrar Reporte
+						</button>
+						<button
+							v-if="canReopen"
+							class="btn btn--danger uppercase"
+							type="button"
+							@click="openTransitionModal('REOPEN')"
+						>
+							Reabrir
+						</button>
+						<button
+							v-if="canCancel"
+							class="btn btn--nothing uppercase"
+							type="button"
+							@click="openTransitionModal('CANCEL')"
+						>
+							Cancelar
+						</button>
+						<slot name="actions" :report="report" />
+					</div>
+				</div>
+
+				<div class="flex justify-end pt-6">
+					<span
+						class="text-right text-xs font-bold tracking-wider text-on-surface-variant uppercase"
+					>
+						Última actualización: {{ formatDateShort(report.updatedAt) }}
+					</span>
+				</div>
+			</div>
+
+			<!-- Grid Details and History -->
+			<section class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
+				<!-- Left Column: Status overview and basic info -->
+				<div class="space-y-6 lg:col-span-1">
+					<!-- Details & Categories -->
+					<section class="space-y-4">
+						<h3 class="flex items-center gap-2">
+							<Icon icon="ion:information-circle-outline" width="24" />
+							Detalles del Reporte
+						</h3>
+
+						<div
+							class="space-y-4 rounded-2xl border-2 border-dashed border-outline/20 bg-surface-container-high p-6 text-sm"
+						>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">Tipo</span>
+								<span class="font-medium">{{
+									report.type === ReportType.FAULT ? 'Falla' : 'Servicio'
+								}}</span>
+							</div>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">Categoría</span>
+
+								<span
+									v-if="reportCategoryConfig"
+									class="tag"
+									:style="{
+										backgroundColor: reportCategoryConfig.color,
+										color: reportCategoryConfig.textColor,
+									}"
+								>
+									<Icon
+										:icon="reportCategoryConfig.icon"
+										class="shrink-0 text-sm"
+									/>
+									{{ reportCategoryConfig.label }}
+								</span>
+							</div>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">Asunto</span>
+								<span class="font-medium">{{ report.subject }}</span>
+							</div>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">Sede</span>
+								<span class="font-medium">{{
+									CAMPUS_LABELS[report.sede] || report.sede
+								}}</span>
+							</div>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">¿Dónde?</span>
+								<span class="font-medium">{{ report.location }}</span>
+							</div>
+							<div
+								v-if="report.type === ReportType.FAULT"
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant"
+									>Impacto considerado</span
+								>
+								<span
+									class="tag"
+									:class="{
+										'bg-brutalist-green text-zinc-900':
+											report.impact === ImpactLevel.LOW,
+										'bg-brutalist-yellow text-zinc-900':
+											report.impact === ImpactLevel.MEDIUM,
+										'bg-danger text-white': report.impact === ImpactLevel.HIGH,
+									}"
+								>
+									{{ IMPACT_LABELS[report.impact] }}
+								</span>
+							</div>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">Prioridad</span>
+								<select
+									v-if="authStore.user?.role === Role.MANAGER"
+									v-model="report.priority"
+									@change="handlePriorityChange(report.priority)"
+									:disabled="priorityLoading"
+									name="priority"
+									id="priority"
+									class="select py-2 text-sm font-bold"
+								>
+									<option
+										v-for="(label, key) in PRIORITY_LABELS"
+										:key="key"
+										:value="key"
+										:selected="report.priority === key"
+									>
+										{{ label }}
+									</option>
+								</select>
+								<span v-else class="font-medium">{{ report.priority }}</span>
+							</div>
+							<div
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant"
+									>Fecha de creación</span
+								>
+								<span class="text-xs font-medium">{{
+									formattedDate(report.createdAt)
+								}}</span>
+							</div>
+							<div
+								v-if="report.slaDeadline"
+								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
+							>
+								<span class="font-bold text-on-surface-variant">Plazo SLA</span>
+								<span class="text-xs font-medium text-danger">{{
+									formattedDate(report.slaDeadline)
+								}}</span>
+							</div>
+						</div>
+					</section>
+				</div>
+
+				<!-- Right/Center Column: Description, History -->
+				<div class="space-y-8 lg:col-span-2">
+					<!-- Description Section -->
+					<section class="space-y-4">
+						<h3 class="flex items-center gap-2">
+							<Icon icon="ion:chatbox-ellipses-outline" width="24" />
+							Descripción
+						</h3>
+						<div
+							class="rounded-2xl border border-outline/10 bg-zinc-50 p-6 font-sans text-sm leading-relaxed whitespace-pre-line text-on-surface dark:bg-zinc-900"
+						>
+							{{ report.description || 'Sin descripción adicional.' }}
+						</div>
+
+						<div class="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2">
+							<!-- Creado Por -->
+							<div class="flex flex-col gap-2">
+								<span
+									class="text-xs font-bold tracking-wider text-on-surface-variant uppercase"
+								>
+									Creado por
+								</span>
+								<div
+									class="flex items-center gap-3 overflow-hidden rounded-2xl border border-outline/10 bg-surface-container-high"
+								>
+									<UserAvatar
+										:avatar="report.createdBy.avatar"
+										size="lg"
+										class="rounded-none border-none shadow-none"
+									/>
+									<div class="flex flex-col leading-none">
+										<NuxtLink
+											v-if="authStore.user?.role === Role.MANAGER"
+											:to="`/manager/users/${report.createdBy.id}`"
+											class="text-sm font-bold text-on-surface underline"
+										>
+											{{ report.createdBy.name }}
+										</NuxtLink>
+										<NuxtLink
+											v-else-if="
+												authStore.user?.role === Role.DEPARTMENT_HEAD
+											"
+											:to="`/head/users/${report.createdBy.id}`"
+											class="text-sm font-bold text-on-surface underline"
+										>
+											{{ report.createdBy.name }}
+										</NuxtLink>
+										<span v-else class="text-sm font-bold text-on-surface">
+											{{ report.createdBy.name }}
+										</span>
+										<span class="mt-1 text-xs text-on-surface-variant">{{
+											report.createdBy.email
+										}}</span>
+									</div>
+								</div>
+							</div>
+
+							<!-- Asignado A -->
+							<div class="flex flex-col gap-2">
+								<span
+									class="text-xs font-bold tracking-wider text-on-surface-variant uppercase"
+								>
+									Asignado a
+								</span>
+								<div
+									v-if="report.assignedTo"
+									class="flex items-center gap-3 overflow-hidden rounded-2xl border border-outline/10 bg-surface-container-high"
+								>
+									<UserAvatar
+										:avatar="report.assignedTo.avatar"
+										size="lg"
+										class="rounded-none border-none shadow-none"
+									/>
+									<div class="flex flex-1 justify-between gap-3 p-4">
+										<div class="flex flex-col leading-none">
+											<NuxtLink
+												v-if="authStore.user?.role === Role.MANAGER"
+												:to="`/manager/users/${report.assignedTo.id}`"
+												class="text-sm font-bold text-on-surface underline"
+											>
+												{{ report.assignedTo.name }}
+											</NuxtLink>
+											<span
+												v-else
+												class="text-sm font-bold text-on-surface"
+												>{{ report.assignedTo.name }}</span
+											>
+											<span class="mt-1 text-xs text-on-surface-variant">{{
+												report.assignedTo.email
+											}}</span>
+										</div>
+										<button
+											v-if="canReassign"
+											class="btn btn--square mr-1"
+											title="Reasignar técnico"
+											type="button"
+											@click="openAssignModal"
+										>
+											<Icon icon="ion:swap-horizontal" width="20" />
+										</button>
+									</div>
+								</div>
+								<div
+									v-else
+									class="flex flex-col justify-center gap-3 rounded-2xl border border-dashed border-outline-variant bg-surface-container-high p-5 text-sm font-medium text-on-surface-variant"
+								>
+									<div class="flex gap-2">
+										<Icon icon="ion:person-outline" class="text-lg" />
+										<span>Sin personal asignado por el momento</span>
+									</div>
+									<button
+										v-if="canAssign"
+										class="btn"
+										type="button"
+										@click="openAssignModal"
+									>
+										Asignar Técnico
+									</button>
+								</div>
+							</div>
+
+							<!-- Desde -->
+							<div class="flex flex-col gap-2">
+								<span
+									class="text-xs font-bold tracking-wider text-on-surface-variant uppercase"
+								>
+									Desde
+								</span>
+								<div
+									v-if="report.department"
+									class="flex items-center gap-2 rounded-2xl border border-outline/10 bg-surface-container-high p-4"
+								>
+									<Icon icon="ion:business-outline" />
+									<NuxtLink
+										v-if="authStore.user?.role === Role.MANAGER"
+										:to="`/manager/departments/${report.department.id}`"
+										class="text-sm font-bold text-on-surface underline"
+									>
+										{{ report.department.name }}
+									</NuxtLink>
+									<span v-else class="text-sm font-bold text-on-surface">{{
+										report.department.name
+									}}</span>
+								</div>
+								<div
+									v-else
+									class="flex items-center gap-2 rounded-2xl border border-dashed border-outline-variant bg-surface-container-high p-4"
+								>
+									<Icon icon="ion:business-outline" />
+									<span>Este reporte no pertenece a ningún departamento.</span>
+								</div>
+							</div>
+						</div>
+					</section>
+
+					<!-- Tab switcher (only for managers and technicians) -->
+					<div
+						v-if="isManagerOrTechnician"
+						class="flex w-fit gap-2 rounded-3xl border border-outline/10 bg-surface-container p-2"
+					>
+						<button
+							type="button"
+							class="pill mb-0.5 px-4 py-1.5 text-xs font-bold uppercase"
+							:class="
+								activeTab === 'history'
+									? 'bg-primary text-white'
+									: 'text-on-surface-variant hover:text-on-surface'
+							"
+							@click="activeTab = 'history'"
+						>
+							<Icon
+								icon="ion:git-branch-outline"
+								class="mr-1 inline animate-none align-text-bottom text-base"
+							/>
+							Historial
+						</button>
+						<button
+							type="button"
+							class="pill mr-0.5 mb-0.5 px-4 py-1.5 text-xs font-bold uppercase"
+							:class="
+								activeTab === 'worklogs'
+									? 'bg-primary text-white'
+									: 'text-on-surface-variant hover:text-on-surface'
+							"
+							@click="activeTab = 'worklogs'"
+						>
+							<Icon
+								icon="ion:journal-outline"
+								class="mr-1 inline animate-none align-text-bottom text-base"
+							/>
+							Bitácora
+						</button>
+					</div>
+
+					<!-- Status History / Timeline Section -->
+					<section
+						v-if="
+							(!isManagerOrTechnician || activeTab === 'history') &&
+							report.statusHistory &&
+							report.statusHistory.length > 0
+						"
+						class="space-y-6"
+					>
+						<h3 class="flex items-center gap-2">
+							<Icon icon="ion:git-branch-outline" width="24" />
+							Historial del Reporte
+						</h3>
+
+						<div
+							class="relative ml-4 space-y-4 border-l-2 border-dashed border-outline/20 py-2 pl-8"
+						>
+							<div
+								v-if="report.statusHistory"
+								v-for="history in report.statusHistory"
+								:key="history.id"
+								class="box mr-0.5 bg-surface-container-high"
+							>
+								<!-- Timeline Bullet -->
+								<div
+									class="absolute top-1.5 -left-3 flex h-5 w-5 items-center justify-center rounded-full border-2 border-outline shadow-[1px_1px_0px_0px_var(--color-shadow)]"
+									:class="statusConfig[history.status]?.class"
+								>
+									<div class="h-1.5 w-1.5 rounded-full bg-zinc-950"></div>
+								</div>
+
+								<!-- Timeline Content -->
+								<div class="flex flex-col gap-1.5">
+									<div class="flex flex-wrap items-center gap-2.5">
+										<span
+											class="tag"
+											:class="statusConfig[history.status]?.class"
+										>
+											{{ statusConfig[history.status]?.label }}
+										</span>
+										<span class="text-xs font-medium text-on-surface-variant">
+											{{ formattedDate(history.createdAt) }}
+										</span>
+									</div>
+
+									<p class="pl-0.5 text-sm font-medium text-on-surface">
+										{{ history.comment || 'Sin comentarios.' }}
+									</p>
+
+									<div
+										class="mt-1 flex items-center gap-2 pl-0.5 text-xs text-on-surface-variant"
+									>
+										<span>Cambio por</span>
+										<template v-if="history.changedBy">
+											<UserAvatar
+												:avatar="history.changedBy.avatar"
+												size="sm"
+												class="border-none shadow-none"
+											/>
+											<NuxtLink
+												v-if="authStore.user?.role === Role.MANAGER"
+												:to="`/manager/users/${history.changedBy.id}`"
+												class="font-bold text-on-surface underline"
+											>
+												{{ history.changedBy.name }}
+											</NuxtLink>
+											<span v-else class="font-bold text-on-surface">
+												{{ history.changedBy.name }}
+											</span>
+										</template>
+										<span
+											v-else
+											class="inline-flex items-center gap-1 font-bold text-on-surface"
+										>
+											<Icon icon="ion:time-outline" width="14" height="14" />
+											Sistema / Escalación automática de SLA
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+					</section>
+
+					<!-- Work Logs Section -->
+					<section
+						v-if="isManagerOrTechnician && activeTab === 'worklogs'"
+						class="space-y-6"
+					>
+						<div class="flex items-center justify-between">
+							<h3 class="flex items-center gap-2">
+								<Icon icon="ion:journal-outline" width="24" />
+								Bitácora de Trabajo
+							</h3>
+							<button
+								v-if="canAddWorkLog"
+								class="btn btn--sm"
+								type="button"
+								@click="openWorkLogModal"
+							>
+								<Icon icon="ion:add-circle-outline" width="16" />
+								Agregar Registro
+							</button>
+						</div>
+
+						<div
+							v-if="report.workLogs && report.workLogs.length > 0"
+							class="relative ml-4 space-y-4 border-l-2 border-dashed border-outline/20 py-2 pl-8"
+						>
+							<div
+								v-for="log in report.workLogs"
+								:key="log.id"
+								class="box mr-0.5 bg-surface-container-high"
+							>
+								<!-- Timeline Bullet -->
+								<div
+									class="absolute top-1.5 -left-3 flex h-5 w-5 items-center justify-center rounded-full border-2 border-outline bg-primary shadow-[1px_1px_0px_0px_var(--color-shadow)]"
+								>
+									<Icon
+										icon="ion:document-text-outline"
+										class="text-xs text-white"
+									/>
+								</div>
+
+								<!-- Timeline Content -->
+								<div class="flex flex-col gap-1.5">
+									<div class="flex flex-wrap items-center gap-2.5">
+										<span class="text-xs font-medium text-on-surface-variant">
+											{{ formattedDate(log.createdAt) }}
+										</span>
+									</div>
+
+									<p
+										class="pl-0.5 text-sm font-medium whitespace-pre-line text-on-surface"
+									>
+										{{ log.comment }}
+									</p>
+
+									<div
+										class="mt-1 flex items-center gap-2 pl-0.5 text-xs text-on-surface-variant"
+									>
+										<span>Comentario de</span>
+										<UserAvatar
+											:avatar="log.technician.avatar"
+											size="sm"
+											class="border-none shadow-none"
+										/>
+										<NuxtLink
+											v-if="authStore.user?.role === Role.MANAGER"
+											:to="`/manager/users/${log.technician.id}`"
+											class="font-bold text-on-surface underline"
+										>
+											{{ log.technician.name }}
+										</NuxtLink>
+										<span v-else class="font-bold text-on-surface">
+											{{ log.technician.name }}
+										</span>
+									</div>
+								</div>
+							</div>
+						</div>
+						<div
+							v-else
+							class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-outline-variant p-8 text-center text-sm font-medium text-on-surface-variant"
+						>
+							<Icon
+								icon="ion:journal-outline"
+								class="animate-none text-3xl text-on-surface-variant/50"
+							/>
+							<span>No hay registros de trabajo en la bitácora de este reporte.</span>
+						</div>
+					</section>
+				</div>
+			</section>
+		</div>
+	</div>
+
+	<!-- Modal de Transición de Estado -->
+	<Modal v-model="isTransitionModalOpen" :title="transitionModalTitle" size="xl">
+		<p class="mb-6 text-on-surface-variant">
+			{{ transitionModalDescription }}
+		</p>
+
+		<Transition
+			enter-active-class="transition-all duration-200 ease-out"
+			enter-from-class="opacity-0 -translate-y-1"
+			leave-active-class="transition-all duration-150 ease-in"
+			leave-to-class="opacity-0 -translate-y-1"
+		>
+			<div
+				v-if="transitionError"
+				class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+			>
+				<div class="flex items-center gap-2">
+					<Icon icon="ion:alert-circle-outline" :width="20" :height="20" />
+					<span>{{ transitionError }}</span>
+				</div>
+			</div>
+		</Transition>
+
+		<div class="input-group">
+			<label class="input-label">
+				{{
+					isTransitionCommentRequired
+						? 'Motivo de la reapertura (OBLIGATORIO)'
+						: 'Comentario (OPCIONAL)'
+				}}
+			</label>
+			<textarea
+				v-model="transitionComment"
+				name="transitionComment"
+				id="transitionComment"
+				class="textarea min-h-35"
+				:placeholder="
+					isTransitionCommentRequired
+						? 'Describe por qué se reabre el reporte (5 a 500 caracteres)...'
+						: 'Escribe un comentario opcional sobre este cambio...'
+				"
+			></textarea>
+			<span
+				v-if="
+					transitionComment.trim() &&
+					(transitionComment.trim().length < 5 || transitionComment.trim().length > 500)
+				"
+				class="input-error mt-1"
+			>
+				El comentario debe tener entre 5 y 500 caracteres.
+			</span>
+		</div>
+
+		<template #footer>
+			<button class="btn btn--nothing uppercase" @click="isTransitionModalOpen = false">
+				Cancelar
+			</button>
+			<button
+				class="btn uppercase"
+				:class="{ 'btn--danger': isTransitionCommentRequired }"
+				:disabled="transitionLoading || isTransitionCommentInvalid"
+				@click="handleTransition"
+			>
+				{{ transitionLoading ? 'Confirmando...' : 'Confirmar' }}
+			</button>
+		</template>
+	</Modal>
+
+	<!-- Modal de Asignación de Técnico -->
+	<Modal v-model="isAssignModalOpen" title="Asignar Técnico" size="xl">
+		<div class="space-y-4">
+			<p class="text-sm text-on-surface-variant">
+				Selecciona al técnico que se encargará de resolver el reporte. Puedes buscar por
+				nombre o filtrar por especialidad.
+			</p>
+
+			<!-- Filtro de Especialidad -->
+			<div class="flex flex-wrap gap-2 py-1">
+				<button
+					type="button"
+					class="pill animate-none font-bold"
+					:class="[
+						!assignSpecialty
+							? 'bg-inverse-surface-container-high text-inverse-on-surface'
+							: 'border-outline bg-surface-container-high',
+					]"
+					@click="
+						assignSpecialty = '';
+						assignPage = 1;
+					"
+				>
+					Todos
+				</button>
+				<button
+					v-for="(config, key) in TECHNICIAN_SPECIALTY_CONFIG"
+					:key="key"
+					type="button"
+					class="pill inline-flex items-center gap-1 border-2 border-outline font-bold"
+					:style="{
+						backgroundColor: assignSpecialty === key ? config.color : 'var(--color-bg)',
+						color: assignSpecialty === key ? config.textColor : 'var(--color-text)',
+						boxShadow:
+							assignSpecialty === key
+								? '2px 2px 0px 0px var(--color-shadow)'
+								: 'none',
+					}"
+					@click="
+						assignSpecialty = key;
+						assignPage = 1;
+					"
+				>
+					<Icon :icon="config.icon" class="text-sm" />
+					{{ config.label }}
+				</button>
+			</div>
+
+			<!-- Search bar -->
+			<div class="input-group">
+				<div class="input-box">
+					<span class="input-icon">
+						<Icon icon="ion:search-outline" :width="24" :height="24" />
+					</span>
+					<input
+						v-model="assignSearchInput"
+						type="text"
+						class="input-field"
+						placeholder="Buscar técnico por nombre o correo..."
+					/>
+				</div>
+			</div>
+
+			<!-- List -->
+			<div
+				v-if="techniciansPending && technicians.length === 0"
+				class="animate-pulse py-8 text-center font-medium text-on-surface-variant"
+			>
+				Cargando técnicos...
+			</div>
+			<div
+				v-else-if="technicians.length === 0"
+				class="py-8 text-center font-medium text-on-surface-variant"
+			>
+				No se encontraron técnicos con los filtros aplicados.
+			</div>
+			<div v-else class="max-h-72 overflow-y-auto pr-1">
+				<div
+					v-for="tech in technicians"
+					:key="tech.id"
+					class="box mb-2 flex cursor-pointer flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-container-high p-3 transition-colors hover:bg-sch-hover"
+					:class="{
+						'border-primary bg-sch-hover!': selectedTechnician?.id === tech.id,
+					}"
+					@click="selectedTechnician = tech"
+				>
+					<div class="flex items-center gap-3">
+						<UserAvatar :avatar="tech.avatar" size="md" class="shadow-none" />
+						<div>
+							<p class="font-sans font-bold text-on-surface">
+								{{ tech.name }}
+							</p>
+							<p class="text-xs text-on-surface-variant">{{ tech.email }}</p>
+						</div>
+					</div>
+					<div class="flex items-center gap-2">
+						<Chip
+							v-for="spec in tech.specialties"
+							:key="spec"
+							:icon="TECHNICIAN_SPECIALTY_CONFIG[spec as TechnicianSpecialty]?.icon"
+							:label="
+								TECHNICIAN_SPECIALTY_CONFIG[spec as TechnicianSpecialty]?.label ||
+								spec
+							"
+							:bg-color="
+								TECHNICIAN_SPECIALTY_CONFIG[spec as TechnicianSpecialty]?.color
+							"
+							:text-color="
+								TECHNICIAN_SPECIALTY_CONFIG[spec as TechnicianSpecialty]?.textColor
+							"
+							icon-only
+						/>
+						<Icon
+							v-if="selectedTechnician?.id === tech.id"
+							icon="ion:checkmark-circle"
+							class="text-2xl text-primary"
+						/>
+					</div>
+				</div>
+			</div>
+
+			<!-- Pagination -->
+			<Pagination
+				v-if="assignMeta && assignMeta.lastPage > 1"
+				v-model="assignPage"
+				:has-next-page="assignPage < assignMeta.lastPage"
+				:has-previous-page="assignPage > 1"
+				:last-page="assignMeta.lastPage"
+				:pending="techniciansPending"
+			/>
+
+			<!-- Comment / Note -->
+			<div class="input-group pt-2">
+				<label class="input-label">Nota o Comentario (OPCIONAL)</label>
+				<textarea
+					v-model="assignComment"
+					name="assignComment"
+					id="assignComment"
+					class="textarea min-h-24"
+					placeholder="EJ. Favor de dar prioridad alta..."
+				></textarea>
+				<span
+					v-if="
+						assignComment.trim() &&
+						(assignComment.trim().length < 5 || assignComment.trim().length > 500)
+					"
+					class="input-error mt-1"
+				>
+					El comentario debe tener entre 5 y 500 caracteres.
+				</span>
+			</div>
+
+			<!-- Error Feedback -->
+			<Transition
+				enter-active-class="transition-all duration-200 ease-out"
+				enter-from-class="opacity-0 -translate-y-1"
+				leave-active-class="transition-all duration-150 ease-in"
+				leave-to-class="opacity-0 -translate-y-1"
+			>
+				<div
+					v-if="assignError"
+					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+				>
+					<div class="flex items-center gap-2">
+						<Icon icon="ion:alert-circle-outline" :width="20" :height="20" />
+						<span>{{ assignError }}</span>
+					</div>
+				</div>
+			</Transition>
+		</div>
+
+		<template #footer>
+			<button class="btn btn--nothing uppercase" @click="isAssignModalOpen = false">
+				Cancelar
+			</button>
+			<button
+				class="btn uppercase"
+				:disabled="
+					!selectedTechnician ||
+					assignLoading ||
+					(assignComment.trim().length > 0 &&
+						(assignComment.trim().length < 5 || assignComment.trim().length > 500))
+				"
+				@click="handleAssign"
+			>
+				{{ assignLoading ? 'Asignando...' : 'Asignar' }}
+			</button>
+		</template>
+	</Modal>
+
+	<Modal v-model="isWorkLogModalOpen" title="Agregar Registro de Trabajo" size="xl">
+		<div class="space-y-4">
+			<p class="text-sm text-on-surface-variant">
+				Describe el avance, trabajo realizado o pendiente en este reporte.
+			</p>
+
+			<!-- Comment -->
+			<div class="input-group">
+				<label class="input-label">Descripción<span class="text-danger">*</span></label>
+				<textarea
+					v-model="workLogComment"
+					name="workLogComment"
+					id="workLogComment"
+					class="textarea min-h-35"
+					placeholder="EJ. En pausa a causa de..., se realizó lo siguiente..."
+				></textarea>
+				<span v-if="workLogComment.trim().length > 500" class="input-error mt-1">
+					El comentario es muy largo, máximo 500 caracteres.
+				</span>
+			</div>
+
+			<!-- Requires Attention Checkbox -->
+			<div class="mb-2 flex items-center">
+				<label class="flex cursor-pointer items-center gap-2 select-none">
+					<div
+						class="relative flex h-5 w-5 items-center justify-center rounded-md border-2 border-outline shadow-[2px_2px_0_0_var(--color-shadow)] transition-all duration-100 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none"
+					>
+						<input type="checkbox" v-model="workLogRequiresAttention" class="sr-only" />
+						<Icon
+							v-if="workLogRequiresAttention"
+							icon="ion:checkmark-sharp"
+							class="font-bold text-on-surface"
+							:width="14"
+							:height="14"
+						/>
+					</div>
+					<span class="text-sm font-semibold text-on-surface-variant"
+						>Asunto de atención prioritaria para el Administrador.</span
+					>
+				</label>
+			</div>
+
+			<!-- Error Feedback -->
+			<Transition
+				enter-active-class="transition-all duration-200 ease-out"
+				enter-from-class="opacity-0 -translate-y-1"
+				leave-active-class="transition-all duration-150 ease-in"
+				leave-to-class="opacity-0 -translate-y-1"
+			>
+				<div
+					v-if="workLogError"
+					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+				>
+					<div class="flex items-center gap-2">
+						<Icon icon="ion:alert-circle-outline" :width="20" :height="20" />
+						<span>{{ workLogError }}</span>
+					</div>
+				</div>
+			</Transition>
+		</div>
+
+		<template #footer>
+			<button class="btn btn--nothing uppercase" @click="isWorkLogModalOpen = false">
+				Cancelar
+			</button>
+			<button
+				class="btn uppercase"
+				:disabled="
+					!workLogComment.trim() || workLogComment.trim().length > 500 || workLogLoading
+				"
+				@click="handleAddWorkLog"
+			>
+				{{ workLogLoading ? 'Guardando...' : 'Guardar' }}
+			</button>
+		</template>
+	</Modal>
+
+	<Teleport to="body">
+		<Transition name="fade">
+			<div v-if="previewUrl" class="preview-overlay" @click.self="closePreview">
+				<button
+					class="preview-close btn btn--nothing btn--square"
+					type="button"
+					aria-label="Cerrar"
+					@click="closePreview"
+				>
+					<Icon icon="ion:close" width="20px" height="20px" />
+				</button>
+				<img :src="previewUrl" alt="Vista previa" class="preview-img" />
+			</div>
+		</Transition>
+	</Teleport>
+</template>
+
+<style scoped>
+	@reference "@/assets/css/main.css";
+
+	/* images */
+	.images {
+		@apply flex flex-col items-center gap-8;
+	}
+	.images__card {
+		@apply flex flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-surface-container;
+		box-shadow: 2px 2px 0px 0px var(--color-shadow);
+	}
+	.images__card--nothing {
+		@apply w-fit p-4;
+	}
+	.images__card--error {
+		@apply absolute top-0 size-32 justify-center p-4 text-center;
+	}
+	.images__card--ok {
+		@apply absolute top-0 size-32 cursor-pointer overflow-hidden border-solid border-outline transition-transform duration-200 ease-in-out;
+
+		&:first-child {
+			@apply z-10;
+		}
+
+		&:hover {
+			@apply scale-105;
+
+			&:nth-of-type(2) {
+				@apply z-15;
+			}
+		}
+		&:active {
+			@apply scale-100;
+		}
+	}
+
+	/* preview modal */
+	.preview-overlay {
+		@apply fixed inset-0 z-300 flex items-center justify-center bg-surface-container-high/30 p-4 backdrop-blur-sm;
+	}
+	.preview-img {
+		@apply max-h-full max-w-full rounded-xl border-2 border-outline object-contain shadow-[4px_4px_0px_0px_var(--color-shadow)];
+		max-height: 90dvh;
+	}
+	.preview-close {
+		@apply absolute top-4 right-4 text-on-surface;
+	}
+
+	.fade-enter-active,
+	.fade-leave-active {
+		transition: opacity 0.15s ease;
+	}
+	.fade-enter-from,
+	.fade-leave-to {
+		opacity: 0;
+	}
+
+	/* error */
+	.chispas {
+		@apply font-super text-7xl font-black text-on-surface-variant;
+	}
+	.error-description {
+		@apply max-w-xs text-on-surface-variant;
+	}
+</style>

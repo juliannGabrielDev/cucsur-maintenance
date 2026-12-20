@@ -1,0 +1,468 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/alan-sans';
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/poppins/700.css';
+@import '@fontsource/poppins/800.css';
+@import '@fontsource/poppins/900.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+	--font-sans: 'Inter Variable', 'Inter', sans-serif;
+	--font-display: 'Poppins', sans-serif;
+	--font-super: 'Alan Sans Variable', 'Alan Sans', sans-serif;
+
+	/* Colors */
+	--color-primary: var(--color-blue-500);
+	--color-secondary: #ff9f1c;
+	--color-brutalist-green: var(--color-emerald-400);
+	--color-danger: #ff6b6b;
+	--color-brutalist-yellow: #ffde59;
+	--color-brutalist-purple: #545aff;
+	--color-brutalist-cyan: #00e0c6;
+	--color-brutalist-orange: #ff9f1c;
+	--color-brutalist-pink: #ff6b9d;
+
+	/* Semantic colors (light defaults) ================================================================================================ */
+	--color-surface-field-focus: #eff6ff;
+
+	--color-surface-dim: var(--color-white);
+	--color-surface: var(--color-zinc-100);
+	--color-surface-bright: var(--color-white);
+
+	--color-surface-container-low: var(--color-white);
+	--color-inverse-surface-container-low: var(--color-zinc-950);
+	--color-surface-container: var(--color-white);
+	--color-sc-hover: var(--color-zinc-100); /* surface container hover */
+	--color-surface-container-high: var(--color-zinc-50);
+	--color-sch-hover: var(--color-zinc-100); /* surface container high hover */
+	--color-inverse-surface-container-high: var(--color-zinc-900);
+
+	--color-on-surface: var(--color-zinc-800);
+	--color-inverse-on-surface: var(--color-zinc-100);
+	--color-on-surface-variant: var(--color-zinc-600);
+
+	/* Static variant colors (unaffected by theme toggle) */
+	--color-on-surface-light: var(--color-zinc-800);
+	--color-on-surface-dark: var(--color-zinc-100);
+	--color-on-surface-variant-light: var(--color-zinc-600);
+	--color-on-surface-variant-dark: var(--color-zinc-300);
+	--color-inverse-on-surface-light: var(--color-zinc-100);
+	--color-inverse-on-surface-dark: var(--color-zinc-800);
+
+	--color-outline: var(--color-zinc-950); /* borders */
+	--color-outline-variant: var(--color-zinc-400);
+	--color-shadow: var(--color-zinc-700);
+	--color-dot: rgba(0, 0, 0, 0.3);
+
+	/* Animations */
+	--animate-quick-links-marquee: quick-links-marquee 28s linear infinite;
+
+	@keyframes quick-links-marquee {
+		from {
+			transform: translateX(0);
+		}
+		to {
+			transform: translateX(-50%);
+		}
+	}
+}
+
+@layer theme {
+	:root {
+		--color: 0deg 0% 63%;
+		--shadow-elevation-low:
+			0.3px 0.5px 0.7px hsl(var(--color) / 0.34),
+			0.4px 0.8px 1px -1.2px hsl(var(--color) / 0.34),
+			1px 2px 2.5px -2.5px hsl(var(--color) / 0.34);
+		--shadow-elevation-medium:
+			0.3px 0.5px 0.7px hsl(var(--color) / 0.36),
+			0.8px 1.6px 2px -0.8px hsl(var(--color) / 0.36),
+			2.1px 4.1px 5.2px -1.7px hsl(var(--color) / 0.36),
+			5px 10px 12.6px -2.5px hsl(var(--color) / 0.36);
+		--shadow-elevation-high:
+			0.3px 0.5px 0.7px hsl(var(--color) / 0.34),
+			1.5px 2.9px 3.7px -0.4px hsl(var(--color) / 0.34),
+			2.7px 5.4px 6.8px -0.7px hsl(var(--color) / 0.34),
+			4.5px 8.9px 11.2px -1.1px hsl(var(--color) / 0.34),
+			7.1px 14.3px 18px -1.4px hsl(var(--color) / 0.34),
+			11.2px 22.3px 28.1px -1.8px hsl(var(--color) / 0.34),
+			17px 33.9px 42.7px -2.1px hsl(var(--color) / 0.34),
+			25px 50px 62.9px -2.5px hsl(var(--color) / 0.34);
+	}
+
+	/* Semantic colors (dark defaults) ================================================================================================ */
+	.dark {
+		--color: 0deg 0% 0%;
+		--color-surface-field-focus: #1d1d1e;
+
+		--color-surface-dim: var(--color-zinc-950);
+		--color-surface: var(--color-zinc-900);
+		--color-surface-bright: var(--color-zinc-900);
+
+		--color-surface-container-low: var(--color-zinc-950);
+		--color-inverse-surface-container-low: var(--color-white);
+		--color-surface-container: #101013;
+		--color-sc-hover: var(--color-zinc-900);
+		--color-surface-container-high: var(--color-zinc-900);
+		--color-sch-hover: var(--color-zinc-800);
+		--color-inverse-surface-container-high: var(--color-zinc-50);
+
+		--color-on-surface: var(--color-zinc-100);
+		--color-inverse-on-surface: var(--color-zinc-800);
+		--color-on-surface-variant: var(--color-zinc-300);
+
+		--color-outline: var(--color-zinc-50);
+		--color-outline-variant: var(--color-zinc-500);
+		--color-shadow: var(--color-zinc-300);
+		--color-dot: rgba(255, 255, 255, 0.15);
+	}
+}
+
+@layer base {
+	body {
+		@apply font-sans text-base text-on-surface;
+	}
+
+	h1 {
+		@apply font-super text-3xl leading-snug font-black text-on-surface md:text-4xl lg:text-5xl;
+	}
+	h2 {
+		@apply font-display text-xl leading-snug font-bold text-on-surface md:text-2xl;
+	}
+	h3 {
+		@apply font-display text-lg leading-snug font-bold text-on-surface md:text-xl;
+	}
+
+	select {
+		@apply rounded-xl border-2 border-outline bg-surface-container-high p-3 text-base shadow-[2px_2px_0px_0px_var(--color-shadow)] outline-0;
+	}
+
+	input[type='date'] {
+		@apply cursor-pointer rounded-3xl border-2 bg-surface-container-high px-4 py-3 font-sans text-xs font-medium text-on-surface shadow-[2px_2px_0px_0px_var(--color-shadow)] outline-0 transition-all duration-100 ease-out select-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+	}
+}
+
+/* Clases de variante tipográfica */
+/* Úsalas cuando el elemento HTML no coincide con la variante visual deseada  */
+/* Ej: <span class="text-h1"> o <p class="text-label text-on-surface-variant">  */
+@layer components {
+	.shadow-elevation-low,
+	.shadow-low {
+		box-shadow: var(--shadow-elevation-low);
+	}
+
+	.shadow-elevation-medium,
+	.shadow-medium {
+		box-shadow: var(--shadow-elevation-medium);
+	}
+
+	.shadow-elevation-high,
+	.shadow-high {
+		box-shadow: var(--shadow-elevation-high);
+	}
+
+	.text-h1 {
+		@apply font-super text-3xl leading-snug font-extrabold text-on-surface md:text-4xl md:font-black lg:text-5xl;
+	}
+	.text-h1--super {
+		@apply text-center text-6xl font-black sm:text-7xl;
+	}
+	.text-h2 {
+		@apply font-display text-xl leading-snug font-bold md:text-2xl;
+	}
+	.text-h3 {
+		@apply font-display text-lg leading-snug font-bold md:text-xl;
+	}
+	.text-body {
+		@apply font-sans text-base;
+	}
+	.text-body-semibold {
+		@apply font-sans text-base font-semibold;
+	}
+	.text-body-bold {
+		@apply font-sans text-base font-bold;
+	}
+	.text-label {
+		@apply font-sans text-sm font-medium;
+	}
+	.text-label-bold {
+		@apply font-sans text-sm font-bold;
+	}
+	.text-caption {
+		@apply font-sans text-xs;
+	}
+
+	/* Input */
+	.input-group {
+		@apply mb-4 flex flex-col;
+	}
+	.input-label {
+		@apply mb-1 font-sans text-sm font-semibold;
+		span {
+			@apply text-danger;
+		}
+	}
+	.input-box {
+		@apply flex flex-row items-center rounded-xl border-2 border-outline bg-surface-container-high py-1 transition-colors duration-150;
+		box-shadow: 2px 2px 0 0 var(--color-shadow);
+
+		&:focus-within {
+			@apply bg-surface-field-focus;
+		}
+		&.input-box--error {
+			@apply border-danger;
+		}
+	}
+	.input-field {
+		@apply w-full flex-1 bg-transparent p-2 font-sans text-base font-medium text-on-surface outline-none placeholder:text-on-surface-variant;
+	}
+	.input-icon {
+		@apply flex items-center pl-4 text-on-surface;
+	}
+	.input-toggle {
+		@apply flex items-center pr-4 text-on-surface;
+	}
+	.input-error {
+		@apply mt-1 block text-sm font-bold text-danger;
+	}
+
+	/* Textarea */
+	.textarea {
+		@apply w-full rounded-xl border-2 border-outline bg-surface-container-high p-4 font-sans text-base font-medium text-on-surface outline-2 outline-primary transition-colors duration-150 outline-none placeholder:text-on-surface-variant;
+		box-shadow: 2px 2px 0 0 var(--color-shadow);
+
+		&:focus-within {
+			@apply bg-surface-field-focus;
+		}
+		&.input-box--error {
+			@apply border-danger;
+		}
+	}
+
+	/* Select */
+	.select {
+		appearance: base-select;
+		@apply cursor-pointer rounded-xl border-2 border-outline bg-surface-container-high p-3 font-sans text-base font-medium text-on-surface transition-colors duration-150 outline-none;
+		box-shadow: 2px 2px 0 0 var(--color-shadow);
+
+		&:focus {
+			@apply bg-surface-field-focus;
+		}
+		&::picker(select) {
+			appearance: base-select;
+			@apply rounded-xl border-2 border-outline bg-surface-container-high font-sans text-base text-on-surface;
+			box-shadow: 2px 2px 0 0 var(--color-shadow);
+		}
+		option {
+			@apply cursor-pointer px-3 py-2 text-sm font-medium transition-colors duration-100;
+
+			&:hover,
+			&:focus {
+				@apply bg-surface-field-focus;
+			}
+			&:checked {
+				@apply bg-on-surface-variant font-bold text-inverse-on-surface;
+			}
+		}
+	}
+	.select--compact {
+		@apply py-1 text-sm shadow-none;
+	}
+
+	/* Box */
+	.box {
+		@apply rounded-xl border-2 border-outline bg-primary p-3 text-white;
+		box-shadow: 2px 2px 0px 0px var(--color-shadow);
+	}
+	.box--clickable {
+		@apply cursor-pointer text-left transition-all duration-100 ease-in-out active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+	}
+
+	/* Button */
+	.btn {
+		@apply inline-flex w-fit cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-outline bg-primary px-6 py-2 font-display font-bold tracking-wide text-white transition-all duration-100 ease-out select-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+		box-shadow: 4px 4px 0px 0px var(--color-shadow);
+	}
+	.btn--primary {
+		@apply bg-primary;
+	}
+	.btn--secondary {
+		@apply bg-secondary;
+	}
+	.btn--nothing {
+		@apply bg-surface-container-high text-on-surface;
+	}
+	.btn--danger {
+		@apply bg-danger;
+	}
+	.btn--disabled {
+		@apply cursor-not-allowed opacity-50 shadow-none active:translate-x-0 active:translate-y-0;
+	}
+	.btn--square {
+		@apply aspect-square p-2;
+	}
+	.btn--compact {
+		@apply px-4 py-1.5 text-sm;
+	}
+
+	/* Tag */
+	.tag {
+		@apply inline-flex items-center gap-1.5 rounded-lg border-2 border-outline px-2.5 py-0.5 text-xs font-bold shadow-[1px_1px_0px_0px_var(--color-shadow)];
+	}
+
+	/* Icon-only tag tooltip */
+	.chip-tooltip {
+		@apply pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 rounded-md bg-surface-container-high px-2 py-1 text-xs font-bold whitespace-nowrap text-on-surface opacity-0 shadow-md transition-opacity duration-150;
+	}
+	.group:hover .chip-tooltip {
+		@apply opacity-100;
+	}
+
+	/* Pill */
+	.pill {
+		@apply cursor-pointer rounded-3xl border-2 border-outline bg-surface-container-high px-4 py-1 font-sans text-xs font-medium text-on-surface shadow-[2px_2px_0px_0px_var(--color-shadow)] transition-all duration-100 ease-out select-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+	}
+	.pill--disabled {
+		@apply cursor-not-allowed opacity-50 shadow-none active:translate-x-0 active:translate-y-0;
+	}
+	.pill--gradient {
+		@apply border-transparent;
+		background:
+			linear-gradient(
+					var(--color-surface-container-high),
+					var(--color-surface-container-high)
+				)
+				padding-box,
+			linear-gradient(90deg, var(--color-brutalist-green), var(--color-brutalist-cyan))
+				border-box;
+	}
+
+	/* Table */
+	.table-wrapper {
+		@apply overflow-x-auto rounded-xl border-2 border-outline bg-surface;
+		box-shadow: 2px 2px 0px 0px var(--color-shadow);
+	}
+	.table {
+		@apply min-h-85 w-full border-collapse bg-surface-container-high font-sans text-sm;
+	}
+	.table thead {
+		@apply bg-surface;
+	}
+	.table thead tr {
+		@apply border-b-2 border-outline;
+	}
+	.table th {
+		@apply px-4 py-3 text-left font-display text-xs font-bold tracking-wide text-on-surface uppercase;
+	}
+	.table tbody tr {
+		@apply border border-t border-on-surface/10 transition-colors duration-100;
+
+		&:hover {
+			@apply bg-surface;
+		}
+	}
+	.table td {
+		@apply px-4 py-3 font-sans text-sm text-on-surface;
+	}
+	.table tfoot tr {
+		@apply border-t-2 border-outline bg-surface;
+	}
+	.table tfoot td {
+		@apply px-4 py-3 font-sans text-sm font-semibold text-on-surface;
+	}
+
+	/* Table variants */
+	.table--striped tbody tr:nth-child(even) {
+		@apply bg-surface;
+	}
+	.table--compact th,
+	.table--compact td,
+	.table--compact tfoot td {
+		@apply px-3 py-2 text-xs;
+	}
+
+	/* Section */
+	.brutalist-section {
+		@apply mr-1.5 rounded-2xl border-2 border-outline bg-surface-container-high p-6 transition-all duration-300;
+		box-shadow: 6px 6px 0px 0px var(--color-shadow);
+	}
+	.brutalist-section.border-b-brutalist-cyan {
+		border-bottom-width: 6px;
+		border-bottom-color: var(--color-brutalist-cyan);
+	}
+	.brutalist-section.border-b-brutalist-purple {
+		border-bottom-width: 6px;
+		border-bottom-color: var(--color-brutalist-purple);
+	}
+	.brutalist-section.border-b-brutalist-yellow {
+		border-bottom-width: 6px;
+		border-bottom-color: var(--color-brutalist-yellow);
+	}
+	.brutalist-section.border-b-brutalist-green {
+		border-bottom-width: 6px;
+		border-bottom-color: var(--color-brutalist-green);
+	}
+	.brutalist-section.border-b-blue-600 {
+		border-bottom-width: 6px;
+		border-bottom-color: #2563eb;
+	}
+	.brutalist-section.border-b-zinc-500 {
+		border-bottom-width: 6px;
+		border-bottom-color: #71717a;
+	}
+	.brutalist-section.border-b-danger {
+		border-bottom-width: 6px;
+		border-bottom-color: var(--color-danger);
+	}
+}
+
+a,
+button,
+select,
+option,
+[role='button'],
+[type='submit'],
+[type='button'],
+.cursor-pointer {
+	cursor:
+		url('/cursors/pointer.svg') 11 5,
+		pointer !important;
+}
+
+/* --- Badge Block --- */
+.report-status-badge,
+.user-status-badge {
+	@apply inline-flex items-center gap-1.5 leading-none text-on-surface;
+}
+.report-status-badge::before,
+.user-status-badge::before {
+	content: '';
+	@apply h-2 w-2 rounded-full border border-outline/30 bg-zinc-400;
+}
+/* Badge Modifiers */
+.report-status-badge--pending-approval::before {
+	@apply bg-brutalist-yellow;
+}
+.report-status-badge--approved::before,
+.report-status-badge--resolved::before,
+.user-status-badge--active::before {
+	@apply bg-brutalist-green;
+}
+.report-status-badge--rejected::before,
+.user-status-badge--inactive::before {
+	@apply bg-danger;
+}
+.report-status-badge--assigned::before {
+	@apply bg-brutalist-purple;
+}
+.report-status-badge--in-progress::before {
+	@apply bg-primary;
+}
+.report-status-badge--cancelled::before,
+.report-status-badge--closed::before {
+	@apply bg-zinc-500;
+}

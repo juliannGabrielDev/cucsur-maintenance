@@ -1,0 +1,285 @@
+import { Button } from '@/components/common/button';
+import { EmptyState } from '@/components/common/empty-state';
+import { FilterChip, FilterChipRow } from '@/components/common/filter-chip';
+import { Pagination } from '@/components/common/pagination';
+import { PullToRefresh } from '@/components/common/pull-to-refresh';
+import StatCard from '@/components/common/stat-card';
+import StyledText from '@/components/common/styled-text';
+import DepartmentCard, {
+	DepartmentCardListSkeleton,
+} from '@/components/departments/department-card';
+import { Input } from '@/components/forms/input';
+import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
+import { rounded } from '@/constants/theme';
+import { useDebounce } from '@/hooks/use-debounce';
+import { useListDepartments } from '@/hooks/use-departments';
+import { useDepartmentsStats } from '@/hooks/use-stats';
+import { spacing, useStyles } from '@/hooks/use-theme';
+import { createScreenStyles, createSharedStyles } from '@/styles/common';
+import { DEPARTMENT_VISIBILITY_CONFIG } from '@/utils/labels';
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+type IsPublicFilter = boolean | undefined;
+
+export default function ManagerDepartments() {
+	// ==========================================
+	// styles
+	// ==========================================
+	const insets = useSafeAreaInsets();
+	const screenStyles = useStyles(() => createScreenStyles(insets));
+	const sharedStyles = useStyles((c) => createSharedStyles(c));
+
+	// ==========================================
+	// fetch set up
+	// ==========================================
+	const [page, setPage] = useState(1);
+	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebounce(search, 500);
+
+	const [isPublic, setIsPublic] = useState<IsPublicFilter>(undefined);
+
+	// ==========================================
+	// handlers
+	// ==========================================
+	function handleSearch(text: string) {
+		setSearch(text);
+		setPage(1);
+	}
+
+	function handleIsPublicFilter(value: boolean) {
+		setIsPublic(isPublic === value ? undefined : value);
+		setPage(1);
+	}
+
+	function handleClearFilters() {
+		setSearch('');
+		setIsPublic(undefined);
+		setPage(1);
+	}
+
+	const hasActiveFilters = Boolean(search || isPublic !== undefined);
+
+	// ==========================================
+	// fetch
+	// ==========================================
+	const {
+		data,
+		isLoading: isDepartsLoading,
+		refetch: refetchDeparts,
+		isRefetching: isDepartsRefetching,
+	} = useListDepartments({
+		page,
+		search: debouncedSearch || undefined,
+		isPublic,
+	});
+
+	const departments = data?.data ?? [];
+	const meta = data?.meta;
+
+	const {
+		data: stats,
+		isLoading: isStatsLoading,
+		refetch: refetchStats,
+	} = useDepartmentsStats();
+
+	const handleRefresh = async () => {
+		await Promise.all([refetchDeparts(), refetchStats()]);
+	};
+
+	// ====================================================================================
+	// RENDER
+	// ====================================================================================
+	return (
+		<KeyboardAvoidingView style={{ flex: 1 }}>
+			<PullToRefresh
+				refreshing={isDepartsRefetching}
+				onRefresh={handleRefresh}
+			>
+				<ScrollView
+					contentContainerStyle={screenStyles.screen}
+					showsVerticalScrollIndicator={false}
+				>
+					{/* Header */}
+					<View>
+						<StyledText
+							variant="superBlack"
+							style={sharedStyles.title}
+						>
+							Áreas
+						</StyledText>
+						<StyledText
+							variant="labelBold"
+							style={sharedStyles.subtitle}
+							muted
+						>
+							Administra los lugares del CUCSur.
+						</StyledText>
+					</View>
+
+					<ScrollView
+						horizontal
+						showsHorizontalScrollIndicator={false}
+						contentContainerStyle={{
+							gap: spacing.sp2,
+						}}
+						style={{
+							borderRadius: rounded.rnd3xl,
+						}}
+					>
+						<StatCard
+							label="En total"
+							value={stats?.total ?? 0}
+							iconName="business"
+							boxClassName="bg-primary"
+							style={{ minWidth: 140 }}
+							isLoading={isStatsLoading}
+						/>
+						<StatCard
+							label="Públicos"
+							value={stats?.public ?? 0}
+							iconName="earth"
+							boxClassName="bg-brutalist-green"
+							style={{ minWidth: 140 }}
+							isLoading={isStatsLoading}
+						/>
+						<StatCard
+							label="Privados"
+							value={stats?.private ?? 0}
+							iconName="lock-closed"
+							boxClassName="bg-brutalist-purple"
+							style={{ minWidth: 140 }}
+							isLoading={isStatsLoading}
+						/>
+						<StatCard
+							label="Sin Jefe"
+							value={stats?.withoutHead ?? 0}
+							iconName="sad"
+							boxClassName="bg-brutalist-orange"
+							style={{ minWidth: 140 }}
+							isLoading={isStatsLoading}
+						/>
+					</ScrollView>
+
+					{/* Search */}
+					<Input>
+						<Input.Container>
+							<Input.Icon name="search-outline" />
+							<Input.Field
+								placeholder="Buscar..."
+								value={search}
+								onChangeText={handleSearch}
+								returnKeyType="search"
+							/>
+						</Input.Container>
+					</Input>
+
+					{/* Filter Section */}
+					<View style={sharedStyles.filterSection}>
+						<FilterChipRow label="Visibilidad:">
+							{(
+								Object.keys(DEPARTMENT_VISIBILITY_CONFIG) as (
+									| 'true'
+									| 'false'
+								)[]
+							).map((key) => {
+								const isPublicValue = key === 'true';
+								const config =
+									DEPARTMENT_VISIBILITY_CONFIG[key];
+								return (
+									<FilterChip
+										key={key}
+										label={config.label}
+										icon={config.icon}
+										color={config.color}
+										textColor={config.textColor}
+										isSelected={isPublic === isPublicValue}
+										onPress={() =>
+											handleIsPublicFilter(isPublicValue)
+										}
+									/>
+								);
+							})}
+						</FilterChipRow>
+
+						{hasActiveFilters && (
+							<View
+								style={{
+									paddingInline: spacing.sp4,
+									paddingTop: spacing.sp4,
+								}}
+							>
+								<Button
+									className="self-start"
+									onPress={handleClearFilters}
+								>
+									<Button.Icon>
+										<Ionicons
+											name="remove-circle"
+											size={14}
+											color="white"
+										/>
+									</Button.Icon>
+									<Button.Text>Limpiar</Button.Text>
+								</Button>
+							</View>
+						)}
+					</View>
+
+					{/* department list */}
+					{isDepartsLoading ? (
+						<DepartmentCardListSkeleton count={4} />
+					) : departments.length === 0 ? (
+						<EmptyState
+							icon="business"
+							title={
+								search ? 'Sin resultados' : 'Sin departamentos'
+							}
+							description={
+								search
+									? 'Intenta con otro término de búsqueda.'
+									: 'No hay departamentos registrados aún.'
+							}
+						/>
+					) : (
+						<View style={{ gap: spacing.sp3 }}>
+							{departments.map((dept) => (
+								<DepartmentCard
+									key={dept.id}
+									id={dept.id}
+									name={dept.name}
+									isPublic={dept.isPublic}
+									head={
+										dept.head
+											? {
+													name: dept.head.name,
+													email: dept.head.email,
+													avatarConfig:
+														dept.head.avatar ??
+														null,
+												}
+											: undefined
+									}
+									count={dept._count}
+								/>
+							))}
+						</View>
+					)}
+
+					{meta && meta.lastPage > 1 && (
+						<Pagination
+							page={page}
+							lastPage={meta.lastPage}
+							hasNextPage={meta.hasNextPage}
+							hasPreviousPage={meta.hasPreviousPage}
+							isPending={isDepartsLoading}
+							onPageChange={setPage}
+						/>
+					)}
+				</ScrollView>
+			</PullToRefresh>
+		</KeyboardAvoidingView>
+	);
+}

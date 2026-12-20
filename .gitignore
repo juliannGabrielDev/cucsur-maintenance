@@ -1,0 +1,13 @@
+/.legacy/
+/reportes-context/
+/cucsur-maintenance-*/
+node_modules/
+.turbo/
+.env
+.env.*
+!.env.template
+coverage/
+*.log
+dist/
+playwright-report/
+test-results/

@@ -1,0 +1,49 @@
+# Reporting specification
+
+This document supersedes the original general product design for engineering work. It distinguishes source observations from proposed pilot behavior. Runtime validation is tracked in [status](../PROJECT_STATUS.md).
+
+## People and access
+
+| Role | Intended scope | Proposed mobile minimum |
+| --- | --- | --- |
+| Member | Own submissions | Create with evidence, follow status and read reasons |
+| Department head | Review queue for every department headed | Switch department, approve or reject with reason |
+| Technician | Assigned jobs and reports they create | Start, record work and resolve |
+| Manager | General Services operations | Triage, assign, verify and close |
+
+Web additionally owns access codes, department configuration, staff administration, statistics and spreadsheet operations. Confirm the mobile boundary with users before expanding it. Department membership and department leadership are separate relationships. Each department has at most one head and a head may oversee several departments.
+
+## Creation rules observed in the API
+
+Evaluate in order, using the effective target department. See [ReportsService](../../apps/api/src/modules/reports/reports.service.ts).
+
+1. A technician creates an approved report or self-assigns it immediately.
+2. Without a target department, the report enters the approved queue at LOW priority. This branch precedes the service check.
+3. A service request goes directly to the approved queue. Examples include drinking water and cleaning.
+4. A fault such as a leak enters the approved queue when departmental approval is disabled. Otherwise it awaits approval with a deadline 24 elapsed hours after creation.
+
+Priority alone does not bypass review. The [scheduled job](../../apps/api/src/modules/sla/sla.service.ts) approves expired pending reports on weekday hourly runs from 08:00 through 17:00. A Friday deadline can therefore wait until Monday. Confirm campus timezone, holiday handling and escalation policy.
+
+## Operational lifecycle
+
+```mermaid
+flowchart LR
+  P[PENDING_APPROVAL] -->|Review or SLA| A[APPROVED]
+  P --> R[REJECTED]
+  A -->|Manager rejection| R
+  A --> S[ASSIGNED] --> I[IN_PROGRESS] --> V[RESOLVED]
+  V -->|Manager verifies| C[CLOSED]
+  V -->|Manager gives reason| I
+```
+
+The diagram covers normal handoffs and review. The [controller](../../apps/api/src/modules/reports/reports.controller.ts) also exposes cancellation by member or manager, reassignment and priority changes by manager, technician work logs and manager removal. Verify ownership and allowed source states separately for each action. CANCELLED is a distinct state. Removal of closed or cancelled records requires a retention decision before the pilot.
+
+## Acceptance examples
+
+- Given a head responsible for A and B, approving a pending fault in B records the actor and transition. Attempting the same in C leaves report and history unchanged.
+- A service request reaches General Services without waiting for the scheduled job. A technician can record work and resolve it. The manager can return it with a reason or close it.
+- An unrelated member cannot retrieve report details or evidence through a direct link. A reassigned technician loses access to the previous job unless another explicit rule grants it.
+
+## Decisions still needed
+
+Confirm who may register, how unassigned members are handled, whether rejected reports can be corrected, whether closure needs requester confirmation, and which evidence must be retained. Record approved policy and update its tests together.
