@@ -2,9 +2,36 @@
 
 Imported main snapshots from API 5345957, web a6c2b5a and mobile 192b73f. File counts matched before workspace edits. No production records require migration.
 
-- All 141 direct package versions matched the prior lockfiles. Root-only frozen install and Turbo dry run passed. Three dev commands, two builds and one unit test command are defined.
-- pnpm reported 14 deprecated dependencies and five peer issues. Investigate Metro, Nuxt Content and parser compatibility first.
-- Eight API unit spec files and one greeting-only HTTP smoke spec exist. Full installation, application builds, test execution and device workflows remain unverified.
-- Hosting, public licensing and pilot approval are outstanding.
+## Pilot verification on feat/pilot-baseline
 
-Start with CUCSUR-QA-001. Record revision, environment, command, result and skipped checks for each milestone.
+Local working tree based on 926b448. Windows, Node 26.13.1, pnpm 12.29.0 and disposable PostgreSQL 16. CI targets Node 24 and awaits a hosted run.
+
+| Check | Evidence |
+| --- | --- |
+| Installation | Full installation including Prisma generation and Nuxt preparation. Final offline frozen install with scripts skipped passed |
+| pnpm peers check | Zero outstanding peer conflicts. Aligned Metro, SQLite, Zod, Nuxt Kit and parser resolution |
+| pnpm test | 47 API tests passed in eight suites |
+| PostgreSQL | All 17 migrations applied to a fresh test database |
+| pnpm test:e2e | Root command builds only the API. Final direct API suite passed six scenarios plus the parent test. Both report types reached closure, persisted ordered history and denied deletion |
+| pnpm build | Initial API and web builds passed. A later concurrent Nuxt build lost its temporary directory. The subsequent web build completed successfully and E2E is now scoped to the API |
+| Web | Five local validation checks passed for login, registration, fault and service schemas |
+| Expo | Android export completed using two Metro workers. Native installation and iOS remain unverified |
+
+A real HTTP boot exposed a missing direct multer dependency. The API now declares it and starts from dist/src/main.js. The old Jest greeting fixture is superseded by test/pilot.e2e.cjs.
+
+## CUCSUR-SEC-002 local verification
+
+Branch `codex/cucsur-sec-002-invitation-access`, based on `926b448` with the dirty pilot baseline. The A01 slice passed 47 API units and eight HTTP scenarios on fresh PostgreSQL. Invitation administration is ready for independent review. The other release blockers and client checks remain open. See [scope and command evidence](tasks/CUCSUR-SEC-002.md).
+
+Branch `codex/cucsur-sec-002-evidence-access`, on the same base with both uncommitted slices. The A01 rerun passed before A03. With the managed evidence migration, the API passed all nine HTTP scenarios. Browser and device journeys, recovery and the remaining report-scope work remain open. See [A03 evidence](tasks/CUCSUR-SEC-002.md#a03--managed-evidence).
+
+Branch `codex/cucsur-sec-002-report-scope`, based on the same dirty baseline. A04 passed 47 API units and ten HTTP scenarios after applying all 18 migrations to fresh PostgreSQL. The shared read policy preserves limited specialty previews. See [A04 evidence](tasks/CUCSUR-SEC-002.md#a04--report-visibility) and the [mobile type-check slice](tasks/README.md#mobile-type-check).
+
+Branch `codex/cucsur-sec-002-report-scope`, same dirty baseline. A04 was independently reviewed and rerun without blocking regressions. A05 revalidates current account status, role and department on HTTP (`AuthGuard`) and Socket.IO (`NotificationsGateway`) and filters Web Push deliveries to active users. Independent review (`cucsur-reviewer`) returned **Approved** with zero blocking findings. Passed 50/50 API unit tests in nine suites and 12 E2E scenarios (13 tests including parent). See [A05 report](audits/CUCSUR-SEC-002-A05.md).
+
+## Release blockers
+
+- Verify mailbox ownership for both registration paths and test concurrent invitation redemption.
+- Complete evidence access review, security audit, Playwright journeys and physical device checks.
+- Resolve or document 16 deprecated package versions. Direct ESLint 9 and transitive XML, glob, archive and build tooling need separate compatibility checks. Do not force major versions globally. Scripts for dotenv and skills remain unapproved.
+- Validate the hosted workflow and rehearse deployment, recovery and rollback once VM details are confirmed. MIT selected. Review assets before publishing.

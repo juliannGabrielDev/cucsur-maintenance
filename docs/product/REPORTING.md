@@ -13,6 +13,8 @@ This document supersedes the original general product design for engineering wor
 
 Web additionally owns access codes, department configuration, staff administration, statistics and spreadsheet operations. Confirm the mobile boundary with users before expanding it. Department membership and department leadership are separate relationships. Each department has at most one head and a head may oversee several departments.
 
+The report list, statistics and detail use the same role scope. The technician specialty queue adds a read-only preview of approved, unassigned faults that match a current specialty. The preview shows dispatch information such as subject, location and category. Creator identity, description, history, work logs and evidence are reserved for full report access. Technicians receive full access to their current assignments and reports they created. A manager still assigns jobs, including faults visible in the specialty queue. Department filters narrow the scope, and a head can explicitly filter only departments they lead.
+
 ## Creation rules observed in the API
 
 Evaluate in order, using the effective target department. See [ReportsService](../../apps/api/src/modules/reports/reports.service.ts).
@@ -36,7 +38,7 @@ flowchart LR
   V -->|Manager gives reason| I
 ```
 
-The diagram covers normal handoffs and review. The [controller](../../apps/api/src/modules/reports/reports.controller.ts) also exposes cancellation by member or manager, reassignment and priority changes by manager, technician work logs and manager removal. Verify ownership and allowed source states separately for each action. CANCELLED is a distinct state. Removal of closed or cancelled records requires a retention decision before the pilot.
+The diagram covers normal handoffs and review. The [controller](../../apps/api/src/modules/reports/reports.controller.ts) also exposes cancellation by member or manager, reassignment and priority changes by manager, and technician work logs. Verify ownership and allowed source states separately for each action. CANCELLED is a distinct state. Retain closed and cancelled reports for institutional audit. The operational API has no permanent delete route.
 
 ## Acceptance examples
 
@@ -44,6 +46,12 @@ The diagram covers normal handoffs and review. The [controller](../../apps/api/s
 - A service request reaches General Services without waiting for the scheduled job. A technician can record work and resolve it. The manager can return it with a reason or close it.
 - An unrelated member cannot retrieve report details or evidence through a direct link. A reassigned technician loses access to the previous job unless another explicit rule grants it.
 
+## Evidence handling
+
+Fault forms can stage up to two JPEG, PNG or WebP images. Each input is capped at 3 MiB and decoded under a pixel limit. The API stores normalized WebP images. The uploader can attach each managed ID once within 24 hours. Report creation commits attachments and initial history together.
+
+Evidence download requires an active account and current report access as the submitting member, a head of the report department, the assigned or creating technician, or a manager. The technician specialty queue grants report metadata access only. Evidence stays available to authorized viewers after closure or cancellation. See [the storage decision](../adr/002-private-report-evidence.md).
+
 ## Decisions still needed
 
-Confirm who may register, how unassigned members are handled, whether rejected reports can be corrected, whether closure needs requester confirmation, and which evidence must be retained. Record approved policy and update its tests together.
+See [pilot decisions](PILOT_DECISIONS.md) for registration, closure, emergencies and retention. Confirm how to handle unassigned members, rejected-report corrections and the SLA calendar.

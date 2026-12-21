@@ -15,4 +15,8 @@ Use synthetic accounts and a disposable database. Block test setup when the conf
 2. Request water. Verify direct arrival in the manager queue and absence from approval. Assign and complete. Verify an unrelated member cannot fetch the record.
 3. Advance a controlled clock past a weekend deadline. Trigger the scheduler twice. Expect one approval and one history entry.
 
-Run pnpm test for existing units. The current pnpm test:e2e targets a greeting smoke test. Align its module aliases and bootstrap with the API before expanding it. Planned CI runs unit and database checks before browser tests. Preserve redacted traces for failures and record device, revision and result for manual checks.
+## Local execution
+
+Run pnpm test for units. For pnpm test:e2e provide an isolated local PostgreSQL database named cucsur_test and a disposable JWT_SECRET. Use a loopback DATABASE_URL without query parameters. Verify the target before running pnpm --filter reportes-backend exec prisma migrate deploy. The root E2E command builds the API and runs the compiled application with Supertest. Dispose of the test database after the run. Fixtures use unique identifiers.
+
+The suite covers registration, department visibility, the fault and service paths through closure, invitation administration, and evidence ownership, download permissions and retention. The workflow in .github/workflows/pilot.yml provisions a temporary database. Browser automation, physical devices and the weekend scenario are separate work items.
