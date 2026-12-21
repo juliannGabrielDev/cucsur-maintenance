@@ -1,0 +1,1240 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { NestFactory } = require('@nestjs/core');
+const { ValidationPipe } = require('@nestjs/common');
+const request = require('supertest');
+
+test('campus pilot', async (t) => {
+	const url = new URL(process.env.DATABASE_URL);
+	assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname));
+	assert.equal(url.pathname, '/cucsur_test');
+	assert.equal(url.search, '');
+	const { AppModule } = require('../dist/src/app.module');
+	const { PrismaService } = require('../dist/src/prisma/prisma.service');
+	const app = await NestFactory.create(AppModule, {
+		logger: false,
+		abortOnError: false,
+	});
+	t.after(() => app.close());
+	app.setGlobalPrefix('api');
+	app.useGlobalPipes(
+		new ValidationPipe({
+			whitelist: true,
+			forbidNonWhitelisted: true,
+			transform: true,
+		}),
+	);
+	await app.init();
+	const api = request(app.getHttpServer());
+	const db = app.get(PrismaService);
+	const key = randomUUID();
+	const pub = await db.department.create({ data: { name: 'Public ' + key } });
+	const priv = await db.department.create({
+		data: { name: 'Private ' + key, isPublic: false, enrollmentCode: key },
+	});
+	const member = {
+		name: 'Test Member',
+		password: randomUUID(),
+		email: key + '@alumnos.udg.mx',
+	};
+	const register = (data) =>
+		api.post('/api/auth/register').send({ ...member, ...data });
+
+	await t.test('lists public departments only', async () => {
+		const { body } = await api
+			.get('/api/departments/public/list')
+			.expect(200);
+		assert.ok(body.some((d) => d.id === pub.id));
+		assert.ok(!body.some((d) => d.id === priv.id));
+	});
+	await t.test(
+		'rejects external email and private selection without a code',
+		async () => {
+			await register({ email: 'user@alumnos.udg.mx.example.org' }).expect(
+				400,
+			);
+			await register({ departmentId: priv.id }).expect(400);
+			assert.equal(
+				await db.user.count({ where: { email: member.email } }),
+				0,
+			);
+		},
+	);
+	await t.test('enrollment code grants membership only', async () => {
+		const email = key + '@academicos.udg.mx';
+		await register({ email, enrollmentCode: key }).expect(201);
+		const user = await db.user.findUniqueOrThrow({ where: { email } });
+		assert.equal(user.departmentId, priv.id);
+		assert.equal(user.role, 'MEMBER');
+	});
+	await register({ departmentId: pub.id }).expect(201);
+	const login = await api
+		.post('/api/auth/login')
+		.send({ email: member.email, password: member.password })
+		.expect(201);
+	const password = (
+		await db.user.findUniqueOrThrow({ where: { email: member.email } })
+	).password;
+	async function actor(role) {
+		const email = randomUUID() + '@cucsur.udg.mx';
+		const user = await db.user.create({
+			data: { name: role, email, password, role },
+		});
+		const response = await api
+			.post('/api/auth/login')
+			.send({ email, password: member.password })
+			.expect(201);
+		return { id: user.id, token: response.body.token };
+	}
+	const manager = await actor('MANAGER');
+	const technician = await actor('TECHNICIAN');
+	const outsider = await actor('MEMBER');
+	const headEmail = randomUUID() + '@cucsur.udg.mx';
+	await t.test(
+		'one-use invitation assigns a head only to its bound department',
+		async () => {
+			const invitation = await db.accessCode.create({
+				data: {
+					role: 'DEPARTMENT_HEAD',
+					departmentId: pub.id,
+					expiresAt: new Date(Date.now() + 60000),
+				},
+			});
+			await register({
+				email: headEmail,
+				accessCode: invitation.code,
+			}).expect(201);
+			await register({
+				email: randomUUID() + '@cucsur.udg.mx',
+				accessCode: invitation.code,
+			}).expect(400);
+			const department = await db.department.findUniqueOrThrow({
+				where: { id: pub.id },
+			});
+			const user = await db.user.findUniqueOrThrow({
+				where: { email: headEmail },
+			});
+			assert.equal(user.role, 'DEPARTMENT_HEAD');
+			assert.equal(department.headUserId, user.id);
+		},
+	);
+	const head = (
+		await api
+			.post('/api/auth/login')
+			.send({ email: headEmail, password: member.password })
+			.expect(201)
+	).body;
+
+	const invitationAdmin = '/api/access-codes';
+	const invitationData = {
+		role: 'DEPARTMENT_HEAD',
+		departmentId: pub.id,
+		expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+		maxUses: 3,
+	};
+
+	await t.test(
+		'active manager administers invitations and applicants can validate a code',
+		async () => {
+			const { body: invitation } = await api
+				.post(invitationAdmin + '/create')
+				.auth(manager.token, { type: 'bearer' })
+				.send(invitationData)
+				.expect(201);
+			assert.equal(invitation.departmentId, pub.id);
+			assert.equal(invitation.maxUses, 1);
+
+			const { body: stats } = await api
+				.get(invitationAdmin + '/stats')
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			assert.ok(stats.forDepartmentHeads > 0);
+			const { body: list } = await api
+				.get(invitationAdmin + '/list')
+				.query({ search: invitation.code })
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			assert.ok(list.data.some(({ id }) => id === invitation.id));
+			await api
+				.get(invitationAdmin + '/view/' + invitation.id)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200, invitation);
+
+			const { body: validation } = await api
+				.post('/api/auth/validate-code')
+				.send({ code: invitation.code })
+				.expect(201);
+			assert.equal(validation.role, 'DEPARTMENT_HEAD');
+			assert.equal(validation.departmentName, pub.name);
+
+			const { body: updated } = await api
+				.patch(invitationAdmin + '/update/' + invitation.id)
+				.auth(manager.token, { type: 'bearer' })
+				.send({ maxUses: 5 })
+				.expect(200);
+			assert.equal(updated.maxUses, 1);
+			assert.equal(updated.departmentId, pub.id);
+
+			const { body: technicianCode } = await api
+				.patch(invitationAdmin + '/update/' + invitation.id)
+				.auth(manager.token, { type: 'bearer' })
+				.send({ role: 'TECHNICIAN', maxUses: 5 })
+				.expect(200);
+			assert.equal(technicianCode.maxUses, 5);
+			assert.equal(technicianCode.departmentId, null);
+			await api
+				.patch(invitationAdmin + '/update/' + invitation.id)
+				.auth(manager.token, { type: 'bearer' })
+				.send({ role: 'DEPARTMENT_HEAD' })
+				.expect(400);
+
+			await api
+				.delete(invitationAdmin + '/delete/' + invitation.id)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			assert.equal(
+				await db.accessCode.count({ where: { id: invitation.id } }),
+				0,
+			);
+		},
+	);
+
+	await t.test(
+		'invitation administration denies anonymous and ineligible sessions without changing invitations',
+		async () => {
+			const revokedManager = await actor('MANAGER');
+			const { id } = await db.accessCode.findFirstOrThrow({
+				where: { departmentId: pub.id },
+				select: { id: true },
+			});
+			const readInvitations = () =>
+				db.accessCode.findMany({ orderBy: { id: 'asc' } });
+			const before = await readInvitations();
+
+			async function expectDenied(token, status) {
+				for (const [method, route, body] of [
+					['get', '/stats'],
+					['get', '/list'],
+					['get', '/view/' + id],
+					['post', '/create', invitationData],
+					['patch', '/update/' + id, { departmentId: priv.id }],
+					['delete', '/delete/' + id],
+				]) {
+					const call = api[method](invitationAdmin + route);
+					if (token) call.auth(token, { type: 'bearer' });
+					if (body) call.send(body);
+					const response = await call.expect(status);
+					assert.equal(response.body.code, undefined);
+					assert.equal(response.body.data, undefined);
+				}
+			}
+
+			await expectDenied(undefined, 401);
+			for (const { token } of [outsider, technician, head]) {
+				await expectDenied(token, 403);
+			}
+			await db.user.update({
+				where: { id: revokedManager.id },
+				data: { isActive: false },
+			});
+			await expectDenied(revokedManager.token, 403);
+			await db.user.update({
+				where: { id: revokedManager.id },
+				data: { isActive: true, role: 'MEMBER' },
+			});
+			await expectDenied(revokedManager.token, 403);
+			assert.deepEqual(await readInvitations(), before);
+		},
+	);
+
+	await t.test(
+		'report evidence stays private through assignment, reassignment and retention',
+		async () => {
+			const png = await require('sharp')({
+				create: {
+					width: 4,
+					height: 4,
+					channels: 3,
+					background: '#327abc',
+				},
+			})
+				.png()
+				.toBuffer();
+			const memberToken = login.body.token;
+			const stage = (bytes = png) =>
+				api
+					.post('/api/upload')
+					.auth(memberToken, { type: 'bearer' })
+					.attach('files', bytes, {
+						filename: 'fixture.png',
+						contentType: 'image/png',
+					});
+			const submit = (token, evidenceIds) =>
+				api
+					.post('/api/reports/create')
+					.auth(token, { type: 'bearer' })
+					.send({
+						type: 'FAULT',
+						category: 'PLUMBING',
+						subject: 'Evidence retention',
+						location: 'Lab',
+						sede: 'CUCSUR_AUTLAN',
+						description: 'Synthetic evidence fixture',
+						evidenceIds,
+					});
+			const view = (reportId) =>
+				api
+					.get('/api/reports/' + reportId + '/view')
+					.auth(memberToken, { type: 'bearer' });
+			const download = (path, token) => {
+				const call = api.get('/api' + path);
+				return token ? call.auth(token, { type: 'bearer' }) : call;
+			};
+			const transition = (reportId, action, token, body = {}) =>
+				api
+					.patch('/api/reports/' + reportId + '/' + action)
+					.auth(token, { type: 'bearer' })
+					.send(body)
+					.expect(200);
+
+			await api
+				.post('/api/upload')
+				.attach('files', png, 'fixture.png')
+				.expect(401);
+			await stage(Buffer.from('This fixture is not an image.')).expect(
+				400,
+			);
+			const { body: staged } = await stage().expect(201);
+			const [attachment] = staged.ids;
+			await submit(outsider.token, staged.ids).expect(400);
+			await submit(memberToken, [attachment, randomUUID()]).expect(400);
+			assert.equal(
+				(
+					await db.reportEvidence.findUniqueOrThrow({
+						where: { id: attachment },
+					})
+				).reportId,
+				null,
+			);
+
+			const outcomes = await Promise.all([
+				submit(memberToken, staged.ids),
+				submit(memberToken, staged.ids),
+			]);
+			assert.deepEqual(
+				outcomes.map(({ status }) => status).sort(),
+				[201, 400],
+			);
+			const { id: reportId } = outcomes.find(
+				({ status }) => status === 201,
+			).body;
+			const { body } = await view(reportId).expect(200);
+			assert.equal(body.evidenceUrls.length, 1);
+			const [path] = body.evidenceUrls;
+			await download(path).expect(401);
+			await download(path, outsider.token).expect(404);
+			await download(path, head.token).expect(200);
+			const media = await download(path, memberToken)
+				.expect('Content-Type', 'image/webp')
+				.expect('Cache-Control', 'private, no-store')
+				.expect('X-Content-Type-Options', 'nosniff')
+				.expect(200);
+			assert.equal(
+				(await require('sharp')(media.body).metadata()).format,
+				'webp',
+			);
+
+			const replacement = await actor('TECHNICIAN');
+			await db.user.update({
+				where: { id: technician.id },
+				data: { specialties: ['PLUMBING'] },
+			});
+			await transition(reportId, 'approve', head.token);
+			await download(path, technician.token).expect(404);
+			await transition(reportId, 'assign', manager.token, {
+				assignedToId: technician.id,
+			});
+			await download(path, technician.token).expect(200);
+			await transition(reportId, 'reassign', manager.token, {
+				assignedToId: replacement.id,
+			});
+			await download(path, technician.token).expect(404);
+			await download(path, replacement.token).expect(200);
+			await transition(reportId, 'start', replacement.token);
+			await transition(reportId, 'resolve', replacement.token);
+			await transition(reportId, 'close', manager.token);
+			await download(path, memberToken).expect(200);
+
+			const { body: secondStage } = await stage().expect(201);
+			const { body: cancelled } = await submit(
+				memberToken,
+				secondStage.ids,
+			).expect(201);
+			await transition(cancelled.id, 'cancel', memberToken);
+			const cancelledDetail = await view(cancelled.id).expect(200);
+			await download(
+				cancelledDetail.body.evidenceUrls[0],
+				memberToken,
+			).expect(200);
+
+			const { body: expiredStage } = await stage().expect(201);
+			const expiredAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
+			await db.reportEvidence.updateMany({
+				where: {
+					id: { in: [...expiredStage.ids, ...secondStage.ids] },
+				},
+				data: { createdAt: expiredAt },
+			});
+			await submit(memberToken, expiredStage.ids).expect(400);
+			const {
+				UploadService,
+			} = require('../dist/src/modules/upload/upload.service');
+			await app.get(UploadService).removeExpiredUploads();
+			assert.equal(
+				await db.reportEvidence.count({
+					where: { id: expiredStage.ids[0] },
+				}),
+				0,
+			);
+			await download(
+				cancelledDetail.body.evidenceUrls[0],
+				memberToken,
+			).expect(200);
+			await download(path, manager.token).expect(200);
+		},
+	);
+
+	await t.test(
+		'report list, stats and detail follow ownership, department and specialty scope',
+		async () => {
+			const reporter = await actor('MEMBER');
+			const privateName = 'Author ' + randomUUID();
+			await db.user.update({
+				where: { id: reporter.id },
+				data: { name: privateName },
+			});
+			const plumber = await actor('TECHNICIAN');
+			const electrician = await actor('TECHNICIAN');
+			await db.user.update({
+				where: { id: plumber.id },
+				data: { specialties: ['PLUMBING'] },
+			});
+			await db.user.update({
+				where: { id: electrician.id },
+				data: { specialties: ['ELECTRICAL'] },
+			});
+			const department = (headed) =>
+				db.department.create({
+					data: {
+						name: 'Scope ' + randomUUID(),
+						headUserId: headed ? head.user.id : null,
+					},
+				});
+			const first = await department(true);
+			const second = await department(true);
+			const outside = await department(false);
+			const fixture = (data = {}) =>
+				db.report.create({
+					data: {
+						type: 'FAULT',
+						category: 'PLUMBING',
+						status: 'APPROVED',
+						subject: 'Scope fixture',
+						location: 'Synthetic location',
+						sede: 'CUCSUR_AUTLAN',
+						description: 'Restricted description',
+						departmentId: second.id,
+						createdById: reporter.id,
+						...data,
+					},
+				});
+			const pending = await fixture({
+				departmentId: first.id,
+				status: 'PENDING_APPROVAL',
+			});
+			const available = await fixture();
+			const differentSpecialty = await fixture({
+				category: 'ELECTRICAL',
+			});
+			const ownedByPlumber = await fixture({
+				createdById: plumber.id,
+				category: 'ELECTRICAL',
+			});
+			const assignedElsewhere = await fixture({
+				status: 'ASSIGNED',
+				assignedToId: electrician.id,
+			});
+			const service = await fixture({
+				type: 'SERVICE_REQUEST',
+				category: 'WATER',
+			});
+			const outsideReport = await fixture({
+				departmentId: outside.id,
+				status: 'CLOSED',
+			});
+			const list = (token, departmentId, filters = {}) =>
+				api
+					.get('/api/reports/list')
+					.auth(token, { type: 'bearer' })
+					.query({ departmentId, ...filters });
+			const stats = (token, departmentId, path = 'faults') =>
+				api
+					.get('/api/reports/' + path + '/stats')
+					.auth(token, { type: 'bearer' })
+					.query({ departmentId });
+			const detail = (token, report) =>
+				api
+					.get('/api/reports/' + report.id + '/view')
+					.auth(token, { type: 'bearer' });
+			const assertList = async (token, dept, expected) => {
+				const { body } = await list(token, dept.id, {
+					type: 'FAULT',
+				}).expect(200);
+				assert.equal(body.meta.total, expected.length);
+				assert.deepEqual(
+					body.data.map(({ id }) => id).sort(),
+					expected.map(({ id }) => id).sort(),
+				);
+				return body.data;
+			};
+
+			const queue = await assertList(plumber.token, second, [
+				available,
+				ownedByPlumber,
+			]);
+			const preview = queue.find(({ id }) => id === available.id);
+			assert.equal(preview.queuePreview, true);
+			assert.equal(preview.createdBy, null);
+			assert.equal(preview.createdById, null);
+			assert.equal(preview.description, '');
+			const { body: queueDetail } = await detail(
+				plumber.token,
+				available,
+			).expect(200);
+			assert.deepEqual(queueDetail, preview);
+			assert.deepEqual(queueDetail.statusHistory, []);
+			assert.deepEqual(queueDetail.workLogs, []);
+			assert.deepEqual(queueDetail.evidenceUrls, []);
+			const own = await detail(plumber.token, ownedByPlumber).expect(200);
+			assert.equal(own.body.createdBy.id, plumber.id);
+			assert.equal(own.body.description, 'Restricted description');
+			for (const hidden of [
+				pending,
+				differentSpecialty,
+				assignedElsewhere,
+				service,
+				outsideReport,
+			]) {
+				await detail(plumber.token, hidden).expect(403);
+			}
+			for (const filters of [
+				{ search: privateName },
+				{ createdById: reporter.id },
+			]) {
+				const { body } = await list(
+					plumber.token,
+					second.id,
+					filters,
+				).expect(200);
+				assert.equal(body.meta.total, 0);
+			}
+			const count = await stats(plumber.token, second.id).expect(200);
+			assert.equal(count.body.total, 2);
+			assert.equal(count.body.assigned, 1);
+			assert.equal(
+				(await stats(plumber.token, second.id, 'services').expect(200))
+					.body.total,
+				0,
+			);
+
+			await assertList(reporter.token, second, [
+				available,
+				differentSpecialty,
+				assignedElsewhere,
+			]);
+			await detail(reporter.token, available).expect(200);
+			await detail(reporter.token, ownedByPlumber).expect(403);
+			await assertList(outsider.token, second, []);
+			await detail(outsider.token, available).expect(403);
+			await assertList(head.token, first, [pending]);
+			await assertList(head.token, second, [
+				available,
+				differentSpecialty,
+				ownedByPlumber,
+				assignedElsewhere,
+			]);
+			await detail(head.token, pending).expect(200);
+			await detail(head.token, available).expect(200);
+			await list(head.token, outside.id).expect(403);
+			await stats(head.token, outside.id).expect(403);
+			await detail(head.token, outsideReport).expect(403);
+			assert.equal(
+				(await stats(head.token, second.id).expect(200)).body.total,
+				4,
+			);
+			await assertList(manager.token, outside, [outsideReport]);
+			await detail(manager.token, outsideReport).expect(200);
+			const managerOutsideStats = await stats(
+				manager.token,
+				outside.id,
+			).expect(200);
+			assert.equal(managerOutsideStats.body.total, 1);
+			assert.equal(managerOutsideStats.body.pendingApproval, 0);
+			const managerFirstStats = await stats(
+				manager.token,
+				first.id,
+			).expect(200);
+			assert.equal(managerFirstStats.body.pendingApproval, 1);
+
+			const route = '/api/reports/' + available.id;
+			await api
+				.patch(route + '/assign')
+				.auth(manager.token, { type: 'bearer' })
+				.send({ assignedToId: plumber.id })
+				.expect(200);
+			const assigned = await detail(plumber.token, available).expect(200);
+			assert.equal(assigned.body.createdBy.id, reporter.id);
+			assert.ok(assigned.body.statusHistory.length > 0);
+			await api
+				.patch(route + '/reassign')
+				.auth(manager.token, { type: 'bearer' })
+				.send({ assignedToId: electrician.id })
+				.expect(200);
+			await assertList(plumber.token, second, [ownedByPlumber]);
+			assert.equal(
+				(await stats(plumber.token, second.id).expect(200)).body.total,
+				1,
+			);
+			await detail(plumber.token, available).expect(403);
+			await detail(electrician.token, available).expect(200);
+		},
+	);
+
+	for (const [type, category, status] of [
+		['FAULT', 'PLUMBING', 'PENDING_APPROVAL'],
+		['SERVICE_REQUEST', 'WATER', 'APPROVED'],
+	]) {
+		await t.test(
+			type + ' through manager closure and retention',
+			async () => {
+				const { body } = await api
+					.post('/api/reports/create')
+					.auth(login.body.token, { type: 'bearer' })
+					.send({
+						type,
+						category,
+						subject: 'QA',
+						location: 'Lab',
+						sede: 'CUCSUR_AUTLAN',
+						description: 'Synthetic pilot test',
+					})
+					.expect(201);
+				const report = await db.report.findUniqueOrThrow({
+					where: { id: body.id },
+				});
+				assert.equal(report.status, status);
+				assert.equal(report.departmentId, pub.id);
+				assert.equal(Boolean(report.slaDeadline), type === 'FAULT');
+				const route = '/api/reports/' + report.id + '/';
+				await api
+					.get(route + 'view')
+					.auth(outsider.token, { type: 'bearer' })
+					.expect(403);
+				const act = (user, action, data = {}) =>
+					api
+						.patch(route + action)
+						.auth(user.token, { type: 'bearer' })
+						.send(data);
+				if (type === 'FAULT') await act(head, 'approve').expect(200);
+				await act(manager, 'assign', {
+					assignedToId: technician.id,
+				}).expect(200);
+				await act(technician, 'start').expect(200);
+				await act(technician, 'resolve').expect(200);
+				await act(technician, 'close').expect(403);
+				await act(manager, 'close').expect(200);
+				await api
+					.delete(route + 'remove')
+					.auth(manager.token, { type: 'bearer' })
+					.expect(404);
+				assert.equal(
+					(
+						await db.report.findUniqueOrThrow({
+							where: { id: report.id },
+						})
+					).status,
+					'CLOSED',
+				);
+				const history = await db.reportStatusHistory.findMany({
+					where: { reportId: report.id },
+					orderBy: { createdAt: 'asc' },
+				});
+				assert.deepEqual(
+					history.map((h) => h.status),
+					[
+						status,
+						...(type === 'FAULT' ? ['APPROVED'] : []),
+						'ASSIGNED',
+						'IN_PROGRESS',
+						'RESOLVED',
+						'CLOSED',
+					],
+				);
+			},
+		);
+	}
+
+	await t.test(
+		'existing HTTP sessions enforce current account status, role and department',
+		async () => {
+			const deptA = await db.department.create({
+				data: { name: 'A05 Dept A ' + randomUUID() },
+			});
+			const deptB = await db.department.create({
+				data: { name: 'A05 Dept B ' + randomUUID() },
+			});
+			const makeActor = async (role, extra = {}) => {
+				const email = randomUUID() + '@cucsur.udg.mx';
+				const user = await db.user.create({
+					data: { name: 'A05 ' + role, email, password, role, ...extra },
+				});
+				const response = await api
+					.post('/api/auth/login')
+					.send({ email, password: member.password })
+					.expect(201);
+				return { id: user.id, token: response.body.token };
+			};
+			const activeControl = await makeActor('MANAGER');
+			const subjectManager = await makeActor('MANAGER');
+			const subjectTech = await makeActor('TECHNICIAN', {
+				specialties: ['PLUMBING'],
+			});
+			const subjectMember = await makeActor('MEMBER', {
+				departmentId: deptA.id,
+			});
+			const subjectHead = await makeActor('DEPARTMENT_HEAD', {
+				departmentId: deptA.id,
+			});
+			await db.department.update({
+				where: { id: deptA.id },
+				data: { headUserId: subjectHead.id },
+			});
+			const ephemeral = await makeActor('MEMBER', {
+				departmentId: deptA.id,
+			});
+			const deptAReport = await db.report.create({
+				data: {
+					type: 'FAULT',
+					category: 'PLUMBING',
+					subject: 'A05 Valve',
+					sede: 'CUCSUR_AUTLAN',
+					location: 'Lab A05',
+					description: 'Restricted A05 description',
+					status: 'APPROVED',
+					createdById: subjectMember.id,
+					departmentId: deptA.id,
+				},
+			});
+
+			// Allowed controls before mutation
+			await api
+				.get('/api/departments/list')
+				.auth(activeControl.token, { type: 'bearer' })
+				.expect(200);
+			const initialPreview = await api
+				.get('/api/reports/' + deptAReport.id + '/view')
+				.auth(subjectTech.token, { type: 'bearer' })
+				.expect(200);
+			assert.equal(initialPreview.body.queuePreview, true);
+			await api
+				.get('/api/departments/' + deptA.id + '/view')
+				.auth(subjectHead.token, { type: 'bearer' })
+				.expect(200);
+
+			// 1. Deactivation blocks the existing session across protected routes
+			await db.user.update({
+				where: { id: subjectManager.id },
+				data: { isActive: false },
+			});
+			for (const route of [
+				'/api/users/me',
+				'/api/reports/list',
+				'/api/departments/list',
+				'/api/notifications',
+				'/api/access-codes/list',
+			]) {
+				await api
+					.get(route)
+					.auth(subjectManager.token, { type: 'bearer' })
+					.expect(403);
+			}
+			await api
+				.get('/api/reports/list')
+				.auth(activeControl.token, { type: 'bearer' })
+				.expect(200);
+
+			// 2. Demotion updates role and report scope immediately on the existing token
+			await db.user.update({
+				where: { id: subjectManager.id },
+				data: { isActive: true, role: 'MEMBER' },
+			});
+			for (const route of [
+				'/api/departments/list',
+				'/api/access-codes/list',
+				'/api/users/list',
+			]) {
+				await api
+					.get(route)
+					.auth(subjectManager.token, { type: 'bearer' })
+					.expect(403);
+			}
+			await api
+				.get('/api/reports/export')
+				.query({ period: '7d' })
+				.auth(subjectManager.token, { type: 'bearer' })
+				.expect(403);
+			const demotedList = await api
+				.get('/api/reports/list')
+				.auth(subjectManager.token, { type: 'bearer' })
+				.expect(200);
+			assert.equal(demotedList.body.meta.total, 0);
+			await api
+				.get('/api/reports/' + deptAReport.id + '/view')
+				.auth(subjectManager.token, { type: 'bearer' })
+				.expect(403);
+
+			// Demoted technician loses A04 specialty preview and operational access
+			await db.user.update({
+				where: { id: subjectTech.id },
+				data: { role: 'MEMBER' },
+			});
+			await api
+				.get('/api/reports/' + deptAReport.id + '/view')
+				.auth(subjectTech.token, { type: 'bearer' })
+				.expect(403);
+			await api
+				.patch('/api/reports/' + deptAReport.id + '/start')
+				.auth(subjectTech.token, { type: 'bearer' })
+				.send({})
+				.expect(403);
+
+			// Demoted & transferred head loses old department access
+			await db.department.update({
+				where: { id: deptA.id },
+				data: { headUserId: null },
+			});
+			await db.user.update({
+				where: { id: subjectHead.id },
+				data: { role: 'MEMBER', departmentId: deptB.id },
+			});
+			await api
+				.get('/api/departments/' + deptA.id + '/view')
+				.auth(subjectHead.token, { type: 'bearer' })
+				.expect(403);
+			await api
+				.get('/api/reports/' + deptAReport.id + '/view')
+				.auth(subjectHead.token, { type: 'bearer' })
+				.expect(403);
+
+			// 3. Department transfer governs new reports on the existing member token
+			await db.user.update({
+				where: { id: subjectMember.id },
+				data: { departmentId: deptB.id },
+			});
+			await api
+				.post('/api/reports/create')
+				.auth(subjectMember.token, { type: 'bearer' })
+				.send({
+					type: 'FAULT',
+					category: 'PLUMBING',
+					subject: 'Stale Dept Attempt',
+					location: 'Old Building',
+					sede: 'CUCSUR_AUTLAN',
+					description: 'Should be forbidden',
+					departmentId: deptA.id,
+				})
+				.expect(403);
+			const movedReport = await api
+				.post('/api/reports/create')
+				.auth(subjectMember.token, { type: 'bearer' })
+				.send({
+					type: 'FAULT',
+					category: 'PLUMBING',
+					subject: 'Current Dept Report',
+					location: 'New Building',
+					sede: 'CUCSUR_AUTLAN',
+					description: 'Should bind to deptB',
+				})
+				.expect(201);
+			const persistedMoved = await db.report.findUniqueOrThrow({
+				where: { id: movedReport.body.id },
+			});
+			assert.equal(persistedMoved.departmentId, deptB.id);
+
+			// 4. Deleted account fails closed with 401
+			await db.user.delete({ where: { id: ephemeral.id } });
+			await api
+				.get('/api/users/me')
+				.auth(ephemeral.token, { type: 'bearer' })
+				.expect(401);
+		},
+	);
+
+	await t.test(
+		'existing Socket.IO sessions enforce current account status, role and department',
+		async () => {
+			const { io } = require(
+				require.resolve('socket.io-client', {
+					paths: [path.join(__dirname, '../../web')],
+				}),
+			);
+			const {
+				NotificationsGateway,
+			} = require('../dist/src/modules/notifications/notifications.gateway');
+			const gateway = app.get(NotificationsGateway);
+			await app.listen(0, '127.0.0.1');
+			const { port } = app.getHttpServer().address();
+			const baseUrl = `http://127.0.0.1:${port}`;
+
+			const deptA = await db.department.create({
+				data: { name: 'A05 Socket A ' + randomUUID() },
+			});
+			const deptB = await db.department.create({
+				data: { name: 'A05 Socket B ' + randomUUID() },
+			});
+			const makeActor = async (role, extra = {}) => {
+				const email = randomUUID() + '@cucsur.udg.mx';
+				const user = await db.user.create({
+					data: { name: 'Sock ' + role, email, password, role, ...extra },
+				});
+				const response = await api
+					.post('/api/auth/login')
+					.send({ email, password: member.password })
+					.expect(201);
+				return { id: user.id, token: response.body.token };
+			};
+
+			const activeManager = await makeActor('MANAGER');
+			const deactivatedManager = await makeActor('MANAGER');
+			const demotedManager = await makeActor('MANAGER');
+			const activeHead = await makeActor('DEPARTMENT_HEAD', {
+				departmentId: deptA.id,
+			});
+			const transferredHead = await makeActor('DEPARTMENT_HEAD', {
+				departmentId: deptA.id,
+			});
+			await db.department.update({
+				where: { id: deptA.id },
+				data: { headUserId: activeHead.id },
+			});
+
+			const connectSocket = (token) =>
+				new Promise((resolve, reject) => {
+					const socket = io(baseUrl, {
+						transports: ['websocket'],
+						auth: { token },
+						reconnection: false,
+						forceNew: true,
+					});
+					const received = [];
+					for (const event of [
+						'notification',
+						'a05:role',
+						'a05:dept',
+					]) {
+						socket.on(event, (payload) =>
+							received.push({ event, payload }),
+						);
+					}
+					const timer = setTimeout(() => {
+						socket.close();
+						reject(new Error('Socket connect timeout'));
+					}, 5000);
+					socket.once('connect', () => {
+						clearTimeout(timer);
+						resolve({ socket, received });
+					});
+					socket.once('connect_error', (err) => {
+						clearTimeout(timer);
+						reject(err);
+					});
+				});
+
+			const clients = [];
+			try {
+				const activeMgrConn = await connectSocket(activeManager.token);
+				const deactivatedConn = await connectSocket(
+					deactivatedManager.token,
+				);
+				const demotedConn = await connectSocket(demotedManager.token);
+				const activeHeadConn = await connectSocket(activeHead.token);
+				const transferredHeadConn = await connectSocket(
+					transferredHead.token,
+				);
+				clients.push(
+					activeMgrConn.socket,
+					deactivatedConn.socket,
+					demotedConn.socket,
+					activeHeadConn.socket,
+					transferredHeadConn.socket,
+				);
+
+				// Wait briefly for handleConnection async room joins to complete
+				await new Promise((r) => setTimeout(r, 200));
+
+				// Mutate DB directly while sockets remain open
+				await db.user.update({
+					where: { id: deactivatedManager.id },
+					data: { isActive: false },
+				});
+				await db.user.update({
+					where: { id: demotedManager.id },
+					data: { role: 'MEMBER' },
+				});
+				await db.user.update({
+					where: { id: transferredHead.id },
+					data: { role: 'MEMBER', departmentId: deptB.id },
+				});
+
+				// Emit targeted notifications
+				await gateway.notifyUser(deactivatedManager.id, {
+					marker: 'user-deactivated',
+				});
+				await gateway.notifyRole('MANAGER', 'a05:role', {
+					marker: 'manager-only',
+				});
+				await gateway.notifyDepartment(deptA.id, 'a05:dept', {
+					marker: 'dept-a-only',
+				});
+
+				await new Promise((r) => setTimeout(r, 200));
+
+				// Active controls MUST receive authorized events
+				assert.ok(
+					activeMgrConn.received.some(
+						(m) =>
+							m.event === 'a05:role' &&
+							m.payload?.marker === 'manager-only',
+					),
+				);
+				assert.ok(
+					activeHeadConn.received.some(
+						(m) =>
+							m.event === 'a05:dept' &&
+							m.payload?.marker === 'dept-a-only',
+					),
+				);
+
+				// Stale connections MUST NOT receive restricted events
+				assert.equal(deactivatedConn.received.length, 0);
+				assert.equal(deactivatedConn.socket.connected, false);
+				assert.equal(demotedConn.received.length, 0);
+				assert.equal(transferredHeadConn.received.length, 0);
+
+				// Fresh connection with deactivated user's old token must be disconnected
+				const lateDeactivated = await connectSocket(
+					deactivatedManager.token,
+				);
+				clients.push(lateDeactivated.socket);
+				await new Promise((r) => setTimeout(r, 200));
+				assert.equal(lateDeactivated.socket.connected, false);
+				await gateway.notifyRole('MANAGER', 'a05:role', {
+					marker: 'manager-only-2',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.equal(lateDeactivated.received.length, 0);
+
+				// --- Review follow-up 1: session expiry on open Socket.IO connection ---
+				const { SignJWT } = require(
+					require.resolve('jose', {
+						paths: [path.join(__dirname, '..')],
+					}),
+				);
+				const secretKey = new TextEncoder().encode(
+					process.env.JWT_SECRET,
+				);
+				const expiringUser = await makeActor('MANAGER');
+				const shortToken = await new SignJWT({
+					id: expiringUser.id,
+					email: expiringUser.id + '@cucsur.udg.mx',
+					role: 'MANAGER',
+					departmentId: null,
+					fullName: 'Expiring Manager',
+				})
+					.setProtectedHeader({ alg: 'HS256' })
+					.setIssuedAt()
+					.setExpirationTime('2s')
+					.sign(secretKey);
+
+				const expiringConn = await connectSocket(shortToken);
+				clients.push(expiringConn.socket);
+				await new Promise((r) => setTimeout(r, 150));
+
+				// Before expiry: both expiring socket and active control receive event
+				await gateway.notifyRole('MANAGER', 'a05:role', {
+					marker: 'before-expiry',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.ok(
+					expiringConn.received.some(
+						(m) => m.payload?.marker === 'before-expiry',
+					),
+				);
+				assert.ok(
+					activeMgrConn.received.some(
+						(m) => m.payload?.marker === 'before-expiry',
+					),
+				);
+
+				// Wait past the 2s signed expiry
+				await new Promise((r) => setTimeout(r, 2300));
+				await gateway.notifyUser(expiringUser.id, {
+					marker: 'after-expiry-user',
+				});
+				await gateway.notifyRole('MANAGER', 'a05:role', {
+					marker: 'after-expiry-role',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.equal(expiringConn.socket.connected, false);
+				assert.ok(
+					!expiringConn.received.some(
+						(m) =>
+							m.payload?.marker === 'after-expiry-user' ||
+							m.payload?.marker === 'after-expiry-role',
+					),
+				);
+				assert.ok(
+					activeMgrConn.received.some(
+						(m) => m.payload?.marker === 'after-expiry-role',
+					),
+				);
+
+				// --- Review follow-up 2a: first delivery after role change ---
+				const roleMover = await makeActor('MEMBER');
+				const oldRoleControl = await makeActor('MEMBER');
+				const newRoleControl = await makeActor('TECHNICIAN');
+				const roleMoverConn = await connectSocket(roleMover.token);
+				const oldRoleCtrlConn = await connectSocket(
+					oldRoleControl.token,
+				);
+				const newRoleCtrlConn = await connectSocket(
+					newRoleControl.token,
+				);
+				clients.push(
+					roleMoverConn.socket,
+					oldRoleCtrlConn.socket,
+					newRoleCtrlConn.socket,
+				);
+				await new Promise((r) => setTimeout(r, 150));
+
+				await db.user.update({
+					where: { id: roleMover.id },
+					data: { role: 'TECHNICIAN' },
+				});
+				// First eligible event goes directly to new role (no prior old-room event, no reconnect)
+				await gateway.notifyRole('TECHNICIAN', 'a05:role', {
+					marker: 'first-tech-event',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.ok(
+					roleMoverConn.received.some(
+						(m) => m.payload?.marker === 'first-tech-event',
+					),
+				);
+				assert.ok(
+					newRoleCtrlConn.received.some(
+						(m) => m.payload?.marker === 'first-tech-event',
+					),
+				);
+				assert.equal(oldRoleCtrlConn.received.length, 0);
+
+				await gateway.notifyRole('MEMBER', 'a05:role', {
+					marker: 'old-member-event',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.ok(
+					!roleMoverConn.received.some(
+						(m) => m.payload?.marker === 'old-member-event',
+					),
+				);
+				assert.ok(
+					oldRoleCtrlConn.received.some(
+						(m) => m.payload?.marker === 'old-member-event',
+					),
+				);
+
+				// --- Review follow-up 2b: first delivery after department transfer ---
+				const deptC = await db.department.create({
+					data: { name: 'A05 Socket C ' + randomUUID() },
+				});
+				const deptMover = await makeActor('MEMBER', {
+					departmentId: deptA.id,
+				});
+				const deptACtrl = await makeActor('MEMBER', {
+					departmentId: deptA.id,
+				});
+				const deptBCtrl = await makeActor('MEMBER', {
+					departmentId: deptB.id,
+				});
+				const deptCCtrl = await makeActor('MEMBER', {
+					departmentId: deptC.id,
+				});
+				const deptMoverConn = await connectSocket(deptMover.token);
+				const deptACtrlConn = await connectSocket(deptACtrl.token);
+				const deptBCtrlConn = await connectSocket(deptBCtrl.token);
+				const deptCCtrlConn = await connectSocket(deptCCtrl.token);
+				clients.push(
+					deptMoverConn.socket,
+					deptACtrlConn.socket,
+					deptBCtrlConn.socket,
+					deptCCtrlConn.socket,
+				);
+				await new Promise((r) => setTimeout(r, 150));
+
+				await db.user.update({
+					where: { id: deptMover.id },
+					data: { departmentId: deptB.id },
+				});
+				// First eligible event goes directly to new department (no prior old-room event, no reconnect)
+				await gateway.notifyDepartment(deptB.id, 'a05:dept', {
+					marker: 'first-dept-b-event',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.ok(
+					deptMoverConn.received.some(
+						(m) => m.payload?.marker === 'first-dept-b-event',
+					),
+				);
+				assert.ok(
+					deptBCtrlConn.received.some(
+						(m) => m.payload?.marker === 'first-dept-b-event',
+					),
+				);
+				assert.equal(deptACtrlConn.received.length, 0);
+				assert.equal(deptCCtrlConn.received.length, 0);
+
+				await gateway.notifyDepartment(deptA.id, 'a05:dept', {
+					marker: 'old-dept-a-event',
+				});
+				await new Promise((r) => setTimeout(r, 150));
+				assert.ok(
+					!deptMoverConn.received.some(
+						(m) => m.payload?.marker === 'old-dept-a-event',
+					),
+				);
+				assert.ok(
+					deptACtrlConn.received.some(
+						(m) => m.payload?.marker === 'old-dept-a-event',
+					),
+				);
+				assert.equal(deptCCtrlConn.received.length, 0);
+			} finally {
+				for (const s of clients) {
+					s.close();
+				}
+			}
+		},
+	);
+});

@@ -232,8 +232,8 @@ export class AuthService {
 					);
 				}
 
-				if (department.enrollmentCode) {
-					if (department.enrollmentCode !== dto.enrollmentCode) {
+				if (!department.isPublic) {
+					if (!department.enrollmentCode || department.enrollmentCode !== dto.enrollmentCode) {
 						throw new BadRequestException(
 							'El código de inscripción para el departamento es incorrecto.',
 						);

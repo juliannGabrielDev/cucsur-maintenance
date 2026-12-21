@@ -93,11 +93,12 @@
 	};
 
 	const imageErrors = ref<Record<string, boolean>>({});
+	const evidenceImages = ref<Record<string, string>>({});
 	const previewUrl = ref<string | null>(null);
 
 	const openPreview = (url: string | undefined) => {
 		if (url) {
-			previewUrl.value = url;
+			previewUrl.value = evidenceImages.value[url] ?? null;
 		}
 	};
 
@@ -122,6 +123,45 @@
 			imageErrors.value[url] = true;
 		}
 	};
+
+	if (import.meta.client) {
+		watch(
+			[() => report.value?.evidenceUrls, () => authStore.token],
+			([paths, token], _previous, onCleanup) => {
+				const controller = new AbortController();
+				const objectUrls: string[] = [];
+				evidenceImages.value = {};
+				imageErrors.value = {};
+				closePreview();
+				onCleanup(() => {
+					controller.abort();
+					for (const url of objectUrls) URL.revokeObjectURL(url);
+				});
+				if (!token) return;
+
+				for (const path of paths ?? []) {
+					if (!/^\/upload\/evidence\/[a-z0-9-]+\/[a-f0-9-]{36}$/.test(path)) {
+						setImageError(path);
+						continue;
+					}
+					void $api<Blob>(path, {
+						responseType: 'blob',
+						redirect: 'error',
+						cache: 'no-store',
+						signal: controller.signal,
+					}).then((blob) => {
+						if (controller.signal.aborted) return;
+						const url = URL.createObjectURL(blob);
+						objectUrls.push(url);
+						evidenceImages.value[path] = url;
+					}).catch(() => {
+						if (!controller.signal.aborted) setImageError(path);
+					});
+				}
+			},
+			{ immediate: true },
+		);
+	}
 
 	const statusBorderClass = computed(() => {
 		if (!report.value) return '';
@@ -572,7 +612,7 @@
 
 		<div v-else-if="report" class="space-y-8">
 			<!-- Evidence Preview Stack -->
-			<div class="images">
+			<div v-if="!report.queuePreview" class="images">
 				<!-- No images state -->
 				<div
 					v-if="!report.evidenceUrls || report.evidenceUrls.length === 0"
@@ -591,7 +631,7 @@
 						@click="openPreview(report.evidenceUrls[0])"
 					>
 						<img
-							:src="report.evidenceUrls[0]"
+							:src="evidenceImages[report.evidenceUrls[0]]"
 							@error="setImageError(report.evidenceUrls[0])"
 							alt="Evidencia 1"
 							class="size-full object-cover"
@@ -609,7 +649,7 @@
 						@click="openPreview(report.evidenceUrls[1])"
 					>
 						<img
-							:src="report.evidenceUrls[1]"
+							:src="evidenceImages[report.evidenceUrls[1]]"
 							@error="setImageError(report.evidenceUrls[1])"
 							alt="Evidencia 2"
 							class="size-full object-cover"
@@ -629,7 +669,7 @@
 						@click="openPreview(report.evidenceUrls[0])"
 					>
 						<img
-							:src="report.evidenceUrls[0]"
+							:src="evidenceImages[report.evidenceUrls[0]]"
 							@error="setImageError(report.evidenceUrls[0])"
 							alt="Evidencia"
 							class="size-full object-cover"
@@ -856,7 +896,10 @@
 				<!-- Right/Center Column: Description, History -->
 				<div class="space-y-8 lg:col-span-2">
 					<!-- Description Section -->
-					<section class="space-y-4">
+					<p v-if="report.queuePreview" class="text-sm text-on-surface-variant">
+						Vista previa de una falla disponible por especialidad.
+					</p>
+					<section v-else class="space-y-4">
 						<h3 class="flex items-center gap-2">
 							<Icon icon="ion:chatbox-ellipses-outline" width="24" />
 							Descripción
@@ -869,7 +912,7 @@
 
 						<div class="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2">
 							<!-- Creado Por -->
-							<div class="flex flex-col gap-2">
+							<div v-if="report.createdBy" class="flex flex-col gap-2">
 								<span
 									class="text-xs font-bold tracking-wider text-on-surface-variant uppercase"
 								>
@@ -1010,7 +1053,7 @@
 
 					<!-- Tab switcher (only for managers and technicians) -->
 					<div
-						v-if="isManagerOrTechnician"
+						v-if="isManagerOrTechnician && !report.queuePreview"
 						class="flex w-fit gap-2 rounded-3xl border border-outline/10 bg-surface-container p-2"
 					>
 						<button

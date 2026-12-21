@@ -239,7 +239,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 			? otherSubject.trim()
 			: values.subject;
 
-		const payload: Omit<ApiCreateReportRequest, 'evidenceUrls'> = isFault
+		const payload: Omit<ApiCreateReportRequest, 'evidenceIds'> = isFault
 			? {
 					type: ReportType.FAULT,
 					category: values.category,
@@ -816,7 +816,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 							)}
 
 							<EvidencePreviewModal
-								url={previewUri}
+								source={previewUri ? { uri: previewUri } : undefined}
 								onClose={() => setPreviewUri(null)}
 							/>
 						</View>

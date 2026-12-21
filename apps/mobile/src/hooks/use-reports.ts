@@ -39,7 +39,7 @@ export async function uploadEvidenceImages(uris: string[]): Promise<string[]> {
 		} as any);
 	});
 
-	const { data } = await api.post<{ message: string; urls: string[] }>(
+	const { data } = await api.post<{ ids: string[] }>(
 		'/upload',
 		formData,
 		{
@@ -49,7 +49,7 @@ export async function uploadEvidenceImages(uris: string[]): Promise<string[]> {
 		},
 	);
 
-	return data.urls;
+	return data.ids;
 }
 
 export async function createReport(
@@ -70,17 +70,14 @@ export function useCreateReport() {
 			data,
 			evidenceUris = [],
 		}: {
-			data: Omit<ApiCreateReportRequest, 'evidenceUrls'>;
+			data: Omit<ApiCreateReportRequest, 'evidenceIds'>;
 			evidenceUris?: string[];
 		}) => {
-			let evidenceUrls: string[] = [];
-			if (evidenceUris.length > 0) {
-				evidenceUrls = await uploadEvidenceImages(evidenceUris);
-			}
+			const evidenceIds = await uploadEvidenceImages(evidenceUris);
 
 			return createReport({
 				...data,
-				evidenceUrls,
+				evidenceIds,
 			});
 		},
 		onSuccess: () => {

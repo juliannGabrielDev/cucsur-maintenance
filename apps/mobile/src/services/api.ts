@@ -1,27 +1,20 @@
 import { create } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:4000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:4000/api';
 
-/**
- * @description Resuelve URLs de archivos (ej. imágenes de evidencia) guardadas
- * por el backend contra la URL base de la API de la app. El backend almacena
- * URLs absolutas construidas con `BACKEND_URL` (p. ej. http://localhost:4000),
- * que no son alcanzables desde el dispositivo/emulador, así que se reescribe
- * únicamente el host conservando el path (p. ej. /uploads/files/...).
- */
-export function resolveMediaUrl(url?: string | null): string | undefined {
-	if (!url) return undefined;
-	try {
-		const parsed = new URL(url);
-		if (!/^https?:$/.test(parsed.protocol)) return url;
-		const base = new URL(API_URL);
-		parsed.protocol = base.protocol;
-		parsed.host = base.host;
-		return parsed.toString();
-	} catch {
-		return url;
+export function evidenceImageSource(path?: string | null, token?: string | null) {
+	if (
+		!path ||
+		!token ||
+		!/^\/upload\/evidence\/[a-z0-9-]+\/[a-f0-9-]{36}$/.test(path)
+	) {
+		return undefined;
 	}
+	return {
+		uri: API_URL.replace(/\/+$/, '') + path,
+		headers: { Authorization: `Bearer ${token}` },
+	};
 }
 
 export const api = create({

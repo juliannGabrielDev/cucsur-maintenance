@@ -27,6 +27,7 @@
 		.object({
 			name: z.string().min(1, 'El nombre completo es obligatorio.'),
 			email: z
+				.string()
 				.email('El correo electrónico no es válido.')
 				.min(1, 'El correo electrónico es obligatorio.')
 				.refine(
@@ -36,7 +37,7 @@
 						val.endsWith('@academicos.udg.mx'),
 					{ message: 'Debe ingresar un correo institucional válido (red UdeG).' },
 				),
-			specialties: z.array(z.enum(TechnicianSpecialty)).optional(),
+			specialties: z.array(z.nativeEnum(TechnicianSpecialty)).optional(),
 			password: z
 				.string()
 				.min(6, 'La contraseña debe tener al menos 6 caracteres.')

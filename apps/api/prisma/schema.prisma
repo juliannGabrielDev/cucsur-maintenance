@@ -82,6 +82,7 @@ model User {
 
   // Reportes creados por este usuario
   reportsCreated Report[] @relation("ReportCreator")
+  uploadedEvidence ReportEvidence[]
 
   // Tareas asignadas (solo técnicos)
   assignedReports Report[] @relation("ReportAssignee")
@@ -153,10 +154,25 @@ model Report {
 
   notifications Notification[]
   workLogs      WorkLog[]
+  evidence      ReportEvidence[]
 
   @@index([status, slaDeadline])
   @@index([type, category])
   @@map("reports")
+}
+
+model ReportEvidence {
+  id           String   @id
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  reportId     String?
+  report       Report?  @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  bytes        Bytes
+  position     Int
+  createdAt    DateTime @default(now())
+
+  @@index([reportId, createdAt])
+  @@map("report_evidence")
 }
 
 model ReportStatusHistory {

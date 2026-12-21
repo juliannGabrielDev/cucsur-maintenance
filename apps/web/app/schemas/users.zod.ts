@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const myProfileSchema = z
 	.object({
 		name: z.string().min(1, 'El nombre es requerido'),
-		email: z.email('El correo electrónico es inválido'),
+		email: z.string().email('El correo electrónico es inválido'),
 		password: z
 			.string()
 			.min(8, 'La contraseña debe tener al menos 8 caracteres')
@@ -21,7 +21,7 @@ export type MyProfileFormValues = z.infer<typeof myProfileSchema>;
 export const userAccountSchema = z
 	.object({
 		name: z.string().min(1, 'El nombre es requerido'),
-		email: z.email('El correo electrónico es inválido'),
+		email: z.string().email('El correo electrónico es inválido'),
 		isActive: z.boolean(),
 		password: z
 			.string()

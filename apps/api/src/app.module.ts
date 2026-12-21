@@ -11,17 +11,11 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { SlaModule } from './modules/sla/sla.module';
 import { StatsModule } from './modules/stats/stats.module';
 import { UploadModule } from './modules/upload/upload.module';
-import { join } from 'path';
-import { ServeStaticModule } from '@nestjs/serve-static';
 import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
 	imports: [
 		ScheduleModule.forRoot(),
-		ServeStaticModule.forRoot({
-			rootPath: join(process.cwd(), 'uploads'),
-			serveRoot: '/uploads',
-		}),
 		PrismaModule,
 		AuthModule,
 		UsersModule,

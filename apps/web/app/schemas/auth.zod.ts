@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const loginSchema = z.object({
 	email: z
+		.string()
 		.email('Ingrese un correo electrónico válido.')
 		.min(1, 'El correo electrónico es obligatorio.')
 		.refine(
@@ -22,6 +23,7 @@ export const registerSchema = z
 	.object({
 		name: z.string().min(1, 'El nombre completo es obligatorio.'),
 		email: z
+			.string()
 			.email('El correo electrónico no es válido.')
 			.min(1, 'El correo electrónico es obligatorio.')
 			.refine(

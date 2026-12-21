@@ -68,12 +68,12 @@
 	const createUserSchema = z
 		.object({
 			name: z.string().min(1, 'El nombre es obligatorio.'),
-			email: z.email('El correo no es válido.').min(1, 'El correo es obligatorio.'),
+			email: z.string().email('El correo no es válido.').min(1, 'El correo es obligatorio.'),
 			role: z.enum([Role.MEMBER, Role.DEPARTMENT_HEAD, Role.TECHNICIAN], {
 				message: 'Selecciona un rol.',
 			}),
 			departmentId: z.string().nullable(),
-			specialties: z.array(z.enum(TechnicianSpecialty)),
+			specialties: z.array(z.nativeEnum(TechnicianSpecialty)),
 		})
 		.superRefine(({ role, departmentId, specialties }, ctx) => {
 			if (role === Role.DEPARTMENT_HEAD && !departmentId) {

@@ -7,7 +7,7 @@ import {
 } from '@/hooks/use-reports';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
-import { resolveMediaUrl } from '@/services/api';
+import { evidenceImageSource } from '@/services/api';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { commonStyles, createSharedStyles } from '@/styles/common';
 import { ReportStatus, ReportType, Role } from '@/types/domain.types';
@@ -22,7 +22,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Avatar from '../common/avatar';
 import { Box } from '../common/box';
@@ -96,17 +96,24 @@ function EvidenceImages({ urls }: EvidenceImagesProps) {
 	const { colors } = useThemeColors();
 	const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+	const token = useAuthStore((state) => state.token);
+	const imageSources = useMemo(
+		() =>
+			new Map(urls.map((url) => [url, evidenceImageSource(url, token)])),
+		[urls, token],
+	);
 
 	const hasImageError = (url: string) => Boolean(imageErrors[url]);
 	const setImageError = (url: string) =>
 		setImageErrors((prev) => ({ ...prev, [url]: true }));
 
 	const renderImageCard = (url: string, index: number, total: number) => {
-		const isError = hasImageError(url);
-		const resolvedUrl = resolveMediaUrl(url);
+		const source = imageSources.get(url);
+		const isError = !source || hasImageError(url);
 		return (
 			<Pressable
 				key={url}
+				disabled={isError}
 				onPress={() => setPreviewUrl(url)}
 				style={[
 					styles.evidenceCard,
@@ -134,7 +141,8 @@ function EvidenceImages({ urls }: EvidenceImagesProps) {
 					</View>
 				) : (
 					<Image
-						source={resolvedUrl ? { uri: resolvedUrl } : undefined}
+						source={source}
+						cachePolicy="none"
 						style={styles.evidenceImage}
 						contentFit="cover"
 						transition={150}
@@ -176,7 +184,7 @@ function EvidenceImages({ urls }: EvidenceImagesProps) {
 			</View>
 
 			<EvidencePreviewModal
-				url={previewUrl}
+				source={previewUrl ? imageSources.get(previewUrl) : undefined}
 				onClose={() => setPreviewUrl(null)}
 			/>
 		</>
@@ -279,7 +287,12 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	// ====================================================================================
 	return (
 		<View style={styles.container}>
-			<EvidenceImages urls={report.evidenceUrls} />
+			{!report.queuePreview && (
+				<EvidenceImages
+					key={`${report.id}/${user?.id}`}
+					urls={report.evidenceUrls}
+				/>
+			)}
 
 			<Box contentStyle={styles.header}>
 				<View style={[commonStyles.rowBetween, { gap: spacing.sp3 }]}>
@@ -514,51 +527,65 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				</View>
 			</View>
 
-			<SectionTitle
-				title="Descripción"
-				indicatorStyle={{
-					backgroundColor: STATUS_CONFIG[report.status].color,
-				}}
-			/>
-
-			<View className="shadow-sm" style={sharedStyles.card}>
-				<StyledText variant="body">{report.description}</StyledText>
-			</View>
-
-			<SectionTitle
-				title="Creado por"
-				indicatorStyle={{
-					backgroundColor: STATUS_CONFIG[report.status].color,
-				}}
-			/>
-
-			<View
-				className="shadow-sm"
-				style={[
-					sharedStyles.card,
-					{
-						flexDirection: 'row',
-						gap: spacing.sp3,
-						alignItems: 'center',
-					},
-				]}
-			>
-				<Avatar
-					config={report.createdBy.avatar}
-					size="md"
-					shape="circle"
-				/>
-				<View style={{ gap: spacing.sp0_5, flex: 1 }}>
-					<ManagerLink
-						label={report.createdBy.name}
-						href={`/users/${report.createdBy.id}`}
-						isManager={user?.role === Role.MANAGER}
+			{report.queuePreview ? (
+				<StyledText variant="body" muted>
+					Vista previa de una falla disponible por especialidad.
+				</StyledText>
+			) : (
+				<>
+					<SectionTitle
+						title="Descripción"
+						indicatorStyle={{
+							backgroundColor: STATUS_CONFIG[report.status].color,
+						}}
 					/>
-					<StyledText variant="label" truncate>
-						{report.createdBy.email}
-					</StyledText>
-				</View>
-			</View>
+
+					<View className="shadow-sm" style={sharedStyles.card}>
+						<StyledText variant="body">
+							{report.description}
+						</StyledText>
+					</View>
+				</>
+			)}
+
+			{report.createdBy && (
+				<>
+					<SectionTitle
+						title="Creado por"
+						indicatorStyle={{
+							backgroundColor: STATUS_CONFIG[report.status].color,
+						}}
+					/>
+
+					<View
+						className="shadow-sm"
+						style={[
+							sharedStyles.card,
+							{
+								flexDirection: 'row',
+								gap: spacing.sp3,
+								alignItems: 'center',
+							},
+						]}
+					>
+						<Avatar
+							config={report.createdBy.avatar}
+							size="md"
+							shape="circle"
+						/>
+						<View style={{ gap: spacing.sp0_5, flex: 1 }}>
+							<ManagerLink
+								label={report.createdBy.name}
+								href={`/users/${report.createdBy.id}`}
+								isManager={user?.role === Role.MANAGER}
+							/>
+							<StyledText variant="label" truncate>
+								{report.createdBy.email}
+							</StyledText>
+						</View>
+					</View>
+				</>
+			)}
 
 			<SectionTitle
 				title="Asignado a"
@@ -691,7 +718,8 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				</View>
 			)}
 
-			{user?.role === Role.MANAGER || user?.role === Role.TECHNICIAN ? (
+			{report.queuePreview ? null : user?.role === Role.MANAGER ||
+			  user?.role === Role.TECHNICIAN ? (
 				<TabSwitcher
 					value={activeTab}
 					onValueChange={setActiveTab}
@@ -717,19 +745,24 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				/>
 			)}
 
-			{activeTab !== 'history' && user?.role === Role.TECHNICIAN && (
-				<Button
-					style={{ alignSelf: 'flex-end', marginTop: spacing.sp6 }}
-					onPress={() => setIsWorkLogSheetOpen(true)}
-					variant="secondary"
-				>
-					<Button.Text className="uppercase">
-						Agregar Comentario
-					</Button.Text>
-				</Button>
-			)}
+			{!report.queuePreview &&
+				activeTab !== 'history' &&
+				user?.role === Role.TECHNICIAN && (
+					<Button
+						style={{
+							alignSelf: 'flex-end',
+							marginTop: spacing.sp6,
+						}}
+						onPress={() => setIsWorkLogSheetOpen(true)}
+						variant="secondary"
+					>
+						<Button.Text className="uppercase">
+							Agregar Comentario
+						</Button.Text>
+					</Button>
+				)}
 
-			{activeTab === 'history' ? (
+			{report.queuePreview ? null : activeTab === 'history' ? (
 				report.statusHistory && report.statusHistory.length > 0 ? (
 					report.statusHistory.map((historyItem) => (
 						<Box
@@ -775,7 +808,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								{historyItem.changedBy ? (
 									<>
 										<Avatar
-											config={historyItem.changedBy.avatar}
+											config={
+												historyItem.changedBy.avatar
+											}
 											shape="circle"
 											size="sm"
 											borderWidth={0}
@@ -784,7 +819,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 										<ManagerLink
 											label={historyItem.changedBy.name}
 											href={`/users/${historyItem.changedBy.id}`}
-											isManager={user?.role === Role.MANAGER}
+											isManager={
+												user?.role === Role.MANAGER
+											}
 											variant="captionBold"
 										/>
 									</>
@@ -801,7 +838,8 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 											color={colors.onSurfaceVariant}
 										/>
 										<StyledText variant="captionBold">
-											Sistema / Escalación automática de SLA
+											Sistema / Escalación automática de
+											SLA
 										</StyledText>
 									</View>
 								)}
@@ -888,7 +926,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				/>
 			)}
 
-			{user?.role === Role.TECHNICIAN && (
+			{!report.queuePreview && user?.role === Role.TECHNICIAN && (
 				<AddWorkLogSheet
 					isOpen={isWorkLogSheetOpen}
 					isPending={workLogMutation.isPending}

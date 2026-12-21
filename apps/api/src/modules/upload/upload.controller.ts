@@ -1,10 +1,13 @@
 import {
 	Controller,
+	Get,
+	Header,
+	Param,
 	Post,
+	StreamableFile,
 	UseGuards,
 	UseInterceptors,
 	UploadedFiles,
-	BadRequestException,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -13,62 +16,55 @@ import {
 	ApiOperation,
 	ApiTags,
 } from '@nestjs/swagger';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { memoryStorage } from 'multer';
 import { AuthGuard } from '@/common/guards/auth.guard';
+import { GetUser } from '@/common/decorators/get-user.decorator';
+import type { ActiveUser } from '@/interface/active-user.interface';
+import { MAX_EVIDENCE_BYTES, MAX_EVIDENCE_FILES } from './evidence-limits';
+import { UploadService } from './upload.service';
 
 @ApiTags('Upload')
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
 @Controller('upload')
 export class UploadController {
+	constructor(private readonly uploads: UploadService) {}
+
 	@Post()
 	@ApiConsumes('multipart/form-data')
 	@ApiOperation({
 		summary: 'Subir hasta 2 imágenes de evidencia para un reporte',
 	})
 	@UseInterceptors(
-		FilesInterceptor('files', 2, {
-			storage: diskStorage({
-				destination: './uploads/files',
-				filename: (req, file, callback) => {
-					const uniqueSuffix =
-						Date.now() + '-' + Math.round(Math.random() * 1e9);
-					const ext = extname(file.originalname);
-					callback(null, `evidence-${uniqueSuffix}${ext}`);
-				},
-			}),
-			fileFilter: (req, file, callback) => {
-				if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
-					return callback(
-						new BadRequestException(
-							'Solo se permiten archivos de imagen (JPG, PNG, WEBP).',
-						),
-						false,
-					);
-				}
-				callback(null, true);
-			},
+		FilesInterceptor('files', MAX_EVIDENCE_FILES, {
+			storage: memoryStorage(),
 			limits: {
-				fileSize: 3 * 1024 * 1024,
+				fileSize: MAX_EVIDENCE_BYTES,
+				files: MAX_EVIDENCE_FILES,
+				fields: 0,
 			},
 		}),
 	)
-	async uploadFiles(@UploadedFiles() files: Array<Express.Multer.File>) {
-		if (!files || files.length === 0) {
-			throw new BadRequestException(
-				'No se han enviado archivos para subir.',
-			);
-		}
+	stage(
+		@UploadedFiles() files: Express.Multer.File[],
+		@GetUser() user: ActiveUser,
+	) {
+		return this.uploads.stage(files, user);
+	}
 
-		const host = process.env.BACKEND_URL || 'http://localhost:4000';
-		const urls = files.map(
-			(file) => `${host}/uploads/files/${file.filename}`,
+	@Get('evidence/:reportId/:evidenceId')
+	@Header('Cache-Control', 'private, no-store')
+	@Header('X-Content-Type-Options', 'nosniff')
+	async getEvidence(
+		@Param('reportId') reportId: string,
+		@Param('evidenceId') evidenceId: string,
+		@GetUser() user: ActiveUser,
+	) {
+		const bytes = await this.uploads.getEvidence(
+			reportId,
+			evidenceId,
+			user,
 		);
-
-		return {
-			message: 'Imágenes subidas con éxito.',
-			urls,
-		};
+		return new StreamableFile(bytes, { type: 'image/webp' });
 	}
 }

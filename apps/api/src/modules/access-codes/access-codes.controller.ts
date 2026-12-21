@@ -14,17 +14,14 @@ import { CreateAccessCodeDto } from './dto/create-access-code.dto';
 import { UpdateAccessCodeDto } from './dto/update-access-code.dto';
 import { AccessCodeFiltersDto } from './dto/access-code-filters.dto';
 import { AuthGuard } from '@/common/guards/auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { Roles } from '@/common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { AccessCodeAdminGuard } from './access-code-admin.guard';
 
 @Controller('access-codes')
+@UseGuards(AuthGuard, AccessCodeAdminGuard)
 export class AccessCodesController {
 	constructor(private readonly accessCodesService: AccessCodesService) {}
 
 	@Get('stats')
-	@UseGuards(AuthGuard, RolesGuard)
-	@Roles(Role.MANAGER)
 	getStats() {
 		return this.accessCodesService.getStats();
 	}

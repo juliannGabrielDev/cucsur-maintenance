@@ -15,6 +15,7 @@ import {
 	Role,
 	Priority,
 	ImpactLevel,
+	Prisma,
 } from '@prisma/client';
 import { getMatchingCategories } from '@/common/constants/domain.constants';
 import { ReportFiltersDto } from './dto/report-filters.dto';
@@ -23,10 +24,14 @@ import { CreateWorkLogDto } from './dto/create-work-log.dto';
 import { AssignReportDto } from './dto/assign-report.dto';
 import { StatusCommentDto } from './dto/status-comment.dto';
 import { ReopenReportDto } from './dto/reopen-report.dto';
-import * as path from 'path';
-import { unlink } from 'fs/promises';
 import * as ExcelJS from 'exceljs';
 import { NotificationsService } from '../notifications/notifications.service';
+import { evidencePendingCutoff } from '../upload/evidence-limits';
+import {
+	fullReportScope,
+	isSpecialtyQueuePreview,
+	specialtyQueuePreview,
+} from './report-visibility';
 import {
 	getHeadedDepartmentIds,
 	resolveHeadScopedDepartmentIds,
@@ -138,7 +143,7 @@ export class ReportsService {
 					sede: dto.sede,
 					location: dto.location,
 					description: dto.description,
-					evidenceUrls: dto.evidenceUrls || [],
+					evidenceUrls: [],
 					impact: dto.impact || ImpactLevel.LOW,
 					priority: finalPriority,
 					status: initialStatus,
@@ -148,6 +153,40 @@ export class ReportsService {
 					assignedToId: assignedToId,
 				},
 			});
+
+			const evidenceIds = dto.evidenceIds ?? [];
+			if (evidenceIds.length) {
+				const account = await tx.user.findUnique({
+					where: { id: creator.id },
+					select: { isActive: true, role: true },
+				});
+				if (!account?.isActive || account.role !== creator.role) {
+					throw new ForbiddenException(
+						'La sesión ya no tiene acceso a la evidencia.',
+					);
+				}
+
+				const cutoff = evidencePendingCutoff();
+				for (const id of [...evidenceIds].sort()) {
+					const { count } = await tx.reportEvidence.updateMany({
+						where: {
+							id,
+							uploadedById: creator.id,
+							reportId: null,
+							createdAt: { gt: cutoff },
+						},
+						data: {
+							reportId: report.id,
+							position: evidenceIds.indexOf(id),
+						},
+					});
+					if (count !== 1) {
+						throw new BadRequestException(
+							'Una imagen de evidencia ya no está disponible.',
+						);
+					}
+				}
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -174,13 +213,49 @@ export class ReportsService {
 		);
 	}
 
+	private async reportReadScope(user: ActiveUser, departmentId?: string) {
+		const full = fullReportScope(user);
+		const conditions: Prisma.ReportWhereInput[] = [];
+		if (departmentId) {
+			if (user.role === Role.DEPARTMENT_HEAD) {
+				await resolveHeadScopedDepartmentIds(
+					this.prisma,
+					user.id,
+					departmentId,
+				);
+			}
+			conditions.push({ departmentId });
+		}
+
+		let queue: Prisma.ReportWhereInput | undefined;
+		if (user.role === Role.TECHNICIAN) {
+			const account = await this.prisma.user.findUnique({
+				where: { id: user.id },
+				select: { specialties: true },
+			});
+			queue = {
+				type: ReportType.FAULT,
+				status: ReportStatus.APPROVED,
+				assignedToId: null,
+				category: {
+					in: getMatchingCategories(account?.specialties ?? []),
+				},
+			};
+		}
+		conditions.push(queue ? { OR: [full, queue] } : full);
+
+		return { full, queue, where: { AND: conditions } };
+	}
+
 	private async getReportStats(
 		type: ReportType,
 		user: ActiveUser,
 		departmentId?: string,
 	) {
-		if (user.role === Role.MEMBER) {
-			const scopeWhere = { type, createdById: user.id };
+		const { where, queue } = await this.reportReadScope(user, departmentId);
+		const scopeWhere = { type, ...where };
+
+		if (user.role === Role.MEMBER || user.role === Role.DEPARTMENT_HEAD) {
 			const [total, inProgress, pending, resolved] = await Promise.all([
 				this.prisma.report.count({ where: scopeWhere }),
 				this.prisma.report.count({
@@ -201,124 +276,44 @@ export class ReportsService {
 					},
 				}),
 				this.prisma.report.count({
-					where: {
-						...scopeWhere,
-						status: ReportStatus.RESOLVED,
-					},
+					where: { ...scopeWhere, status: ReportStatus.RESOLVED },
 				}),
 			]);
 			return { total, inProgress, pending, resolved };
 		}
 
-		if (user.role === Role.DEPARTMENT_HEAD) {
-			const headedIds = await resolveHeadScopedDepartmentIds(
-				this.prisma,
-				user.id,
-				departmentId,
-			);
-			const scopeWhere = {
-				type,
-				departmentId: { in: headedIds },
-			};
-			const [total, inProgress, pending, resolved] = await Promise.all([
-				this.prisma.report.count({ where: scopeWhere }),
-				this.prisma.report.count({
-					where: {
-						...scopeWhere,
-						status: {
-							in: [
-								ReportStatus.ASSIGNED,
-								ReportStatus.IN_PROGRESS,
-							],
-						},
-					},
-				}),
-				this.prisma.report.count({
-					where: {
-						...scopeWhere,
-						status: ReportStatus.PENDING_APPROVAL,
-					},
-				}),
-				this.prisma.report.count({
-					where: {
-						...scopeWhere,
-						status: ReportStatus.RESOLVED,
-					},
-				}),
-			]);
-			return { total, inProgress, pending, resolved };
-		}
-
-		if (user.role === Role.TECHNICIAN) {
-			const dbUser = await this.prisma.user.findUnique({
-				where: { id: user.id },
-				select: { specialties: true },
-			});
-			const matchingCategories = getMatchingCategories(
-				dbUser?.specialties ?? [],
-			);
-
-			const techScopeWhere: any = {
-				type,
-				OR: [
-					{ assignedToId: user.id },
-					{ createdById: user.id },
-					...(type === ReportType.FAULT
-						? [
-								{
-									assignedToId: null,
-									status: ReportStatus.APPROVED,
-									category: { in: matchingCategories },
-								},
-							]
-						: []),
-				],
-			};
-
+		if (queue) {
+			const assignedToId = user.id;
 			const [total, assigned, inProgress, resolved] = await Promise.all([
-				this.prisma.report.count({ where: techScopeWhere }),
+				this.prisma.report.count({ where: scopeWhere }),
 				this.prisma.report.count({
 					where: {
-						type,
+						...scopeWhere,
 						OR: [
-							{
-								assignedToId: user.id,
-								status: ReportStatus.ASSIGNED,
-							},
-							...(type === ReportType.FAULT
-								? [
-										{
-											assignedToId: null,
-											status: ReportStatus.APPROVED,
-											category: {
-												in: matchingCategories,
-											},
-										},
-									]
-								: []),
+							{ assignedToId, status: ReportStatus.ASSIGNED },
+							queue,
 						],
 					},
 				}),
 				this.prisma.report.count({
 					where: {
-						type,
-						assignedToId: user.id,
+						...scopeWhere,
+						assignedToId,
 						status: ReportStatus.IN_PROGRESS,
 					},
 				}),
 				this.prisma.report.count({
 					where: {
-						type,
-						assignedToId: user.id,
+						...scopeWhere,
+						assignedToId,
 						status: ReportStatus.RESOLVED,
 					},
 				}),
 			]);
-
 			return { total, assigned, inProgress, resolved };
 		}
 
-		// Manager (global system stats)
+		// Manager statistics within the requested department, when supplied.
 		const now = new Date();
 		const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
@@ -334,13 +329,16 @@ export class ReportsService {
 			sedeGroups,
 			recentResolvedReports,
 		] = await Promise.all([
-			this.prisma.report.count({ where: { type } }),
+			this.prisma.report.count({ where: scopeWhere }),
 			this.prisma.report.count({
-				where: { type, status: ReportStatus.PENDING_APPROVAL },
+				where: {
+					...scopeWhere,
+					status: ReportStatus.PENDING_APPROVAL,
+				},
 			}),
 			this.prisma.report.count({
 				where: {
-					type,
+					...scopeWhere,
 					status: {
 						in: [ReportStatus.ASSIGNED, ReportStatus.IN_PROGRESS],
 					},
@@ -348,7 +346,7 @@ export class ReportsService {
 			}),
 			this.prisma.report.count({
 				where: {
-					type,
+					...scopeWhere,
 					status: {
 						in: [ReportStatus.RESOLVED, ReportStatus.CLOSED],
 					},
@@ -356,7 +354,7 @@ export class ReportsService {
 			}),
 			this.prisma.report.count({
 				where: {
-					type,
+					...scopeWhere,
 					status: {
 						notIn: [
 							ReportStatus.RESOLVED,
@@ -370,23 +368,23 @@ export class ReportsService {
 			}),
 			this.prisma.report.groupBy({
 				by: ['status'],
-				where: { type },
+				where: scopeWhere,
 				_count: { id: true },
 			}),
 			this.prisma.report.groupBy({
 				by: ['priority'],
-				where: { type },
+				where: scopeWhere,
 				_count: { id: true },
 			}),
 			this.prisma.report.groupBy({
 				by: ['sede'],
-				where: { type },
+				where: scopeWhere,
 				_count: { id: true },
 			}),
 			// Fetch only resolved/closed reports from the last 30 days to calculate average resolution time
 			this.prisma.report.findMany({
 				where: {
-					type,
+					...scopeWhere,
 					status: {
 						in: [ReportStatus.RESOLVED, ReportStatus.CLOSED],
 					},
@@ -449,6 +447,7 @@ export class ReportsService {
 				where,
 				skip,
 				take: limit,
+				omit: { evidenceUrls: true },
 				include: {
 					createdBy: {
 						select: {
@@ -476,7 +475,11 @@ export class ReportsService {
 		]);
 
 		return {
-			data,
+			data: data.map((report) =>
+				isSpecialtyQueuePreview(user, report)
+					? specialtyQueuePreview(report)
+					: report,
+			),
 			meta: {
 				total,
 				page,
@@ -577,7 +580,8 @@ export class ReportsService {
 			endDate,
 		} = filters;
 
-		const conditions: any[] = [];
+		const { full, where } = await this.reportReadScope(user, departmentId);
+		const conditions: Prisma.ReportWhereInput[] = [where];
 
 		if (search) {
 			conditions.push({
@@ -585,9 +589,17 @@ export class ReportsService {
 					{ subject: { contains: search, mode: 'insensitive' } },
 					{ location: { contains: search, mode: 'insensitive' } },
 					{
-						createdBy: {
-							name: { contains: search, mode: 'insensitive' },
-						},
+						AND: [
+							full,
+							{
+								createdBy: {
+									name: {
+										contains: search,
+										mode: 'insensitive',
+									},
+								},
+							},
+						],
 					},
 					{
 						assignedTo: {
@@ -613,11 +625,8 @@ export class ReportsService {
 		if (impact) conditions.push({ impact });
 		if (category) conditions.push({ category });
 		if (sede) conditions.push({ sede });
-		if (departmentId && user.role !== Role.DEPARTMENT_HEAD) {
-			conditions.push({ departmentId });
-		}
 		if (assignedToId) conditions.push({ assignedToId });
-		if (createdById) conditions.push({ createdById });
+		if (createdById) conditions.push(full, { createdById });
 
 		if (startDate || endDate) {
 			const dateFilter: any = {};
@@ -634,52 +643,7 @@ export class ReportsService {
 			conditions.push({ createdAt: dateFilter });
 		}
 
-		switch (user.role) {
-			case Role.MEMBER:
-				conditions.push({ createdById: user.id });
-				break;
-
-			case Role.DEPARTMENT_HEAD: {
-				const headedIds = await resolveHeadScopedDepartmentIds(
-					this.prisma,
-					user.id,
-					departmentId,
-				);
-				conditions.push({
-					departmentId: { in: headedIds },
-				});
-				break;
-			}
-
-			case Role.TECHNICIAN: {
-				const dbUser = await this.prisma.user.findUnique({
-					where: { id: user.id },
-					select: { specialties: true },
-				});
-				const matchingCategories = getMatchingCategories(
-					dbUser?.specialties ?? [],
-				);
-
-				conditions.push({
-					OR: [
-						{ assignedToId: user.id },
-						{ createdById: user.id },
-						{
-							assignedToId: null,
-							status: ReportStatus.APPROVED,
-							type: ReportType.FAULT,
-							category: { in: matchingCategories },
-						},
-					],
-				});
-				break;
-			}
-
-			case Role.MANAGER:
-				break;
-		}
-
-		return conditions.length > 0 ? { AND: conditions } : {};
+		return { AND: conditions };
 	}
 
 	private resolvePeriod(filters: ReportFiltersDto): void {
@@ -721,9 +685,51 @@ export class ReportsService {
 	}
 
 	async findOne(id: string, user: ActiveUser) {
+		const { full, where } = await this.reportReadScope(user);
+		const baseReport = await this.prisma.report.findUnique({
+			where: { id, ...where },
+			select: {
+				id: true,
+				type: true,
+				category: true,
+				subject: true,
+				sede: true,
+				location: true,
+				status: true,
+				priority: true,
+				impact: true,
+				createdAt: true,
+				updatedAt: true,
+				slaDeadline: true,
+				departmentId: true,
+				createdById: true,
+				assignedToId: true,
+				department: {
+					select: { id: true, name: true },
+				},
+			},
+		});
+
+		if (!baseReport) {
+			if (await this.prisma.report.count({ where: { id } })) {
+				throw new ForbiddenException(
+					'No tiene permisos para ver este reporte.',
+				);
+			}
+			throw new NotFoundException('Reporte no encontrado');
+		}
+		if (isSpecialtyQueuePreview(user, baseReport)) {
+			return specialtyQueuePreview(baseReport);
+		}
+
 		const report = await this.prisma.report.findUnique({
-			where: { id },
+			where: { id, AND: [full] },
+			omit: { evidenceUrls: true },
 			include: {
+				evidence: {
+					select: { id: true },
+					orderBy: { position: 'asc' },
+				},
 				createdBy: {
 					select: {
 						id: true,
@@ -780,63 +786,18 @@ export class ReportsService {
 		});
 
 		if (!report) {
-			throw new NotFoundException('Reporte no encontrado');
-		}
-
-		// Check permissions based on user role
-		let hasAccess = false;
-
-		switch (user.role) {
-			case Role.MANAGER:
-				hasAccess = true;
-				break;
-
-			case Role.MEMBER:
-				hasAccess = report.createdById === user.id;
-				break;
-
-			case Role.DEPARTMENT_HEAD: {
-				const headedIds = await getHeadedDepartmentIds(
-					this.prisma,
-					user.id,
-				);
-				hasAccess =
-					!!report.departmentId &&
-					headedIds.includes(report.departmentId);
-				break;
-			}
-
-			case Role.TECHNICIAN: {
-				if (
-					report.assignedToId === user.id ||
-					report.createdById === user.id
-				) {
-					hasAccess = true;
-					break;
-				}
-
-				const dbUser = await this.prisma.user.findUnique({
-					where: { id: user.id },
-					select: { specialties: true },
-				});
-				const matchingCategories = getMatchingCategories(
-					dbUser?.specialties ?? [],
-				);
-
-				hasAccess =
-					report.type === ReportType.FAULT &&
-					matchingCategories.includes(report.category);
-				break;
-			}
-		}
-
-		if (!hasAccess) {
 			throw new ForbiddenException(
 				'No tiene permisos para ver este reporte.',
 			);
 		}
 
-		return report;
+		const { evidence, ...detail } = report;
+		return {
+			...detail,
+			evidenceUrls: evidence.map(
+				({ id: evidenceId }) => `/upload/evidence/${id}/${evidenceId}`,
+			),
+		};
 	}
 
 	async approve(id: string, dto: ApproveReportDto, user: ActiveUser) {
@@ -1340,67 +1301,10 @@ export class ReportsService {
 		const updatedReport = await this.prisma.report.update({
 			where: { id },
 			data: { priority: dto.priority },
+			omit: { evidenceUrls: true },
 		});
 
 		return updatedReport;
-	}
-
-	async remove(id: string) {
-		const report = await this.prisma.report.findUnique({
-			where: { id },
-			select: { id: true, status: true, evidenceUrls: true },
-		});
-
-		if (!report) {
-			throw new NotFoundException('Reporte no encontrado');
-		}
-
-		if (
-			report.status !== ReportStatus.CANCELLED &&
-			report.status !== ReportStatus.CLOSED &&
-			report.status !== ReportStatus.REJECTED
-		) {
-			throw new BadRequestException(
-				'Solo se pueden eliminar reportes en estado CANCELADO o CERRADO.',
-			);
-		}
-
-		const evidenceUrls = report.evidenceUrls;
-
-		await this.prisma.$transaction([
-			this.prisma.reportStatusHistory.deleteMany({
-				where: { reportId: id },
-			}),
-			this.prisma.workLog.deleteMany({ where: { reportId: id } }),
-			this.prisma.notification.deleteMany({ where: { reportId: id } }),
-			this.prisma.report.delete({ where: { id } }),
-		]);
-
-		await this.deleteEvidenceFiles(evidenceUrls);
-
-		return { success: true };
-	}
-
-	private async deleteEvidenceFiles(evidenceUrls: string[]) {
-		const uploadsDir = path.join(process.cwd(), 'uploads', 'files');
-
-		await Promise.all(
-			evidenceUrls.map(async (url) => {
-				const filename = url.split('/uploads/files/').pop();
-				if (!filename) return;
-
-				try {
-					await unlink(path.join(uploadsDir, filename));
-				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-						console.error(
-							`No se pudo eliminar el archivo ${filename}:`,
-							error,
-						);
-					}
-				}
-			}),
-		);
 	}
 
 	private async ensureHeadOwnsReportDepartment(

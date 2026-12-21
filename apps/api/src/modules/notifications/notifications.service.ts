@@ -61,7 +61,7 @@ export class NotificationsService implements OnModuleInit {
 		});
 
 		// Emisión en tiempo real al usuario destinatario
-		this.gateway.notifyUser(userId, notification);
+		await this.gateway.notifyUser(userId, notification);
 
 		// Web Push en background para que el sistema operativo notifique al usuario (incluso minimizado)
 		if (this.vapidConfigured) {
@@ -96,11 +96,23 @@ export class NotificationsService implements OnModuleInit {
 	}
 
 	notifyRole(role: string, event: string, data: unknown) {
-		this.gateway.notifyRole(role, event, data);
+		Promise.resolve(this.gateway.notifyRole(role, event, data)).catch(
+			(err) => {
+				this.logger.error(
+					`Error no fatal emitiendo evento a rol ${role}: ${err?.message}`,
+				);
+			},
+		);
 	}
 
 	notifyDepartment(departmentId: string, event: string, data: unknown) {
-		this.gateway.notifyDepartment(departmentId, event, data);
+		Promise.resolve(
+			this.gateway.notifyDepartment(departmentId, event, data),
+		).catch((err) => {
+			this.logger.error(
+				`Error no fatal emitiendo evento a departamento ${departmentId}: ${err?.message}`,
+			);
+		});
 	}
 
 	async findAll(pagination: PaginationDto, userId?: string) {
@@ -253,7 +265,7 @@ export class NotificationsService implements OnModuleInit {
 		if (!this.vapidConfigured) return;
 
 		const subscriptions = await this.prisma.pushSubscription.findMany({
-			where: { userId },
+			where: { userId, user: { isActive: true } },
 		});
 
 		if (subscriptions.length === 0) return;

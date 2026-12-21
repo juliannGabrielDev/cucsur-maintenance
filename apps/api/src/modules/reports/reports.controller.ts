@@ -5,7 +5,6 @@ import {
 	Body,
 	Patch,
 	Param,
-	Delete,
 	UseGuards,
 	Query,
 	Res,
@@ -251,15 +250,5 @@ export class ReportsController {
 		@GetUser() user: ActiveUser,
 	) {
 		return this.reportsService.updatePriority(id, dto, user);
-	}
-
-	@Delete(':id/remove')
-	@Roles(Role.MANAGER)
-	@ApiOperation({
-		summary:
-			'Eliminar un reporte en estado CANCELADO o CERRADO (solo MANAGER)',
-	})
-	remove(@Param('id') id: string) {
-		return this.reportsService.remove(id);
 	}
 }

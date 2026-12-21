@@ -6,6 +6,9 @@ import {
 	IsOptional,
 	IsString,
 	IsArray,
+	ArrayMaxSize,
+	ArrayUnique,
+	IsUUID,
 	IsBoolean,
 	IsIn,
 	Validate,
@@ -13,6 +16,7 @@ import {
 	ValidatorConstraintInterface,
 	ValidationArguments,
 } from 'class-validator';
+import { MAX_EVIDENCE_FILES } from '@/modules/upload/evidence-limits';
 import {
 	Campus,
 	CAMPUSES,
@@ -22,9 +26,7 @@ import {
 } from '@/common/constants/domain.constants';
 
 @ValidatorConstraint({ name: 'isCategoryValidForReportType', async: false })
-export class IsCategoryValidForReportType
-	implements ValidatorConstraintInterface
-{
+export class IsCategoryValidForReportType implements ValidatorConstraintInterface {
 	validate(category: unknown, args: ValidationArguments): boolean {
 		if (typeof category !== 'string') return false;
 		const obj = args.object as CreateReportDto;
@@ -100,15 +102,22 @@ export class CreateReportDto {
 	description: string;
 
 	@ApiProperty({
-		example: ['https://bucket.s3.amazonaws.com/evidencia1.jpg'],
-		description: 'Lista de URLs de las imágenes subidas como evidencia',
+		description:
+			'Identificadores devueltos al cargar imágenes de evidencia',
 		required: false,
 		type: [String],
 	})
 	@IsArray()
-	@IsString({ each: true })
+	@ArrayMaxSize(MAX_EVIDENCE_FILES)
+	@ArrayUnique()
+	@IsUUID('4', { each: true })
 	@IsOptional()
-	evidenceUrls?: string[];
+	evidenceIds?: string[];
+
+	@IsArray()
+	@ArrayMaxSize(0)
+	@IsOptional()
+	evidenceUrls?: [];
 
 	@ApiProperty({
 		example: 'LOW',

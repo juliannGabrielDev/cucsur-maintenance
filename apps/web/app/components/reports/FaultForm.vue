@@ -115,13 +115,11 @@
 
 	const onSubmit = handleSubmit(async (values) => {
 		try {
-			// Step 1: Upload pictures to get server URLs
-			const serverUrls = await uploadEvidence();
-
-			// Step 2: Prepare the payload for creating report
+			const evidenceIds = await uploadEvidence();
+			const { evidenceUrls: _localPreviews, ...fields } = values;
 			const reportPayload = {
-				...values,
-				evidenceUrls: serverUrls,
+				...fields,
+				evidenceIds,
 			};
 
 			// Step 3: Create the report
@@ -223,12 +221,12 @@
 			formData.append('files', file);
 		});
 
-		const res = await $api<{ message: string; urls: string[] }>('/upload', {
+		const res = await $api<{ ids: string[] }>('/upload', {
 			method: 'POST',
 			body: formData,
 		});
 
-		return res.urls;
+		return res.ids;
 	}
 
 	async function handleFileChange(event: Event) {

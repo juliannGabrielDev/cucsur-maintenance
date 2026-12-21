@@ -1,5 +1,6 @@
 import {
 	IsEmail,
+	Matches,
 	IsString,
 	IsNotEmpty,
 	IsOptional,
@@ -15,6 +16,9 @@ export class RegisterDto {
 
 	@IsEmail({}, { message: 'El correo electrónico no es válido.' })
 	@IsNotEmpty({ message: 'El correo electrónico es obligatorio.' })
+	@Matches(/@(cucsur|alumnos|academicos)\.udg\.mx$/i, {
+		message: 'Usa tu correo institucional de la Universidad de Guadalajara.',
+	})
 	email!: string;
 
 	@IsString()

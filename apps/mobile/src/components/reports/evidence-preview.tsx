@@ -2,9 +2,8 @@ import { IconButton } from '@/components/common/icon-button';
 import { spacing, ThemeColors } from '@/constants/theme';
 import { useBlurTarget } from '@/context/blur-target-context';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
-import { resolveMediaUrl } from '@/services/api';
 import { BlurView } from 'expo-blur';
-import { Image, type ImageLoadEventData } from 'expo-image';
+import { Image, type ImageLoadEventData, type ImageSource } from 'expo-image';
 import { useEffect, useState } from 'react';
 import {
 	Modal,
@@ -17,12 +16,12 @@ import {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 interface EvidencePreviewModalProps {
-	url: string | null;
+	source?: ImageSource;
 	onClose: () => void;
 }
 
 export function EvidencePreviewModal({
-	url,
+	source,
 	onClose,
 }: EvidencePreviewModalProps) {
 	const styles = useStyles((c) => createStyles(c));
@@ -32,10 +31,10 @@ export function EvidencePreviewModal({
 	const [aspect, setAspect] = useState<number | null>(null);
 
 	useEffect(() => {
-		if (url) {
+		if (source?.uri) {
 			setAspect(null);
 		}
-	}, [url]);
+	}, [source?.uri]);
 
 	const maxPreviewWidth = windowWidth * 0.9;
 	const maxPreviewHeight = windowHeight * 0.8;
@@ -55,12 +54,11 @@ export function EvidencePreviewModal({
 		}
 	};
 
-	const resolvedUrl = url ? (resolveMediaUrl(url) ?? url) : null;
 
 	return (
 		<Modal
 			transparent
-			visible={!!url}
+			visible={!!source}
 			animationType="fade"
 			onRequestClose={onClose}
 		>
@@ -90,10 +88,12 @@ export function EvidencePreviewModal({
 							<IconButton.Icon name="close" size={22} />
 						</IconButton>
 
-						{resolvedUrl && (
+						{source && (
 							<View className="shadow-brutalist-2 rounded-xl">
 								<Image
-									source={{ uri: resolvedUrl }}
+									key={source.uri}
+									source={source}
+									cachePolicy="none"
 									style={[
 										styles.image,
 										{

@@ -1,15 +1,16 @@
 import {
 	CanActivate,
 	ExecutionContext,
+	ForbiddenException,
 	Injectable,
 	UnauthorizedException,
 	InternalServerErrorException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { jwtVerify } from 'jose';
-import { Role } from '@prisma/client';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { PrismaService } from '@/prisma/prisma.service';
 
 import { ActiveUser } from '@/interface/active-user.interface';
 
@@ -28,7 +29,10 @@ interface RequestWithUser extends Request {
 export class AuthGuard implements CanActivate {
 	private jwtSecret: Uint8Array;
 
-	constructor(private reflector: Reflector) {
+	constructor(
+		private reflector: Reflector,
+		private prisma: PrismaService,
+	) {
 		const secret = process.env.JWT_SECRET;
 
 		if (!secret) {
@@ -61,17 +65,52 @@ export class AuthGuard implements CanActivate {
 			);
 		}
 
+		let userId: string;
 		try {
 			// 2. Verificación real con 'jose' usando el secreto
 			const { payload } = await jwtVerify(token, this.jwtSecret);
-
-			// 3. Inyectar el payload (usuario) en el request
-			request.user = payload as unknown as ActiveUser;
+			if (typeof payload.id !== 'string' || !payload.id) {
+				throw new Error('Invalid subject');
+			}
+			userId = payload.id;
 		} catch {
 			throw new UnauthorizedException(
 				'El token ha expirado o es inválido. Por favor, inicia sesión de nuevo.',
 			);
 		}
+
+		// 3. Revalidar cuenta, rol y departamento actuales en base de datos
+		const account = await this.prisma.user.findUnique({
+			where: { id: userId },
+			select: {
+				id: true,
+				email: true,
+				name: true,
+				role: true,
+				isActive: true,
+				departmentId: true,
+			},
+		});
+
+		if (!account) {
+			throw new UnauthorizedException(
+				'El token ha expirado o es inválido. Por favor, inicia sesión de nuevo.',
+			);
+		}
+
+		if (!account.isActive) {
+			throw new ForbiddenException(
+				'Su cuenta está inactiva. Por favor, contacte al administrador.',
+			);
+		}
+
+		request.user = {
+			id: account.id,
+			email: account.email,
+			role: account.role,
+			departmentId: account.departmentId,
+			fullName: account.name,
+		};
 
 		return true;
 	}

@@ -8,13 +8,8 @@ import {
 	ForbiddenException,
 } from '@nestjs/common';
 import { ActiveUser } from '@/interface/active-user.interface';
-import { unlink } from 'fs/promises';
 
 import { NotificationsService } from '../notifications/notifications.service';
-
-jest.mock('fs/promises', () => ({
-	unlink: jest.fn(),
-}));
 
 jest.mock('jose', () => ({
 	jwtVerify: jest.fn(),
@@ -36,7 +31,6 @@ describe('ReportsService Transitions', () => {
 		report: {
 			findUnique: jest.fn(),
 			update: jest.fn(),
-			delete: jest.fn(),
 		},
 		department: {
 			findMany: jest.fn(),
@@ -44,13 +38,6 @@ describe('ReportsService Transitions', () => {
 		},
 		reportStatusHistory: {
 			create: jest.fn(),
-			deleteMany: jest.fn(),
-		},
-		workLog: {
-			deleteMany: jest.fn(),
-		},
-		notification: {
-			deleteMany: jest.fn(),
 		},
 		$transaction: jest.fn((cb: any) => {
 			if (typeof cb === 'function') return cb(mockPrisma);
@@ -321,61 +308,8 @@ describe('ReportsService Transitions', () => {
 		});
 	});
 
-	describe('remove', () => {
-		it('should throw NotFoundException if report does not exist', async () => {
-			prisma.report.findUnique.mockResolvedValue(null);
-
-			await expect(service.remove('non-existent')).rejects.toThrow(
-				NotFoundException,
-			);
-		});
-
-		it('should throw BadRequestException if status is not CANCELLED or CLOSED', async () => {
-			prisma.report.findUnique.mockResolvedValue({
-				id: 'report-id-1',
-				status: ReportStatus.IN_PROGRESS,
-				evidenceUrls: [],
-			});
-
-			await expect(service.remove('report-id-1')).rejects.toThrow(
-				BadRequestException,
-			);
-		});
-
-		it('should delete related records, the report and its evidence files', async () => {
-			prisma.report.findUnique.mockResolvedValue({
-				id: 'report-id-1',
-				status: ReportStatus.CLOSED,
-				evidenceUrls: [
-					'http://localhost:4000/uploads/files/evidence-1.jpg',
-				],
-			});
-			prisma.reportStatusHistory.deleteMany.mockResolvedValue({});
-			prisma.workLog.deleteMany.mockResolvedValue({});
-			prisma.notification.deleteMany.mockResolvedValue({});
-			prisma.report.delete.mockResolvedValue({});
-			const unlinkMock = unlink as jest.Mock;
-			unlinkMock.mockResolvedValue(undefined);
-
-			const result = await service.remove('report-id-1');
-
-			expect(prisma.reportStatusHistory.deleteMany).toHaveBeenCalledWith({
-				where: { reportId: 'report-id-1' },
-			});
-			expect(prisma.workLog.deleteMany).toHaveBeenCalledWith({
-				where: { reportId: 'report-id-1' },
-			});
-			expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-				where: { reportId: 'report-id-1' },
-			});
-			expect(prisma.report.delete).toHaveBeenCalledWith({
-				where: { id: 'report-id-1' },
-			});
-			expect(unlinkMock).toHaveBeenCalledWith(
-				expect.stringContaining('evidence-1.jpg'),
-			);
-			expect(result).toEqual({ success: true });
-		});
+	it('keeps historical reports out of destructive operations', () => {
+		expect(service).not.toHaveProperty('remove');
 	});
 
 	describe('reopen', () => {

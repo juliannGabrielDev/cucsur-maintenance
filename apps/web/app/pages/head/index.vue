@@ -778,6 +778,7 @@
 							</td>
 							<td>
 								<NuxtLink
+									v-if="report.createdBy"
 									:to="`/head/users/${report.createdBy.id}`"
 									class="underline"
 									@click.stop
@@ -967,6 +968,7 @@
 							</td>
 							<td>
 								<NuxtLink
+									v-if="report.createdBy"
 									:to="`/head/users/${report.createdBy.id}`"
 									class="underline"
 									@click.stop

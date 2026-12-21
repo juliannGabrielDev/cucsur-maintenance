@@ -56,10 +56,11 @@ export type ApiReport = {
 	createdAt: string;
 	updatedAt: string;
 	slaDeadline: string | null;
-	createdById: string;
+	createdById: string | null;
 	departmentId: string | null;
 	assignedToId: string | null;
-	createdBy: ApiUserSummary;
+	createdBy: ApiUserSummary | null;
+	queuePreview?: boolean;
 	department: ApiDepartmentSummary | null;
 	assignedTo: {
 		id: string;

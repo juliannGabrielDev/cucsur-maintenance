@@ -167,45 +167,7 @@
 		endDateFilter.value = '';
 	}
 
-	const confirmingId = ref<string | null>(null);
-	const deletingReport = ref<ApiReport | null>(null);
-	const toastVisible = ref(false);
-
 	const isExportModalOpen = ref(false);
-
-	const visibleReports = computed(() =>
-		reports.value.filter((reporte) => reporte.id !== deletingReport.value?.id),
-	);
-
-	function handleDeleteClick(reporte: ApiReport) {
-		if (deletingReport.value) return;
-		if (confirmingId.value === reporte.id) {
-			confirmingId.value = null;
-			deletingReport.value = reporte;
-			toastVisible.value = true;
-		} else {
-			confirmingId.value = reporte.id;
-		}
-	}
-
-	function undoDelete() {
-		deletingReport.value = null;
-		confirmingId.value = null;
-	}
-
-	async function executeDelete() {
-		const reporte = deletingReport.value;
-		if (!reporte) return;
-		try {
-			await $api(`/reports/${reporte.id}/remove`, { method: 'DELETE' });
-		} catch (e) {
-			console.error(e);
-		} finally {
-			deletingReport.value = null;
-			confirmingId.value = null;
-			await refresh();
-		}
-	}
 </script>
 
 <template>
@@ -380,7 +342,7 @@
 					@action="clearAllFilters"
 				/>
 				<ReportCard
-					v-for="reporte in visibleReports"
+					v-for="reporte in reports"
 					:key="reporte.id"
 					:reporte="reporte"
 				/>
@@ -483,7 +445,7 @@
 							</td>
 						</tr>
 						<tr
-							v-for="reporte in visibleReports"
+							v-for="reporte in reports"
 							:key="reporte.id"
 							class="cursor-pointer"
 							@click="navigateTo(`/manager/reports/${reporte.id}`)"
@@ -565,28 +527,6 @@
 								>
 									<Icon icon="ion:eye" />
 								</button>
-								<button
-									class="btn btn--square"
-									:class="
-										confirmingId === reporte.id
-											? 'bg-brutalist-green text-zinc-900'
-											: 'btn--danger'
-									"
-									:title="
-										confirmingId === reporte.id
-											? 'Confirmar eliminación'
-											: 'Eliminar Reporte'
-									"
-									@click="handleDeleteClick(reporte)"
-								>
-									<Icon
-										:icon="
-											confirmingId === reporte.id
-												? 'ion:checkmark'
-												: 'ion:close-circle'
-										"
-									/>
-								</button>
 							</td>
 						</tr>
 					</tbody>
@@ -618,15 +558,6 @@
 			</div>
 		</section>
 	</div>
-
-	<!-- Undo Toast -->
-	<Toast
-		v-model="toastVisible"
-		message="Solicitud eliminada"
-		action-label="Deshacer"
-		@action="undoDelete"
-		@close="executeDelete"
-	/>
 
 	<ReportExportModal
 		v-model="isExportModalOpen"

@@ -138,8 +138,8 @@
 	const roleErrorMsg = ref('');
 	const roleSchema = z
 		.object({
-			role: z.enum(Role),
-			specialties: z.array(z.enum(TechnicianSpecialty)).optional(),
+			role: z.nativeEnum(Role),
+			specialties: z.array(z.nativeEnum(TechnicianSpecialty)).optional(),
 		})
 		.refine(
 			(data) => {

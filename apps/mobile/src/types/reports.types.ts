@@ -21,7 +21,7 @@ export type ApiCreateReportRequest = {
 	sede: string;
 	location: string;
 	description: string;
-	evidenceUrls?: string[];
+	evidenceIds?: string[];
 	impact?: ImpactLevel;
 	departmentId?: string;
 };
@@ -82,10 +82,11 @@ export type ApiReport = {
 	createdAt: string;
 	updatedAt: string;
 	slaDeadline: string | null;
-	createdById: string;
+	createdById: string | null;
 	departmentId: string | null;
 	assignedToId: string | null;
-	createdBy: ApiUserSummary;
+	createdBy: ApiUserSummary | null;
+	queuePreview?: boolean;
 	department: ApiDepartmentSummary | null;
 	assignedTo: {
 		id: string;
