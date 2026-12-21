@@ -12,7 +12,6 @@ import {
 	UseGuards,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
-import { CreateNotificationDto } from './dto/create-notification.dto';
 import { SubscribeDto, UnsubscribeDto } from './dto/push-subscription.dto';
 import { PaginationDto } from '@/common/dto/pagination.dto';
 import { GetUser } from '@/common/decorators/get-user.decorator';
@@ -50,11 +49,6 @@ export class NotificationsController {
 			body: 'Si ves esto, el Web Push está funcionando correctamente.',
 		});
 		return { success: true };
-	}
-
-	@Post()
-	create(@Body() createNotificationDto: CreateNotificationDto) {
-		return this.notificationsService.create(createNotificationDto);
 	}
 
 	// Obtener conteo de notificaciones no leídas

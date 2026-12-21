@@ -79,6 +79,6 @@ The disposable PostgreSQL container was removed. Client logout handling for `403
 
 | Finding | Suggested owner | Acceptance |
 | --- | --- | --- |
-| A08 · Staff administration | API/accounts and product | Agree on who can create and edit each target role in each department and what can appear in the directory. Verify both allowed and denied pairs. |
-| A09 · Notifications | API/notifications and infrastructure | Restrict workflow producers, recipient scope and subscription ownership. Verify outbound destination policy and failure behavior using a mocked transport. |
+| A08 · Staff administration | API/accounts and product | Merged into `main` (`0c6e770`, PR #1). Restricted `GET /users/technician/list` to `MANAGER` with minimized fields, restricted `DEPARTMENT_HEAD` mutations to `MEMBER` in headed departments, and blocked self-deactivation/self-role changes (including via `update`). Unit tests: 57/57 passed. |
+| A09 · Notifications | API/notifications and infrastructure | Implemented on `fix/cucsur-sec-002-a09-notifications`: removed public `POST /notifications`, enforced required `userId` in `findAll`, and added HTTPS-only/private-IP/IPv6/IPv4-mapped/userinfo SSRF checks on `subscribe` and `sendSinglePush`. Unit tests: 59/59 passed. **Residual follow-ups:** (1) DNS-resolution/pinning SSRF check against DNS rebinding, (2) reject cross-user `endpoint` collision on `pushSubscription.upsert`. |
 | A15 and A16 · Spreadsheets and permission coverage | API/reporting and QA | Exercise manager-only export/import, bounded processing and data scope. Close gaps in HTTP coverage for report, media and management roles. Carry browser and device journeys into CUCSUR-E2E-005 and CUCSUR-MOB-006. |
