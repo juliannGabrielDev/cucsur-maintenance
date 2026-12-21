@@ -31,6 +31,8 @@ Branch `codex/cucsur-sec-002-report-scope`, same dirty baseline. A04 was indepen
 
 Branch `fix/cucsur-sec-002-a16-permission-e2e`, based on `main` at `f0a956a`. A16 added HTTP/E2E permission coverage for A08, A09 and A15 in `apps/api/test/pilot.e2e.cjs` with no application code changes. On disposable PostgreSQL 16 (`postgres:16-alpine`), 18/18 migrations applied and `pnpm --filter reportes-backend test:e2e` passed 16/16 (0 failed). Unit tests, browser and device journeys were not rerun for this test-only change. See [A16 evidence](tasks/CUCSUR-SEC-002.md#remaining-slices).
 
+Branch `fix/cucsur-sec-002-a09-push-residuals`, based on `main` at `6dac116`. Closed both A09 residual follow-ups in `apps/api/src/modules/notifications/notifications.service.ts` with unit tests in `notifications.service.spec.ts`: `subscribe()` rejects cross-user `endpoint` collisions with `409 ConflictException` without overwriting `userId`, and `sendSinglePush()` resolves DNS once via `dns.lookup(host, { all: true, verbatim: true })`, checks all returned addresses with shared `isDisallowedIp()`, and pins the lookup via `https.Agent`. Verified with `pnpm --filter reportes-backend test` (9/9 suites, 61/61 passed) and `pnpm --filter reportes-backend build` (exit 0). E2E, browser and device checks were not rerun. See [A09 evidence](tasks/CUCSUR-SEC-002.md#remaining-slices).
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption.
