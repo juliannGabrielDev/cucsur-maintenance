@@ -500,8 +500,10 @@ export class ReportsService {
 		this.resolvePeriod(filters);
 		const where = await this.buildReportWhere(filters, user);
 
+		const MAX_EXPORT_ROWS = 5000;
 		const reports = await this.prisma.report.findMany({
 			where,
+			take: MAX_EXPORT_ROWS + 1,
 			include: {
 				createdBy: { select: { id: true, name: true } },
 				department: { select: { id: true, name: true } },
@@ -509,6 +511,12 @@ export class ReportsService {
 			},
 			orderBy: { createdAt: 'desc' },
 		});
+
+		if (reports.length > MAX_EXPORT_ROWS) {
+			throw new BadRequestException(
+				`La exportación supera el límite de ${MAX_EXPORT_ROWS} reportes. Reduce el rango de fechas o aplica filtros.`,
+			);
+		}
 
 		const workbook = new ExcelJS.Workbook();
 		const worksheet = workbook.addWorksheet('Reportes');
@@ -542,16 +550,16 @@ export class ReportsService {
 				id: r.id.slice(0, 8),
 				type: r.type,
 				category: r.category,
-				subject: r.subject,
-				sede: r.sede,
-				location: r.location,
-				description: r.description,
+				subject: this.sanitizeSpreadsheetCell(r.subject),
+				sede: this.sanitizeSpreadsheetCell(r.sede),
+				location: this.sanitizeSpreadsheetCell(r.location),
+				description: this.sanitizeSpreadsheetCell(r.description),
 				status: r.status,
 				priority: r.priority,
 				impact: r.impact,
-				creator: r.createdBy?.name ?? '',
-				department: r.department?.name ?? '',
-				technician: r.assignedTo?.name ?? '',
+				creator: this.sanitizeSpreadsheetCell(r.createdBy?.name),
+				department: this.sanitizeSpreadsheetCell(r.department?.name),
+				technician: this.sanitizeSpreadsheetCell(r.assignedTo?.name),
 				createdAt: this.formatDate(r.createdAt),
 				sla: r.slaDeadline ? this.formatDate(r.slaDeadline) : '',
 			})),
@@ -559,6 +567,11 @@ export class ReportsService {
 
 		const buffer = await workbook.xlsx.writeBuffer();
 		return Buffer.from(buffer);
+	}
+
+	private sanitizeSpreadsheetCell(value: string | null | undefined): string {
+		if (!value) return '';
+		return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 	}
 
 	private async buildReportWhere(
