@@ -1,10 +1,13 @@
 import {
 	BadRequestException,
+	ConflictException,
 	Injectable,
 	Logger,
 	NotFoundException,
 	OnModuleInit,
 } from '@nestjs/common';
+import * as dns from 'node:dns/promises';
+import * as https from 'node:https';
 import * as webPush from 'web-push';
 import { PushSubscription, Role } from '@prisma/client';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -244,6 +247,17 @@ export class NotificationsService implements OnModuleInit {
 			);
 		}
 
+		const existing = await this.prisma.pushSubscription.findUnique({
+			where: { endpoint: dto.endpoint },
+			select: { userId: true },
+		});
+
+		if (existing && existing.userId !== userId) {
+			throw new ConflictException(
+				'Este endpoint de Web Push ya está registrado por otro usuario.',
+			);
+		}
+
 		return this.prisma.pushSubscription.upsert({
 			where: { endpoint: dto.endpoint },
 			create: {
@@ -254,7 +268,6 @@ export class NotificationsService implements OnModuleInit {
 				lastUsedAt: new Date(),
 			},
 			update: {
-				userId,
 				p256dh: dto.keys.p256dh,
 				auth: dto.keys.auth,
 				lastUsedAt: new Date(),
@@ -293,6 +306,14 @@ export class NotificationsService implements OnModuleInit {
 			return;
 		}
 
+		const pinnedAgent = await this.createPinnedPushAgent(sub.endpoint);
+		if (!pinnedAgent) {
+			this.logger.warn(
+				`Endpoint Web Push bloqueado por resolución DNS insegura: ${sub.endpoint}`,
+			);
+			return;
+		}
+
 		try {
 			await webPush.sendNotification(
 				{
@@ -303,6 +324,7 @@ export class NotificationsService implements OnModuleInit {
 				{
 					TTL: 60 * 60 * 24, // 24 horas de vigencia en el push service
 					urgency: 'high',
+					agent: pinnedAgent,
 				},
 			);
 
@@ -330,6 +352,76 @@ export class NotificationsService implements OnModuleInit {
 		}
 	}
 
+	private async createPinnedPushAgent(
+		endpoint: string,
+	): Promise<https.Agent | null> {
+		let url: URL;
+		try {
+			url = new URL(endpoint);
+		} catch {
+			return null;
+		}
+
+		const rawHost = url.hostname.toLowerCase();
+		const host =
+			rawHost.startsWith('[') && rawHost.endsWith(']')
+				? rawHost.slice(1, -1)
+				: rawHost;
+
+		let resolved: Array<{ address: string; family: number }>;
+		try {
+			resolved = await dns.lookup(host, { all: true, verbatim: true });
+		} catch {
+			return null;
+		}
+
+		if (
+			resolved.length === 0 ||
+			resolved.some((entry) => this.isDisallowedIp(entry.address))
+		) {
+			return null;
+		}
+
+		const pinned = resolved[0];
+		return new https.Agent({
+			lookup: (_hostname, _options, callback) => {
+				callback(null, pinned.address, pinned.family);
+			},
+		});
+	}
+
+	private isDisallowedIp(host: string): boolean {
+		const normalized = host.toLowerCase();
+		if (
+			normalized === 'localhost' ||
+			normalized === '0.0.0.0' ||
+			normalized.endsWith('.local') ||
+			normalized === '::1' ||
+			normalized === '::' ||
+			normalized === '0:0:0:0:0:0:0:1'
+		) {
+			return true;
+		}
+
+		if (
+			/^(fc|fd)[0-9a-f]{2}:/.test(normalized) ||
+			/^fe[89ab][0-9a-f]:/.test(normalized) ||
+			normalized.startsWith('::ffff:')
+		) {
+			return true;
+		}
+
+		if (
+			/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(
+				normalized,
+			)
+		) {
+			return true;
+		}
+
+		return false;
+	}
+
 	private isAllowedPushEndpoint(endpoint: string): boolean {
 		let url: URL;
 		try {
@@ -347,33 +439,6 @@ export class NotificationsService implements OnModuleInit {
 				? rawHost.slice(1, -1)
 				: rawHost;
 
-		if (
-			host === 'localhost' ||
-			host === '0.0.0.0' ||
-			host.endsWith('.local') ||
-			host === '::1' ||
-			host === '::' ||
-			host === '0:0:0:0:0:0:0:1'
-		) {
-			return false;
-		}
-
-		if (
-			/^(fc|fd)[0-9a-f]{2}:/.test(host) ||
-			/^fe[89ab][0-9a-f]:/.test(host) ||
-			host.startsWith('::ffff:')
-		) {
-			return false;
-		}
-
-		if (
-			/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(
-				host,
-			)
-		) {
-			return false;
-		}
-
-		return true;
+		return !this.isDisallowedIp(host);
 	}
 }
