@@ -29,6 +29,11 @@ export class UsersService {
 
 	async create(dto: CreateUserDto, requester: ActiveUser) {
 		if (requester.role === Role.DEPARTMENT_HEAD) {
+			if (dto.role !== Role.MEMBER) {
+				throw new ForbiddenException(
+					'Solo puede crear usuarios con rol MEMBER dentro de los departamentos que coordina.',
+				);
+			}
 			const headedIds = await getHeadedDepartmentIds(
 				this.prisma,
 				requester.id,
@@ -387,10 +392,25 @@ export class UsersService {
 	) {
 		const user = await this.ensureUserExists(id);
 
+		if (
+			requester &&
+			requester.id === id &&
+			updateData.isActive === false
+		) {
+			throw new ForbiddenException(
+				'No puede desactivar su propia cuenta.',
+			);
+		}
+
 		if (requester) {
 			if (requester.role === Role.MANAGER) {
 				// Manager can edit any user
 			} else if (requester.role === Role.DEPARTMENT_HEAD) {
+				if (user.role !== Role.MEMBER) {
+					throw new ForbiddenException(
+						'No tiene permisos para editar este usuario.',
+					);
+				}
 				await this.ensureHeadCanManageDepartment(
 					requester.id,
 					user.departmentId,
@@ -423,7 +443,17 @@ export class UsersService {
 		}
 	}
 
-	async changeRole(id: string, dto: ChangeRoleDto) {
+	async changeRole(
+		id: string,
+		dto: ChangeRoleDto,
+		requester?: ActiveUser,
+	) {
+		if (requester && requester.id === id) {
+			throw new ForbiddenException(
+				'No puede cambiar su propio rol.',
+			);
+		}
+
 		const user = await this.prisma.user.findUnique({
 			where: { id },
 			include: { headedDepartments: { select: { id: true } } },
@@ -568,17 +598,23 @@ export class UsersService {
 	}
 
 	async deactivate(id: string, requester: ActiveUser) {
-		await this.ensureUserExists(id);
+		if (requester.id === id) {
+			throw new ForbiddenException(
+				'No puede desactivar su propia cuenta.',
+			);
+		}
 
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-			select: { departmentId: true },
-		});
+		const user = await this.ensureUserExists(id);
 
 		if (requester.role !== Role.MANAGER) {
+			if (user.role !== Role.MEMBER) {
+				throw new ForbiddenException(
+					'No tiene permisos para desactivar este usuario.',
+				);
+			}
 			await this.ensureHeadCanManageDepartment(
 				requester.id,
-				user?.departmentId,
+				user.departmentId,
 				'No tiene permisos para desactivar este usuario.',
 			);
 		}
@@ -591,17 +627,17 @@ export class UsersService {
 	}
 
 	async activate(id: string, requester: ActiveUser) {
-		await this.ensureUserExists(id);
-
-		const user = await this.prisma.user.findUnique({
-			where: { id },
-			select: { departmentId: true },
-		});
+		const user = await this.ensureUserExists(id);
 
 		if (requester.role !== Role.MANAGER) {
+			if (user.role !== Role.MEMBER) {
+				throw new ForbiddenException(
+					'No tiene permisos para activar este usuario.',
+				);
+			}
 			await this.ensureHeadCanManageDepartment(
 				requester.id,
-				user?.departmentId,
+				user.departmentId,
 				'No tiene permisos para activar este usuario.',
 			);
 		}
@@ -641,9 +677,8 @@ export class UsersService {
 				select: {
 					id: true,
 					name: true,
-					email: true,
 					specialties: true,
-					avatar: true,
+					isActive: true,
 				},
 				orderBy: {
 					name: 'asc',

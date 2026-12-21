@@ -55,6 +55,8 @@ export class UsersController {
 	}
 
 	@Get('list')
+	@UseGuards(RolesGuard)
+	@Roles(Role.MANAGER, Role.DEPARTMENT_HEAD)
 	findAll(@GetUser() user: ActiveUser, @Query() filters: UserFiltersDto) {
 		return this.usersService.findAll(user, filters);
 	}
@@ -70,6 +72,8 @@ export class UsersController {
 	}
 
 	@Get('technician/list')
+	@UseGuards(RolesGuard)
+	@Roles(Role.MANAGER)
 	findTechnicians(@Query() filters: TechnicianFiltersDto) {
 		return this.usersService.findTechnicians(filters);
 	}
@@ -93,8 +97,12 @@ export class UsersController {
 	@UseGuards(RolesGuard)
 	@Roles(Role.MANAGER)
 	@Patch(':id/edit/role')
-	changeRole(@Param('id') id: string, @Body() dto: ChangeRoleDto) {
-		return this.usersService.changeRole(id, dto);
+	changeRole(
+		@Param('id') id: string,
+		@Body() dto: ChangeRoleDto,
+		@GetUser() requester: ActiveUser,
+	) {
+		return this.usersService.changeRole(id, dto, requester);
 	}
 
 	@UseGuards(RolesGuard)

@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { Role, ReportStatus } from '@prisma/client';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+	BadRequestException,
+	ForbiddenException,
+	NotFoundException,
+} from '@nestjs/common';
 
 describe('UsersService - changeRole', () => {
 	let service: UsersService;
@@ -223,6 +227,123 @@ describe('UsersService - changeRole', () => {
 				},
 			});
 			expect(res.departmentId).toBe('d2');
+		});
+	});
+
+	describe('A08 staff role hierarchy and directory minimization', () => {
+		const headRequester = {
+			id: 'head-1',
+			email: 'head@example.test',
+			name: 'Head User',
+			role: Role.DEPARTMENT_HEAD,
+			isActive: true,
+			departmentId: 'd1',
+		};
+		const managerRequester = {
+			id: 'mgr-1',
+			email: 'mgr@example.test',
+			name: 'Manager User',
+			role: Role.MANAGER,
+			isActive: true,
+			departmentId: null,
+		};
+
+		it('denies DEPARTMENT_HEAD from creating non-MEMBER accounts', async () => {
+			await expect(
+				service.create(
+					{
+						name: 'Escalated Manager',
+						email: 'esc@example.test',
+						role: Role.MANAGER,
+						departmentId: 'd1',
+					} as any,
+					headRequester,
+				),
+			).rejects.toThrow(ForbiddenException);
+			expect(prisma.user.update).not.toHaveBeenCalled();
+		});
+
+		it('denies DEPARTMENT_HEAD from editing a non-MEMBER user in their department', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-1',
+				role: Role.TECHNICIAN,
+				departmentId: 'd1',
+			});
+
+			await expect(
+				service.update(
+					'tech-1',
+					{ name: 'Updated Tech' } as any,
+					headRequester,
+				),
+			).rejects.toThrow(ForbiddenException);
+		});
+
+		it('denies DEPARTMENT_HEAD from deactivating or activating a non-MEMBER user', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-1',
+				role: Role.TECHNICIAN,
+				departmentId: 'd1',
+			});
+
+			await expect(
+				service.deactivate('tech-1', headRequester),
+			).rejects.toThrow(ForbiddenException);
+			await expect(
+				service.activate('tech-1', headRequester),
+			).rejects.toThrow(ForbiddenException);
+		});
+
+		it('denies MANAGER from changing their own role', async () => {
+			await expect(
+				service.changeRole(
+					managerRequester.id,
+					{ role: Role.MEMBER },
+					managerRequester,
+				),
+			).rejects.toThrow(ForbiddenException);
+		});
+
+		it('denies MANAGER from deactivating their own account', async () => {
+			await expect(
+				service.deactivate(managerRequester.id, managerRequester),
+			).rejects.toThrow(ForbiddenException);
+		});
+
+		it('denies MANAGER from deactivating their own account via update', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: managerRequester.id,
+				role: Role.MANAGER,
+				departmentId: null,
+			});
+
+			await expect(
+				service.update(
+					managerRequester.id,
+					{ isActive: false },
+					managerRequester,
+				),
+			).rejects.toThrow(ForbiddenException);
+			expect(prisma.user.update).not.toHaveBeenCalled();
+		});
+
+		it('requests only minimized technician directory fields', async () => {
+			prisma.user.findMany = jest.fn().mockResolvedValue([]);
+			prisma.user.count = jest.fn().mockResolvedValue(0);
+			prisma.$transaction = jest.fn((ops: any[]) => Promise.all(ops));
+
+			await service.findTechnicians({});
+
+			expect(prisma.user.findMany).toHaveBeenCalledWith(
+				expect.objectContaining({
+					select: {
+						id: true,
+						name: true,
+						specialties: true,
+						isActive: true,
+					},
+				}),
+			);
 		});
 	});
 });
