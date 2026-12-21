@@ -1237,4 +1237,214 @@ test('campus pilot', async (t) => {
 			}
 		},
 	);
+
+	await t.test(
+		'A08 enforces technician directory minimization, head scope and manager self-lockout protection',
+		async () => {
+			const deptA = await db.department.create({
+				data: { name: 'A08 Dept A ' + randomUUID() },
+			});
+			const deptB = await db.department.create({
+				data: { name: 'A08 Dept B ' + randomUUID() },
+			});
+			const makeActor = async (role, extra = {}) => {
+				const email = randomUUID() + '@cucsur.udg.mx';
+				const user = await db.user.create({
+					data: { name: 'A08 ' + role, email, password, role, ...extra },
+				});
+				const response = await api
+					.post('/api/auth/login')
+					.send({ email, password: member.password })
+					.expect(201);
+				return { id: user.id, email, token: response.body.token };
+			};
+			const a08Manager = await makeActor('MANAGER');
+			const a08Head = await makeActor('DEPARTMENT_HEAD', {
+				departmentId: deptA.id,
+			});
+			await db.department.update({
+				where: { id: deptA.id },
+				data: { headUserId: a08Head.id },
+			});
+			const a08MemberA = await makeActor('MEMBER', {
+				departmentId: deptA.id,
+			});
+			const a08MemberB = await makeActor('MEMBER', {
+				departmentId: deptB.id,
+			});
+			const a08Tech = await makeActor('TECHNICIAN', {
+				specialties: ['PLUMBING'],
+			});
+
+			// /users/technician/list: MANAGER only and minimal fields
+			const techList = await api
+				.get('/api/users/technician/list')
+				.auth(a08Manager.token, { type: 'bearer' })
+				.expect(200);
+			assert.ok(Array.isArray(techList.body.data));
+			const foundTech = techList.body.data.find((u) => u.id === a08Tech.id);
+			assert.ok(foundTech);
+			assert.equal(foundTech.password, undefined);
+			assert.equal(foundTech.email, undefined);
+			assert.equal(foundTech.departmentId, undefined);
+			for (const denied of [a08Head, a08MemberA, a08Tech]) {
+				await api
+					.get('/api/users/technician/list')
+					.auth(denied.token, { type: 'bearer' })
+					.expect(403);
+			}
+
+			// DEPARTMENT_HEAD restrictions: own department MEMBER allowed, outside/elevated denied
+			await api
+				.patch('/api/users/' + a08MemberA.id + '/edit')
+				.auth(a08Head.token, { type: 'bearer' })
+				.send({ name: 'Updated Member A' })
+				.expect(200);
+			await api
+				.patch('/api/users/' + a08MemberB.id + '/edit')
+				.auth(a08Head.token, { type: 'bearer' })
+				.send({ name: 'Forbidden Outside' })
+				.expect(403);
+			await api
+				.patch('/api/users/' + a08Tech.id + '/edit')
+				.auth(a08Head.token, { type: 'bearer' })
+				.send({ name: 'Forbidden Tech' })
+				.expect(403);
+			await api
+				.patch('/api/users/' + a08MemberA.id + '/deactivate')
+				.auth(a08Head.token, { type: 'bearer' })
+				.expect(200);
+			await api
+				.patch('/api/users/' + a08MemberA.id + '/activate')
+				.auth(a08Head.token, { type: 'bearer' })
+				.expect(200);
+			await api
+				.patch('/api/users/' + a08MemberB.id + '/deactivate')
+				.auth(a08Head.token, { type: 'bearer' })
+				.expect(403);
+			await api
+				.patch('/api/users/' + a08Manager.id + '/deactivate')
+				.auth(a08Head.token, { type: 'bearer' })
+				.expect(403);
+
+			// MANAGER self-demotion and self-deactivation blocked
+			await api
+				.patch('/api/users/' + a08Manager.id + '/edit/role')
+				.auth(a08Manager.token, { type: 'bearer' })
+				.send({ role: 'MEMBER' })
+				.expect(403);
+			await api
+				.patch('/api/users/' + a08Manager.id + '/deactivate')
+				.auth(a08Manager.token, { type: 'bearer' })
+				.expect(403);
+			await api
+				.patch('/api/users/' + a08Manager.id + '/edit')
+				.auth(a08Manager.token, { type: 'bearer' })
+				.send({ role: 'MEMBER' })
+				.expect(400);
+			await api
+				.patch('/api/users/' + a08Manager.id + '/edit')
+				.auth(a08Manager.token, { type: 'bearer' })
+				.send({ isActive: false })
+				.expect(403);
+			const stillManager = await db.user.findUniqueOrThrow({
+				where: { id: a08Manager.id },
+			});
+			assert.equal(stillManager.role, 'MANAGER');
+			assert.equal(stillManager.isActive, true);
+		},
+	);
+
+	await t.test(
+		'A09 removes POST /notifications and rejects unsafe Web Push endpoints',
+		async () => {
+			await api
+				.post('/api/notifications')
+				.auth(manager.token, { type: 'bearer' })
+				.send({ title: 'X', message: 'Y', userId: outsider.id })
+				.expect(404);
+
+			const badEndpoints = [
+				'http://fcm.googleapis.com/fcm/send/test',
+				'https://127.0.0.1/push',
+				'https://10.0.0.1/push',
+				'https://192.168.1.1/push',
+				'https://169.254.169.254/latest/meta-data',
+				'https://[::1]/push',
+				'https://[fc00::1]/push',
+				'https://localhost/push',
+			];
+			for (const endpoint of badEndpoints) {
+				await api
+					.post('/api/notifications/subscribe')
+					.auth(outsider.token, { type: 'bearer' })
+					.send({
+						endpoint,
+						keys: { p256dh: 'test-p256dh', auth: 'test-auth' },
+					})
+					.expect(400);
+			}
+		},
+	);
+
+	await t.test(
+		'A15 restricts GET /reports/export to MANAGER and neutralizes formula injection',
+		async () => {
+			const ExcelJS = require('exceljs');
+			const marker = 'A15_' + randomUUID();
+			await db.report.create({
+				data: {
+					type: 'FAULT',
+					category: 'PLUMBING',
+					status: 'PENDING_APPROVAL',
+					subject: `=CMD|' /C calc'!A0 ${marker}`,
+					location: `+SUM(1,1) ${marker}`,
+					sede: 'CUCSUR_AUTLAN',
+					description: `@HYPERLINK("http://evil.example","x") ${marker}`,
+					createdById: outsider.id,
+					departmentId: pub.id,
+				},
+			});
+
+			for (const denied of [outsider, technician, head]) {
+				await api
+					.get('/api/reports/export')
+					.auth(denied.token, { type: 'bearer' })
+					.expect(403);
+			}
+
+			const res = await api
+				.get('/api/reports/export')
+				.query({ search: marker, period: '7d' })
+				.auth(manager.token, { type: 'bearer' })
+				.buffer(true)
+				.parse((resp, cb) => {
+					const chunks = [];
+					resp.on('data', (chunk) => chunks.push(chunk));
+					resp.on('end', () => cb(null, Buffer.concat(chunks)));
+				})
+				.expect(200);
+
+			const workbook = new ExcelJS.Workbook();
+			await workbook.xlsx.load(res.body);
+			const sheet = workbook.worksheets[0];
+			assert.ok(sheet);
+
+			const values = [];
+			sheet.eachRow((row) => {
+				row.eachCell((cell) => {
+					if (typeof cell.value === 'string' && cell.value.includes(marker)) {
+						values.push(cell.value);
+					}
+				});
+			});
+			assert.ok(values.length >= 3, 'Expected exported marker cells');
+			for (const val of values) {
+				assert.ok(
+					!['=', '+', '-', '@'].includes(val[0]),
+					`Expected neutralized cell value, got: ${val}`,
+				);
+			}
+		},
+	);
 });

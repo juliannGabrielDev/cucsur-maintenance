@@ -5,7 +5,7 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | ID | Outcome | Acceptance |
 | --- | --- | --- |
 | CUCSUR-QA-001 | Reproducible baseline | Frozen install, peer report, API units, both builds and Expo startup captured on clean checkout |
-| [CUCSUR-SEC-002](CUCSUR-SEC-002.md) | Active · A05 approved, integrated into main; next slice is A08 | Own, headed, unrelated and reassigned resource cases tested through HTTP and Socket.IO |
+| [CUCSUR-SEC-002](CUCSUR-SEC-002.md) | Active · A01–A05, A08, A09 and A15 merged; A16 verified locally on branch | Own, headed, unrelated and reassigned resource cases tested through HTTP and Socket.IO; A09 residual follow-ups open |
 | CUCSUR-CI-003 | Pull request checks | Clean runner reproduces baseline and fails on a broken assertion |
 | CUCSUR-API-004 | Integration suite | Disposable PostgreSQL proves both creation branches, deadlines and atomic history |
 | CUCSUR-E2E-005 | Web journeys | Playwright completes both paths with isolated role sessions |
@@ -23,7 +23,7 @@ For each active task record owner, scope, exclusions, dependencies, acceptance e
 
 ## Audit remediation order
 
-1. **Active · CUCSUR-SEC-002.** [A05](../audits/CUCSUR-SEC-002-A05.md#independent-review-of-the-timing-follow-up) is **Approved** and integrated into main. Next take A08 for staff administration, followed by A09, A15 and A16.
+1. **Active · CUCSUR-SEC-002.** A01, A03, A04, [A05](../audits/CUCSUR-SEC-002-A05.md#independent-review-of-the-timing-follow-up), A08, A09 and A15 are integrated into `main`. A16 HTTP/E2E permission coverage is verified locally on `fix/cucsur-sec-002-a16-permission-e2e` (pending commit/merge). Close A09 residual follow-ups (DNS rebinding pinning and cross-user push subscription `upsert` collision).
 2. **CUCSUR-AUTH-009.** Close A02 before enabling self-registration. Coordinate the mail sink and institutional SMTP decision with campus IT.
 3. **CUCSUR-API-004 / CUCSUR-OPS-007 / CUCSUR-OPS-012.** Gate the pilot on assignment, concurrent transitions, retention, limits and deployment rehearsal (A06, A07, A10, A12 and A14).
 4. **CUCSUR-QA-001 / CUCSUR-CI-003 / CUCSUR-DEPS-010 / CUCSUR-E2E-005 / CUCSUR-MOB-006.** Verify production web startup, clean-runner and dependency evidence, browser and device journeys, mobile reassignment and session isolation (A11, A13, A16, A17 and A19).
