@@ -30,7 +30,7 @@
 - **Database & ORM:** PostgreSQL 16 + Prisma 7 (`@prisma/client`, `@prisma/adapter-pg`)
 - **Auth & Security:** `jose` (JWT), `bcrypt` (password hashing), `class-validator` + `class-transformer`
 - **Realtime & Push:** Socket.IO (`@nestjs/platform-socket.io`), `web-push` (VAPID)
-- **Files & Spreadsheets:** `multer` (evidence image uploads), `@nestjs/serve-static` (`/uploads`), `exceljs`
+- **Files & Spreadsheets:** `multer` (multipart uploads), `sharp` (image normalization), `exceljs`
 - **Testing & API Docs:** Jest, Supertest, `@nestjs/swagger` decorators, Bruno collection (`bruno/`)
 
 ---
@@ -91,7 +91,7 @@ pnpm format       # Prettier
 reportes-backend/
 ├── src/
 │   ├── main.ts                 # Bootstrap (/api global prefix, ValidationPipe, CORS)
-│   ├── app.module.ts           # Root module + ServeStaticModule (/uploads)
+│   ├── app.module.ts           # Root application module
 │   ├── common/
 │   │   ├── constants/          # Domain & regex constants
 │   │   ├── decorators/         # @GetUser(), @Public(), @Roles()
@@ -105,12 +105,11 @@ reportes-backend/
 │       ├── reports/            # Report lifecycle, work logs, stats, Excel export
 │       ├── access-codes/       # Access code management & stats
 │       ├── notifications/      # In-app notifications, Web Push, Socket.IO gateway
-│       └── upload/             # Evidence image upload (/api/upload)
+│       └── upload/             # Evidence staging and authenticated downloads
 ├── prisma/
 │   ├── schema.prisma           # Database models & enums
 │   ├── migrations/             # SQL migrations
 │   └── seed.ts                 # Initial seed script
 ├── bruno/                      # Bruno API request collection
-├── uploads/files/              # Uploaded evidence images (served at /uploads/files/)
 └── docker-compose.yml          # PostgreSQL 16 container
 ```

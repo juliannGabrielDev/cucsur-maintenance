@@ -1,12 +1,13 @@
 {
   "name": "cucsur-maintenance",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "turbo run dev --env-mode=loose",
     "build": "turbo run build",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e --env-mode=loose",
+    "test:e2e": "turbo run test:e2e --filter=reportes-backend --env-mode=loose",
     "check:workspace": "turbo run build test dev --dry"
   },
   "devDependencies": {

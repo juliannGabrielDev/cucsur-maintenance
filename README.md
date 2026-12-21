@@ -15,4 +15,4 @@ Use Node 24 LTS as the proposed CI baseline and pnpm 12.29.0. Copy each app's .e
 3. Start individual workspaces above or use `pnpm dev` for all three.
 4. Run `pnpm test` for API units and `pnpm build` for API and web. Mobile requires separate device checks. See [verification](docs/testing/STRATEGY.md) for coverage limits.
 
-Start with the [documentation map](docs/README.md). Public release is pending license selection and review of inherited materials.
+Start with the [documentation map](docs/README.md). Project code uses the [MIT license](LICENSE). Preserve [Expo attribution](apps/mobile/LICENSE). Review institutional assets before public release.
