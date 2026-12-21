@@ -29,6 +29,8 @@ Branch `codex/cucsur-sec-002-report-scope`, based on the same dirty baseline. A0
 
 Branch `codex/cucsur-sec-002-report-scope`, same dirty baseline. A04 was independently reviewed and rerun without blocking regressions. A05 revalidates current account status, role and department on HTTP (`AuthGuard`) and Socket.IO (`NotificationsGateway`) and filters Web Push deliveries to active users. Independent review (`cucsur-reviewer`) returned **Approved** with zero blocking findings. Passed 50/50 API unit tests in nine suites and 12 E2E scenarios (13 tests including parent). See [A05 report](audits/CUCSUR-SEC-002-A05.md).
 
+Branch `fix/cucsur-sec-002-a16-permission-e2e`, based on `main` at `f0a956a`. A16 added HTTP/E2E permission coverage for A08, A09 and A15 in `apps/api/test/pilot.e2e.cjs` with no application code changes. On disposable PostgreSQL 16 (`postgres:16-alpine`), 18/18 migrations applied and `pnpm --filter reportes-backend test:e2e` passed 16/16 (0 failed). Unit tests, browser and device journeys were not rerun for this test-only change. See [A16 evidence](tasks/CUCSUR-SEC-002.md#remaining-slices).
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption.
