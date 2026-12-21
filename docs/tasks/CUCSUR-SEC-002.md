@@ -1,6 +1,6 @@
 # CUCSUR-SEC-002 · API authorization matrix
 
-**Status** Active. A01, A03 and A04 passed local permission checks. A05 timing follow-up passed independent review (`Approved`, zero blocking findings) and is ready for integration. Next slice is A08. See the [latest A05 review](../audits/CUCSUR-SEC-002-A05.md#independent-review-of-the-timing-follow-up) and [baseline audit](../audits/CUCSUR-AUDIT-011.md#findings-and-remediation-backlog).
+**Status** Active. A01, A03 and A04 passed local permission checks. A05 timing follow-up passed independent review (`Approved`, zero blocking findings) and is integrated into main. Next slice is A08. See the [latest A05 review](../audits/CUCSUR-SEC-002-A05.md#independent-review-of-the-timing-follow-up) and [baseline audit](../audits/CUCSUR-AUDIT-011.md#findings-and-remediation-backlog).
 
 ## A01 · Invitation administration
 
