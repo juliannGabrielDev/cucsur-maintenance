@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as webPush from 'web-push';
 import { SubscribeDto } from './dto/push-subscription.dto';
@@ -151,5 +151,76 @@ describe('NotificationsService (Web Push)', () => {
 			},
 			include: { report: true },
 		});
+	});
+
+	it('should reject non-HTTPS and private Web Push endpoints on subscribe', async () => {
+		const baseKeys = { p256dh: 'p256dh-key', auth: 'auth-key' };
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'http://push.example.com/insecure',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'https://localhost:3000/push',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'https://192.168.1.10/push',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'https://127.0.0.2/push',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'https://[::1]/push',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'https://[::ffff:127.0.0.1]/push',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		await expect(
+			service.subscribe('user-1', {
+				endpoint: 'https://[::ffff:169.254.169.254]/push',
+				keys: baseKeys,
+			}),
+		).rejects.toThrow(BadRequestException);
+
+		expect(mockPrisma.pushSubscription.upsert).not.toHaveBeenCalled();
+	});
+
+	it('should block disallowed Web Push endpoints before calling webPush.sendNotification', async () => {
+		(service as any).vapidConfigured = true;
+		mockPrisma.pushSubscription.findMany.mockResolvedValue([
+			{
+				id: 'sub-ssrf',
+				endpoint: 'https://127.0.0.1/internal',
+				p256dh: 'k',
+				auth: 'a',
+			},
+		]);
+
+		await service.sendPushToUser('user-1', { title: 'Test', body: 'Msg' });
+
+		expect(webPush.sendNotification).not.toHaveBeenCalled();
 	});
 });

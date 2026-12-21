@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Injectable,
 	Logger,
 	NotFoundException,
@@ -115,11 +116,11 @@ export class NotificationsService implements OnModuleInit {
 		});
 	}
 
-	async findAll(pagination: PaginationDto, userId?: string) {
+	async findAll(pagination: PaginationDto, userId: string) {
 		const { page = 1, limit = 10 } = pagination;
 		const skip = (page - 1) * limit;
 
-		const where = userId ? { userId } : {};
+		const where = { userId };
 
 		const [data, total] = await Promise.all([
 			this.prisma.notification.findMany({
@@ -237,6 +238,12 @@ export class NotificationsService implements OnModuleInit {
 	}
 
 	async subscribe(userId: string, dto: SubscribeDto) {
+		if (!this.isAllowedPushEndpoint(dto.endpoint)) {
+			throw new BadRequestException(
+				'El endpoint de Web Push debe usar HTTPS y no apuntar a destinos privados.',
+			);
+		}
+
 		return this.prisma.pushSubscription.upsert({
 			where: { endpoint: dto.endpoint },
 			create: {
@@ -279,6 +286,13 @@ export class NotificationsService implements OnModuleInit {
 		sub: PushSubscription,
 		payload: PushPayload,
 	): Promise<void> {
+		if (!this.isAllowedPushEndpoint(sub.endpoint)) {
+			this.logger.warn(
+				`Endpoint Web Push bloqueado por política de destino: ${sub.endpoint}`,
+			);
+			return;
+		}
+
 		try {
 			await webPush.sendNotification(
 				{
@@ -314,5 +328,52 @@ export class NotificationsService implements OnModuleInit {
 				`Error enviando push (${statusCode ?? 'desconocido'}): ${error?.message}`,
 			);
 		}
+	}
+
+	private isAllowedPushEndpoint(endpoint: string): boolean {
+		let url: URL;
+		try {
+			url = new URL(endpoint);
+		} catch {
+			return false;
+		}
+
+		if (url.protocol !== 'https:') return false;
+		if (url.username || url.password) return false;
+
+		const rawHost = url.hostname.toLowerCase();
+		const host =
+			rawHost.startsWith('[') && rawHost.endsWith(']')
+				? rawHost.slice(1, -1)
+				: rawHost;
+
+		if (
+			host === 'localhost' ||
+			host === '0.0.0.0' ||
+			host.endsWith('.local') ||
+			host === '::1' ||
+			host === '::' ||
+			host === '0:0:0:0:0:0:0:1'
+		) {
+			return false;
+		}
+
+		if (
+			/^(fc|fd)[0-9a-f]{2}:/.test(host) ||
+			/^fe[89ab][0-9a-f]:/.test(host) ||
+			host.startsWith('::ffff:')
+		) {
+			return false;
+		}
+
+		if (
+			/^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(
+				host,
+			)
+		) {
+			return false;
+		}
+
+		return true;
 	}
 }
