@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ReportsService } from './reports.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import { ReportStatus, Role } from '@prisma/client';
+import { Priority, ReportStatus, Role } from '@prisma/client';
 import {
 	NotFoundException,
 	BadRequestException,
@@ -293,6 +293,31 @@ describe('ReportsService Transitions', () => {
 				},
 			});
 			expect(result).toEqual({ success: true });
+		});
+
+		it('should throw ForbiddenException if rejecting approved report as department head (even of same department)', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.APPROVED,
+			});
+			prisma.department.findMany.mockResolvedValue([
+				{ id: 'dept-id-1' },
+			]);
+
+			await expect(
+				service.reject(
+					'report-id-1',
+					{ comment: 'Rechazado por jefe' },
+					{
+						id: 'user-1',
+						role: Role.DEPARTMENT_HEAD,
+						departmentId: 'dept-id-1',
+					} as ActiveUser,
+				),
+			).rejects.toThrow(ForbiddenException);
+
+			expect(prisma.report.updateMany).not.toHaveBeenCalled();
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
 		});
 
 		it('should throw ForbiddenException if rejecting approved report as department head of different department', async () => {
@@ -758,6 +783,70 @@ describe('ReportsService Transitions', () => {
 				},
 				data: { status: ReportStatus.CANCELLED },
 			});
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('updatePriority (A10)', () => {
+		const managerUser = {
+			id: 'manager-1',
+			role: Role.MANAGER,
+		} as ActiveUser;
+
+		it('should update priority atomically and record ReportStatusHistory audit entry', async () => {
+			const existing = {
+				...dummyReport,
+				status: ReportStatus.APPROVED,
+				priority: Priority.NORMAL,
+			};
+			const updated = { ...existing, priority: Priority.URGENT };
+			prisma.report.findUnique
+				.mockResolvedValueOnce(existing)
+				.mockResolvedValueOnce(updated);
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
+
+			const result = await service.updatePriority(
+				'report-id-1',
+				{ priority: Priority.URGENT },
+				managerUser,
+			);
+
+			expect(prisma.$transaction).toHaveBeenCalled();
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					priority: Priority.NORMAL,
+					status: ReportStatus.APPROVED,
+				},
+				data: { priority: Priority.URGENT },
+			});
+			expect(prisma.reportStatusHistory.create).toHaveBeenCalledWith({
+				data: {
+					status: ReportStatus.APPROVED,
+					comment: `Prioridad cambiada de ${Priority.NORMAL} a ${Priority.URGENT}.`,
+					reportId: 'report-id-1',
+					changedById: 'manager-1',
+				},
+			});
+			expect(result).toEqual(updated);
+		});
+
+		it('should throw ConflictException and skip history when report changed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.APPROVED,
+				priority: Priority.NORMAL,
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.updatePriority(
+					'report-id-1',
+					{ priority: Priority.HIGH },
+					managerUser,
+				),
+			).rejects.toThrow(ConflictException);
+
 			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
 		});
 	});
