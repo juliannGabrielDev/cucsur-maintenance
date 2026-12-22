@@ -20,7 +20,12 @@
 import type { ThemeColors } from '@/constants/theme';
 import { brand, colors, fontSizes, fonts, spacing } from '@/constants/theme';
 import { useMemo } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import {
+	type ImageStyle,
+	type TextStyle,
+	type ViewStyle,
+	useColorScheme,
+} from 'react-native';
 
 // ─── 1. Hook primitivo de colores ────────────────────────────────────────────
 
@@ -39,7 +44,9 @@ export function useThemeColors(): { colors: ThemeColors; isDark: boolean } {
 
 // ─── 2. Hook fábrica de estilos ─────────────────────────────────────────────
 
-type StyleFactory<T extends StyleSheet.NamedStyles<T>> = (
+type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
+
+type StyleFactory<T extends NamedStyles<T>> = (
 	themeColors: ThemeColors,
 ) => T;
 
@@ -52,7 +59,7 @@ type StyleFactory<T extends StyleSheet.NamedStyles<T>> = (
  *
  * @param styleFactory  Función pura: (colors) => StyleSheet.create({ … })
  */
-export function useStyles<T extends StyleSheet.NamedStyles<T>>(
+export function useStyles<T extends NamedStyles<T>>(
 	styleFactory: StyleFactory<T>,
 ): T {
 	const { colors: themeColors, isDark } = useThemeColors();

@@ -2,7 +2,13 @@ import StyledText from '@/components/common/styled-text';
 import { useThemeColors } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 import { Ionicons } from '@expo/vector-icons';
-import React, { createContext, forwardRef, useContext, useState } from 'react';
+import React, {
+	type ComponentRef,
+	createContext,
+	forwardRef,
+	useContext,
+	useState,
+} from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import Animated, {
 	FadeIn,
@@ -113,7 +119,7 @@ function InputContainer({
 
 // InputField ==============================================================
 const InputField = forwardRef<
-	TextInput,
+	ComponentRef<typeof TextInput>,
 	TextInputProps & { className?: string }
 >(({ className, onFocus, onBlur, ...props }, ref) => {
 	const { setIsFocused } = useInputContext();

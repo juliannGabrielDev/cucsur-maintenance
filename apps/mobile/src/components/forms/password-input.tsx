@@ -1,7 +1,7 @@
 import { useThemeColors } from '@/hooks/use-theme';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { forwardRef, useState } from 'react';
+import { type ComponentRef, forwardRef, useState } from 'react';
 import { Pressable, TextInput, type TextInputProps } from 'react-native';
 import { Input } from './input';
 
@@ -18,7 +18,10 @@ interface PasswordInputProps extends TextInputProps {
  * Usage:
  *   <PasswordInput icon="lock-outline" label="Password" error="Error" />
  */
-export const PasswordInput = forwardRef<TextInput, PasswordInputProps>(
+export const PasswordInput = forwardRef<
+	ComponentRef<typeof TextInput>,
+	PasswordInputProps
+>(
 	({ label, error, icon, required, ...props }, ref) => {
 		const [isVisible, setIsVisible] = useState(false);
 		const { colors } = useThemeColors();
