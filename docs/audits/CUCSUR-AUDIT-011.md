@@ -21,12 +21,12 @@ Reflects `main` (`a5bdf1e`), open PR #13 (`28f142e`), and local branch `fix/cucs
 | **A11** | Merged (`main`) | PR #14 (`a5bdf1e`) |
 | **A12** | Merged (`main`) | `CUCSUR-API-004` (PR #10, `7616b7b`) |
 | **A13** | Merged (`main`) | PR #14 (`a5bdf1e`) |
-| **A14** | Implemented (local) | Branch `fix/cucsur-rel-008-a14-config-cors` (CORS allowlist, fail-closed prod config, auth rate limit; 12/12 suites, 101/101 tests, build exit 0) |
+| **A14** | Merged (`main`) | PR #16 (`2812cff`, CORS allowlist + WS CORS, fail-closed prod config, auth rate limit including `validate-code`) |
 | **A15** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
 | **A16** | Partial (`main`) | API/E2E coverage in PR #6 (`6dac116`) and E2E race fix in PR #12; browser/device journeys still open |
 | **A17** | Partial (PR #13) | `fix/cucsur-mob-006-type-check` (`28f142e`) resolves 6 mobile `tsc --noEmit` diagnostics; deps/CI still open |
 | **A18** | Open | Product & campus IT scope decisions |
-| **A19** | Open | Clean Node 24 web artifact verification |
+| **A19** | Verified (local) | Built `apps/web/.output/server/index.mjs` returned `/auth/login` HTTP `200` and anonymous `/manager` HTTP `302` → `/auth/login` with no `hookable` error |
 
 ## Pilot recommendation
 

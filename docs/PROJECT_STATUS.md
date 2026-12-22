@@ -43,9 +43,9 @@ Merged into `main` (`7616b7b`, PR #10). A10/A12 restricted department-head rejec
 
 ## Subsequent remediation & local branch status
 
-- **Merged in `main` (`a5bdf1e`):** E2E race fix (PR #12) and mobile A11/A13 fixes (PR #14), alongside A01, A02 (PR #8), A03–A05, A06–A07 (PR #9), A08, A09 (PR #7), A10/A12 (PR #10), A15, and A16 API/E2E (PR #6).
+- **Merged in `main` (`2812cff`):** A14 (PR #16, CORS allowlist + WS CORS, fail-closed production config, auth rate limit including `validate-code`), E2E race fix (PR #12), and mobile A11/A13 fixes (PR #14), alongside A01, A02 (PR #8), A03–A05, A06–A07 (PR #9), A08, A09 (PR #7), A10/A12 (PR #10), A15, and A16 API/E2E (PR #6).
 - **Open PR #13 (`fix/cucsur-mob-006-type-check`, `28f142e`):** Resolves the 6 mobile `tsc --noEmit` diagnostics (A17 partial).
-- **Local branch `fix/cucsur-rel-008-a14-config-cors` (based on `a5bdf1e`):** Implements **A14** (CORS allowlist, fail-closed production config, auth rate limit). Verified with API Jest suite (12/12 suites, 101/101 tests passed) and API build (exit 0). Not yet committed, pushed, or merged.
+- **A19 verified locally:** Started `node apps/web/.output/server/index.mjs` on `127.0.0.1:3457` (`NITRO_HOST=127.0.0.1`, `NUXT_PUBLIC_API_BASE=http://127.0.0.1:3001/api`). `GET /auth/login` returned HTTP `200` and anonymous `GET /manager` returned HTTP `302` redirecting to `http://127.0.0.1:3457/auth/login` with no `hookable` error.
 
 ## Release blockers
 

@@ -5,7 +5,8 @@ export default defineNuxtRouteMiddleware((to, from) => {
 	if (
 		to.path === '/auth/login' ||
 		to.path === '/auth/register' ||
-		to.path === '/auth/register-with-code'
+		to.path === '/auth/register-with-code' ||
+		to.path === '/auth/verify-email'
 	)
 		return;
 
