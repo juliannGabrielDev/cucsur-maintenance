@@ -100,4 +100,50 @@ describe('SlaService', () => {
 		resolveTx([]);
 		expect(await firstRun).toBe(0);
 	});
+
+	it('is idempotent on retry and does not create duplicate history entries', async () => {
+		mockPrisma.report.updateManyAndReturn
+			.mockResolvedValueOnce([{ id: 'rep-1' }])
+			.mockResolvedValueOnce([]);
+		mockPrisma.reportStatusHistory.createMany.mockResolvedValue({
+			count: 1,
+		});
+
+		const firstCount = await service.escalateExpiredReports();
+		const retryCount = await service.escalateExpiredReports();
+
+		expect(firstCount).toBe(1);
+		expect(retryCount).toBe(0);
+		expect(mockPrisma.reportStatusHistory.createMany).toHaveBeenCalledTimes(
+			1,
+		);
+	});
+
+	it('queries exact boundary (slaDeadline <= now) including after weekend gaps', async () => {
+		jest.useFakeTimers();
+		const mondayMorning = new Date('2026-12-21T08:00:00.000Z');
+		jest.setSystemTime(mondayMorning);
+		mockPrisma.report.updateManyAndReturn.mockResolvedValue([
+			{ id: 'rep-weekend' },
+		]);
+		mockPrisma.reportStatusHistory.createMany.mockResolvedValue({
+			count: 1,
+		});
+
+		try {
+			const count = await service.escalateExpiredReports();
+
+			expect(count).toBe(1);
+			expect(mockPrisma.report.updateManyAndReturn).toHaveBeenCalledWith({
+				where: {
+					status: ReportStatus.PENDING_APPROVAL,
+					slaDeadline: { lte: mondayMorning },
+				},
+				data: { status: ReportStatus.APPROVED },
+				select: { id: true },
+			});
+		} finally {
+			jest.useRealTimers();
+		}
+	});
 });

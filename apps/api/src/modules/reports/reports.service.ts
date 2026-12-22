@@ -893,6 +893,11 @@ export class ReportsService {
 				);
 			}
 			if (user.role === Role.DEPARTMENT_HEAD) {
+				if (report.status !== ReportStatus.PENDING_APPROVAL) {
+					throw new ForbiddenException(
+						'No tienes permisos para rechazar un reporte ya aprobado.',
+					);
+				}
 				await this.ensureHeadOwnsReportDepartment(
 					user.id,
 					report.departmentId,
@@ -1436,13 +1441,36 @@ export class ReportsService {
 			);
 		}
 
-		const updatedReport = await this.prisma.report.update({
-			where: { id },
-			data: { priority: dto.priority },
-			omit: { evidenceUrls: true },
-		});
+		return this.prisma.$transaction(async (tx) => {
+			const { count } = await tx.report.updateMany({
+				where: {
+					id,
+					priority: report.priority,
+					status: report.status,
+				},
+				data: { priority: dto.priority },
+			});
 
-		return updatedReport;
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte fue modificado por otra operación y no se pudo actualizar la prioridad.',
+				);
+			}
+
+			await tx.reportStatusHistory.create({
+				data: {
+					status: report.status,
+					comment: `Prioridad cambiada de ${report.priority} a ${dto.priority}.`,
+					reportId: id,
+					changedById: user.id,
+				},
+			});
+
+			return tx.report.findUnique({
+				where: { id },
+				omit: { evidenceUrls: true },
+			});
+		});
 	}
 
 	private async ensureHeadOwnsReportDepartment(
