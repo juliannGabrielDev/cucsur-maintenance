@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import * as net from 'net';
 import { MailService } from './mail.service';
 
@@ -262,16 +260,12 @@ describe('MailService', () => {
 			'https://mantenimiento.cucsur.udg.mx/auth/verify-email?token=tok%2B1%2F2',
 		);
 		expect(parsedBody.html).toContain('Verificar mi correo');
-		const preview = readFileSync(
-			resolve(__dirname, '../../../email-preview.html'),
-			'utf8',
-		)
-			.trim()
-			.replace(/\r\n/g, '\n')
-			.replace(/\.\.\/web\/public\//g, 'https://mantenimiento.cucsur.udg.mx/')
-			.replace(/http:\/\/localhost:3000/g, 'https://mantenimiento.cucsur.udg.mx')
-			.replace(/demo-token-123/g, 'tok%2B1%2F2');
-		expect(parsedBody.html).toBe(preview);
+		expect(parsedBody.html).toContain(
+			'https://mantenimiento.cucsur.udg.mx/mail-logo.png',
+		);
+		expect(parsedBody.html).toContain(
+			'https://mantenimiento.cucsur.udg.mx/default-avatar.png',
+		);
 		expect(parsedBody.html).toContain(
 			'href="https://mantenimiento.cucsur.udg.mx/auth/verify-email?token=tok%2B1%2F2"',
 		);

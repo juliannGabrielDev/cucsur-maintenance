@@ -4,7 +4,8 @@
   "license": "MIT",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "dev": "turbo run dev --env-mode=loose",
+    "dev": "node scripts/dev.mjs --warn-only",
+    "start:dev": "node scripts/dev.mjs",
     "build": "turbo run build",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e --filter=reportes-backend --env-mode=loose",
