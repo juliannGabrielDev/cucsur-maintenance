@@ -4,7 +4,7 @@ The matrices and findings describe the audited baseline. See [CUCSUR-SEC-002](..
 
 ## Current remediation status
 
-Reflects `main` (`a5bdf1e`), open PR #13 (`28f142e`), and local branch `fix/cucsur-rel-008-a14-config-cors`.
+Reflects `main` (`4339b62`).
 
 | Finding | Status | Evidence |
 | --- | --- | --- |
@@ -23,9 +23,9 @@ Reflects `main` (`a5bdf1e`), open PR #13 (`28f142e`), and local branch `fix/cucs
 | **A13** | Merged (`main`) | PR #14 (`a5bdf1e`) |
 | **A14** | Merged (`main`) | PR #16 (`2812cff`, CORS allowlist + WS CORS, fail-closed prod config, auth rate limit including `validate-code`) |
 | **A15** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
-| **A16** | Partial (`main`) | API/E2E coverage in PR #6 (`6dac116`) and E2E race fix in PR #12; browser/device journeys still open |
-| **A17** | Partial (PR #13) | `fix/cucsur-mob-006-type-check` (`28f142e`) resolves 6 mobile `tsc --noEmit` diagnostics; deps/CI still open |
-| **A18** | Open | Product & campus IT scope decisions |
+| **A16** | Partial (`main`) | API/E2E coverage in PR #6 (`6dac116`), E2E race fix in PR #12, and Playwright web smoke suite in PR #17 (`b395d54`, 4 passed in 2.5s; fixed public `/auth/verify-email` in `auth.global.ts`); physical device/emulator checks still open |
+| **A17** | Partial (`main`) | Mobile `tsc --noEmit` clean in PR #13 (`001503e`) and added to Node 24 CI workflow `.github/workflows/pilot.yml` in PR #18 (`4339b62`); 16 deprecated lockfile entries remain documented for separate compatibility upgrades (`CUCSUR-DEPS-010`) |
+| **A18** | Open | Product, campus IT, and publication decisions (next session focus) |
 | **A19** | Verified (local) | Built `apps/web/.output/server/index.mjs` returned `/auth/login` HTTP `200` and anonymous `/manager` HTTP `302` → `/auth/login` with no `hookable` error |
 
 ## Pilot recommendation
