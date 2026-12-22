@@ -15,6 +15,7 @@ import { AuthResponse, ApiSuccessResponse } from './entities/auth.entity';
 import { ApiUser } from '../users/entities/user.entity';
 import { downgradeHeadIfNoRemainingDepartments } from '@/common/utils/department-scope.util';
 import { MailService } from '../mail/mail.service';
+import { resolveJwtSecret } from '@/common/config/runtime-config';
 
 const DEFAULT_EMAIL_VERIFICATION_TTL_HOURS = 24;
 
@@ -47,9 +48,7 @@ export class AuthService {
 		private prisma: PrismaService,
 		private mailService: MailService,
 	) {
-		this.secret = new TextEncoder().encode(
-			process.env.JWT_SECRET || 'mi_llave_secreta_super_segura',
-		);
+		this.secret = new TextEncoder().encode(resolveJwtSecret());
 	}
 
 	async login(dto: LoginDto): Promise<AuthResponse> {

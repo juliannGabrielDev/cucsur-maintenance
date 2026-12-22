@@ -8,6 +8,7 @@ import { Role } from '@prisma/client';
 import { Server, Socket } from 'socket.io';
 import { jwtVerify } from 'jose';
 import { PrismaService } from '@/prisma/prisma.service';
+import { INSECURE_JWT_SECRET_FALLBACK } from '@/common/config/runtime-config';
 
 export interface JwtSocketPayload {
 	id: string;
@@ -42,10 +43,18 @@ export class NotificationsGateway
 	private readonly secret: Uint8Array;
 
 	constructor(private readonly prisma: PrismaService) {
-		const secret = process.env.JWT_SECRET;
+		const secret = process.env.JWT_SECRET?.trim();
 		if (!secret) {
 			throw new Error(
 				'Error de configuración: JWT_SECRET no está definido en el archivo .env',
+			);
+		}
+		if (
+			process.env.NODE_ENV === 'production' &&
+			secret === INSECURE_JWT_SECRET_FALLBACK
+		) {
+			throw new Error(
+				'Error de configuración: JWT_SECRET no puede usar el valor por defecto en producción.',
 			);
 		}
 		this.secret = new TextEncoder().encode(secret);
