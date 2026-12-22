@@ -224,12 +224,15 @@ export function useAssignReport(id: string) {
 		mutationFn: async ({
 			assignedToId,
 			comment,
+			isReassign = false,
 		}: {
 			assignedToId: string;
 			comment?: string;
+			isReassign?: boolean;
 		}) => {
+			const endpoint = isReassign ? 'reassign' : 'assign';
 			const { data } = await api.patch<ApiReport>(
-				`/reports/${id}/assign`,
+				`/reports/${id}/${endpoint}`,
 				comment ? { assignedToId, comment } : { assignedToId },
 			);
 			return data;

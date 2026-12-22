@@ -265,8 +265,11 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	};
 
 	const handleConfirmAssign = (assignedToId: string, comment?: string) => {
+		const isReassign =
+			report.status === ReportStatus.ASSIGNED ||
+			report.status === ReportStatus.IN_PROGRESS;
 		assignMutation.mutate(
-			{ assignedToId, comment },
+			{ assignedToId, comment, isReassign },
 			{
 				onSuccess: () => setIsAssignSheetOpen(false),
 			},

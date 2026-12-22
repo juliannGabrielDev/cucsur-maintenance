@@ -1,4 +1,4 @@
-import { api } from '@/services/api';
+import { api, setUnauthorizedHandler } from '@/services/api';
 import { User } from '@/types/auth.types';
 import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
@@ -82,3 +82,5 @@ export const useAuthStore = create<AuthState>((set) => ({
 		}
 	},
 }));
+
+setUnauthorizedHandler(() => useAuthStore.getState().logout());
