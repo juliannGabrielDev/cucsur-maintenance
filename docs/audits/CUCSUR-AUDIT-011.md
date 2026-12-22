@@ -25,7 +25,7 @@ Reflects `main` (`4339b62`).
 | **A15** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
 | **A16** | Partial (`main`) | API/E2E coverage in PR #6 (`6dac116`), E2E race fix in PR #12, and Playwright web smoke suite in PR #17 (`b395d54`, 4 passed in 2.5s; fixed public `/auth/verify-email` in `auth.global.ts`); physical device/emulator checks still open |
 | **A17** | Partial (`main`) | Mobile `tsc --noEmit` clean in PR #13 (`001503e`) and added to Node 24 CI workflow `.github/workflows/pilot.yml` in PR #18 (`4339b62`); 16 deprecated lockfile entries remain documented for separate compatibility upgrades (`CUCSUR-DEPS-010`) |
-| **A18** | Open | Product, campus IT, and publication decisions (next session focus) |
+| **A18** | Decided (docs) | Product & pilot policies confirmed in `docs/product/PILOT_DECISIONS.md` (fault-only evidence, mobile registration/verification UI before pilot, `America/Mexico_City` SLA without holidays, manager-only `APPROVED` cancellation, `APPROVED`/`LOW` unassigned routing, final `REJECTED` state, dual SMTP TLS/AUTH + Resend mail transport, Android-first mobile pilot, requester confirmation & urgent incidents deferred post-pilot); `CUCSUR-OSS-014` publication audit checklist created in `docs/tasks/CUCSUR-OSS-014.md` |
 | **A19** | Verified (local) | Built `apps/web/.output/server/index.mjs` returned `/auth/login` HTTP `200` and anonymous `/manager` HTTP `302` → `/auth/login` with no `hookable` error |
 
 ## Pilot recommendation

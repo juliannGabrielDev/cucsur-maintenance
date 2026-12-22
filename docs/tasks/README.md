@@ -17,7 +17,7 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | [CUCSUR-AUDIT-011](CUCSUR-AUDIT-011.md) | Review · Functional and security audit documented | [Audit report](../audits/CUCSUR-AUDIT-011.md) with verification, release gates and prioritized remediation |
 | CUCSUR-OPS-012 | After VM confirmation · CD | Manual staging gate, smoke checks, backup and verified rollback before production |
 | CUCSUR-PROD-013 | Design · Urgent incidents | Campus signs off staffed channels, acknowledgement deadline and fallback before activation |
-| CUCSUR-OSS-014 | Before publication · Public release | Confirm asset permissions, scan tracked files and validate setup from a clean clone |
+| [CUCSUR-OSS-014](CUCSUR-OSS-014.md) | Active · Publication checklist drafted | Confirm asset permissions, scan tracked files and validate setup from a clean clone |
 
 For each active task record owner, scope, exclusions, dependencies, acceptance examples, commands, results and review findings. QA-001 excludes framework upgrades. Document failures as follow-up fixes before declaring the baseline green.
 

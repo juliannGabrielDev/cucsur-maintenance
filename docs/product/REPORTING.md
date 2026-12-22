@@ -24,7 +24,7 @@ Evaluate in order, using the effective target department. See [ReportsService](.
 3. A service request goes directly to the approved queue. Examples include drinking water and cleaning.
 4. A fault such as a leak enters the approved queue when departmental approval is disabled. Otherwise it awaits approval with a deadline 24 elapsed hours after creation.
 
-Priority alone does not bypass review. The [scheduled job](../../apps/api/src/modules/sla/sla.service.ts) approves expired pending reports on weekday hourly runs from 08:00 through 17:00. A Friday deadline can therefore wait until Monday. Confirm campus timezone, holiday handling and escalation policy.
+Priority alone does not bypass review. The [scheduled job](../../apps/api/src/modules/sla/sla.service.ts) approves expired pending reports on weekday hourly runs from 08:00 through 17:00 (`America/Mexico_City`, no holiday calendar for the pilot; see [pilot decisions](PILOT_DECISIONS.md#operational-policies-a18-confirmed)). A Friday deadline can therefore wait until Monday.
 
 ## Operational lifecycle
 
@@ -54,4 +54,4 @@ Evidence download requires an active account and current report access as the su
 
 ## Decisions still needed
 
-See [pilot decisions](PILOT_DECISIONS.md) for registration, closure, emergencies and retention. Confirm how to handle unassigned members, rejected-report corrections and the SLA calendar.
+See [pilot decisions](PILOT_DECISIONS.md) for confirmed A18 product/policy decisions (fault-only evidence, mobile onboarding UI, `America/Mexico_City` SLA without holidays, manager-only cancellation for `APPROVED`, unassigned-member `APPROVED`/`LOW` routing, final `REJECTED` state, and post-pilot deferral of requester confirmation and urgent incidents). Campus IT confirmation remains open for VM hosting, retention duration, backups, and production email transport (`SMTP` relay vs `Resend`, `APP_WEB_URL`, `SPF`/`DKIM`/`DMARC`).

@@ -49,9 +49,15 @@ Merged into `main` (`7616b7b`, PR #10). A10/A12 restricted department-head rejec
   - **A17:** Mobile `tsc --noEmit` clean merged (PR #13, `001503e`) + mobile `tsc --noEmit` added to Node 24 CI workflow `.github/workflows/pilot.yml` merged (PR #18, `4339b62`). 16 deprecated lockfile entries remain documented for separate compatibility upgrades (`CUCSUR-DEPS-010`).
 - **A19 verified locally:** Started `node apps/web/.output/server/index.mjs` on `127.0.0.1:3457` (`NITRO_HOST=127.0.0.1`, `NUXT_PUBLIC_API_BASE=http://127.0.0.1:3001/api`). `GET /auth/login` returned HTTP `200` and anonymous `GET /manager` returned HTTP `302` redirecting to `http://127.0.0.1:3457/auth/login` with no `hookable` error.
 
+- **A18 docs & API slice (`feat/a18-verification-email`, based on `main` at `4c727e9`):**
+  - Confirmed product/pilot decisions in `docs/product/PILOT_DECISIONS.md` and drafted `docs/tasks/CUCSUR-OSS-014.md`.
+  - Extended `MailService` (`apps/api/src/modules/mail/mail.service.ts`) to support both `smtp` (default, with implicit TLS / `STARTTLS`, `AUTH PLAIN`, `multipart/alternative` HTML+text, and fail-closed production check) and `resend` (HTTPS API via `MAIL_PROVIDER=resend` + `RESEND_API_KEY`, `html` + `text`), with a custom Neo-Brutalist Spanish HTML verification email template (`apps/web/public/mail-logo.png`, `apps/web/public/default-avatar.png`).
+  - Pinned `SlaService` weekday hourly cron (`0 8-17 * * 1-5`) explicitly to `America/Mexico_City`.
+  - Verified with `pnpm --filter reportes-backend test` (13/13 suites, 111/111 passed, including new `mail.service.spec.ts` and updated `sla.service.spec.ts`) and `pnpm --filter reportes-backend build` (exit 0). Live SMTP relay/Resend delivery and E2E rerun were skipped.
+
 ## Release blockers
 
-- Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; production email provider — institutional SMTP relay with STARTTLS/TLS or managed provider such as Resend, plus `APP_WEB_URL` and SPF/DKIM/DMARC — remains open.)
+- Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; A18 confirmed dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — plus `APP_WEB_URL` and SPF/DKIM/DMARC, still pending implementation and campus IT details.)
 - Complete evidence access review, security audit, Playwright journeys and physical device checks.
 - Resolve or document 16 deprecated package versions. Direct ESLint 9 and transitive XML, glob, archive and build tooling need separate compatibility checks. Do not force major versions globally. Scripts for dotenv and skills remain unapproved.
 - Validate the hosted workflow and rehearse deployment, recovery and rollback once VM details are confirmed. MIT selected. Review assets before publishing.
