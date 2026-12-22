@@ -187,7 +187,7 @@ test('campus pilot', async (t) => {
 	const manager = await actor('MANAGER');
 	const technician = await actor('TECHNICIAN');
 	const outsider = await actor('MEMBER');
-	const headEmail = randomUUID() + '@cucsur.udg.mx';
+	let headEmail = randomUUID() + '@cucsur.udg.mx';
 	const competingHeadEmail = randomUUID() + '@cucsur.udg.mx';
 	await t.test(
 		'one-use invitation assigns a head only to its bound department atomically on verification',
@@ -250,13 +250,7 @@ test('campus pilot', async (t) => {
 			assert.equal(winner.role, 'DEPARTMENT_HEAD');
 			assert.equal(department.headUserId, winner.id);
 
-			// Normalize headEmail login for downstream tests if competitor won
-			if (winnerEmail !== headEmail) {
-				await db.user.update({
-					where: { id: winner.id },
-					data: { email: headEmail },
-				});
-			}
+			headEmail = winnerEmail;
 		},
 	);
 	const head = (
