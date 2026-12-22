@@ -3,6 +3,8 @@ import { Cron } from '@nestjs/schedule';
 import { ReportStatus } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 
+export const SLA_TIME_ZONE = 'America/Mexico_City';
+
 @Injectable()
 export class SlaService {
 	private readonly logger = new Logger(SlaService.name);
@@ -11,11 +13,11 @@ export class SlaService {
 	constructor(private readonly prisma: PrismaService) {}
 
 	/**
-	 * Runs every 60 minutes from 8:00 AM to 5:00 PM, Monday through Friday.
-	 * Batch-escalates expired PENDING_APPROVAL reports to APPROVED and logs
-	 * system-triggered transitions in ReportStatusHistory.
+	 * Runs every 60 minutes from 8:00 AM to 5:00 PM (America/Mexico_City),
+	 * Monday through Friday. Batch-escalates expired PENDING_APPROVAL reports
+	 * to APPROVED and logs system-triggered transitions in ReportStatusHistory.
 	 */
-	@Cron('0 8-17 * * 1-5')
+	@Cron('0 8-17 * * 1-5', { timeZone: SLA_TIME_ZONE })
 	async escalateExpiredReports(): Promise<number> {
 		if (this.isRunning) {
 			this.logger.warn(

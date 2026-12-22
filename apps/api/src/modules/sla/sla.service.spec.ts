@@ -1,11 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ReportStatus } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
-import { SlaService } from './sla.service';
+const mockCronCalls: Array<{
+	expression: string;
+	options?: { timeZone?: string };
+}> = [];
 
 jest.mock('@nestjs/schedule', () => ({
-	Cron: () => () => {},
+	Cron: (expression: string, options?: { timeZone?: string }) => {
+		mockCronCalls.push({ expression, options });
+		return () => {};
+	},
 }));
+
+import { SLA_TIME_ZONE, SlaService } from './sla.service';
 
 describe('SlaService', () => {
 	let service: SlaService;
@@ -117,6 +125,14 @@ describe('SlaService', () => {
 		expect(mockPrisma.reportStatusHistory.createMany).toHaveBeenCalledTimes(
 			1,
 		);
+	});
+
+	it('pins the weekday hourly cron schedule to America/Mexico_City', () => {
+		expect(SLA_TIME_ZONE).toBe('America/Mexico_City');
+		expect(mockCronCalls).toContainEqual({
+			expression: '0 8-17 * * 1-5',
+			options: { timeZone: 'America/Mexico_City' },
+		});
 	});
 
 	it('queries exact boundary (slaDeadline <= now) including after weekend gaps', async () => {

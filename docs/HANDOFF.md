@@ -1,20 +1,23 @@
 # Next session
 
-**A01–A15, A16 (API/E2E + web smoke), A17 (mobile `tsc` + CI) merged in `main` (`4339b62`) · A19 verified locally · Ready for A18**
+**A01–A15, A16 (API/E2E + web smoke), A17 (mobile `tsc` + CI) merged in `main` (`4c727e9`) · A18 docs + API MailService/SLA slice on `feat/a18-verification-email` (PR open)**
 
-- **Current branch:** `docs/final-handoff-a18` (branched from `main` at `4339b62`, uncommitted documentation updates only).
-- **Merged in `main` (`4339b62`):**
-  - **A01–A15:** all merged (`CUCSUR-SEC-002` PR #6, A09 residuals PR #7, `CUCSUR-AUTH-009` / A02 PR #8, A06/A07 PR #9, A10/A12 PR #10, E2E race fix PR #12, mobile A11/A13 PR #14, A14 PR #16).
-  - **A16:** API/E2E coverage merged (PR #6, `6dac116`) + Playwright web smoke suite merged (PR #17, `b395d54`, 4 passed in 2.5s; also fixed public `/auth/verify-email` in `auth.global.ts`). Physical device/emulator checks remain open.
-  - **A17:** Mobile `tsc --noEmit` clean merged (PR #13, `001503e`) + mobile `tsc --noEmit` added to Node 24 CI workflow `.github/workflows/pilot.yml` merged (PR #18, `4339b62`). 16 deprecated lockfile entries remain documented for separate compatibility upgrades (`CUCSUR-DEPS-010`).
-  - **A19:** Verified locally (`GET /auth/login` HTTP `200`, anonymous `GET /manager` HTTP `302` → `/auth/login`).
-- **Next session focus:**
-  1. **A18** — resolve product, campus IT, and publication decisions (`CUCSUR-MOB-006` / `CUCSUR-PROD-013` / `CUCSUR-OSS-014`).
-  2. **Production email provider decision** — institutional SMTP relay with STARTTLS/TLS vs Resend, plus `APP_WEB_URL` and SPF/DKIM/DMARC.
-  3. **Physical mobile device/emulator checks** (remaining A16 item) and separate dependency compatibility upgrades (`CUCSUR-DEPS-010`, 16 deprecated lockfile entries).
+- **Current branch:** `feat/a18-verification-email` (branched from `main` at `4c727e9`). Unrelated local edits in `apps/api/prisma/seed.ts`, `package.json`, and `scripts/` were preserved untouched and excluded from the PR.
+- **Included in `feat/a18-verification-email`:**
+  - **A18 decisions & OSS checklist:** `docs/product/PILOT_DECISIONS.md`, `docs/product/REPORTING.md`, `docs/audits/CUCSUR-AUDIT-011.md`, `docs/tasks/README.md`, `docs/tasks/CUCSUR-OSS-014.md`.
+  - **API dual `MailService` (`apps/api/src/modules/mail/mail.service.ts`):** `MAIL_PROVIDER=smtp` (default: implicit TLS / `STARTTLS`, `AUTH PLAIN`, `multipart/alternative` HTML+text, fail-closed in production) and `MAIL_PROVIDER=resend` (HTTPS API with `RESEND_API_KEY`, `html` + `text`), using `APP_WEB_URL`, `MAIL_FROM`, and the Neo-Brutalist Spanish HTML verification email template with `apps/web/public/mail-logo.png` and `apps/web/public/default-avatar.png`.
+  - **Deferred follow-up (domain & production mail):** Confirm with campus IT whether they will supply an SMTP relay or a DNS subdomain (`SPF`/`DKIM`/`DMARC`) for Resend; otherwise provision a dedicated domain (registrar or GitHub Student Pack) and configure `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and `APP_WEB_URL` on the VM before launch.
+  - **API SLA timezone (`apps/api/src/modules/sla/sla.service.ts`):** `@Cron('0 8-17 * * 1-5', { timeZone: 'America/Mexico_City' })`.
+  - **Verification:** `pnpm --filter reportes-backend test` (13/13 suites, 111/111 passed) and `pnpm --filter reportes-backend build` (exit 0). Skipped live SMTP/Resend delivery and E2E rerun.
+- **Next options after merging PR:**
+  1. **Mobile onboarding UI (`CUCSUR-MOB-006`):** add registration, access-code validation, and email verification flow in `apps/mobile`.
+  2. **Physical mobile device/emulator checks (remaining A16 item)** and **OSS publication audit (`CUCSUR-OSS-014`)**.
 
 ## Fresh chat prompt
 
     Continue from docs/HANDOFF.md after checking git status and branch.
-    Start A18 (product, campus IT, and publication decisions) and review the production email provider decision (institutional SMTP relay with STARTTLS/TLS vs Resend, APP_WEB_URL, SPF/DKIM/DMARC) and remaining physical mobile device checks.
+    Verify whether feat/a18-verification-email has been merged into main, then proceed with the next approved slice:
+    (1) Mobile registration & email verification UI (CUCSUR-MOB-006),
+    (2) CUCSUR-OSS-014 asset/PII audit, or
+    (3) Physical mobile device verification (A16).
     Do not commit, push or merge without maintainer approval.
