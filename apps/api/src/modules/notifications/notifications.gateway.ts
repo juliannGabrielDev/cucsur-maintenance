@@ -8,7 +8,11 @@ import { Role } from '@prisma/client';
 import { Server, Socket } from 'socket.io';
 import { jwtVerify } from 'jose';
 import { PrismaService } from '@/prisma/prisma.service';
-import { INSECURE_JWT_SECRET_FALLBACK } from '@/common/config/runtime-config';
+import {
+	INSECURE_JWT_SECRET_FALLBACK,
+	buildCorsOriginCallback,
+	parseAllowedOrigins,
+} from '@/common/config/runtime-config';
 
 export interface JwtSocketPayload {
 	id: string;
@@ -30,7 +34,7 @@ interface CurrentSocketAccount {
 
 @WebSocketGateway({
 	cors: {
-		origin: true,
+		origin: buildCorsOriginCallback(parseAllowedOrigins()),
 		credentials: true,
 	},
 })

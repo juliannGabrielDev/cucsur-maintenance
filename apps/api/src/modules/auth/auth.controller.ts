@@ -42,6 +42,7 @@ export class AuthController {
 	}
 
 	@Post('validate-code')
+	@UseGuards(AuthRateLimitGuard)
 	async validateCode(@Body() dto: ValidateCodeDto) {
 		return this.authService.validateAccessCode(dto.code);
 	}
