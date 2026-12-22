@@ -1,8 +1,15 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import {
+	buildCorsOriginCallback,
+	parseAllowedOrigins,
+	validateRuntimeConfig,
+} from './common/config/runtime-config';
 
 async function bootstrap() {
+	validateRuntimeConfig();
+
 	const app = await NestFactory.create(AppModule);
 	app.setGlobalPrefix('api');
 
@@ -14,8 +21,9 @@ async function bootstrap() {
 		}),
 	);
 
+	const allowedOrigins = parseAllowedOrigins();
 	app.enableCors({
-		origin: true,
+		origin: buildCorsOriginCallback(allowedOrigins),
 		methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
 		allowedHeaders: 'Content-Type, Authorization',
 		exposedHeaders: 'X-Total, X-Created, X-Failed, Content-Disposition',

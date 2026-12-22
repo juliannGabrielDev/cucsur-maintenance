@@ -41,6 +41,12 @@ Merged into `main` (`aefb38e`, PR #9). A06/A07 enforced active technician assign
 
 Merged into `main` (`7616b7b`, PR #10). A10/A12 restricted department-head rejection to `PENDING` reports and audited priority changes. Verified with `pnpm --filter reportes-backend test` (10/10 suites, 86/86 passed) and `pnpm --filter reportes-backend build` (exit 0). Independent review (`cucsur-reviewer`) returned **Approved**.
 
+## Subsequent remediation & local branch status
+
+- **Merged in `main` (`a5bdf1e`):** E2E race fix (PR #12) and mobile A11/A13 fixes (PR #14), alongside A01, A02 (PR #8), A03–A05, A06–A07 (PR #9), A08, A09 (PR #7), A10/A12 (PR #10), A15, and A16 API/E2E (PR #6).
+- **Open PR #13 (`fix/cucsur-mob-006-type-check`, `28f142e`):** Resolves the 6 mobile `tsc --noEmit` diagnostics (A17 partial).
+- **Local branch `fix/cucsur-rel-008-a14-config-cors` (based on `a5bdf1e`):** Implements **A14** (CORS allowlist, fail-closed production config, auth rate limit). Verified with API Jest suite (12/12 suites, 101/101 tests passed) and API build (exit 0). Not yet committed, pushed, or merged.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; production email provider — institutional SMTP relay with STARTTLS/TLS or managed provider such as Resend, plus `APP_WEB_URL` and SPF/DKIM/DMARC — remains open.)

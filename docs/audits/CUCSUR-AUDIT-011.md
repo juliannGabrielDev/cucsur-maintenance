@@ -1,6 +1,32 @@
 # CUCSUR-AUDIT-011 · Functional and security audit
 
-The matrices and findings describe the audited baseline. See [CUCSUR-SEC-002](../tasks/CUCSUR-SEC-002.md) for subsequent implementation and verification of A01, A03 and A04.
+The matrices and findings describe the audited baseline. See [CUCSUR-SEC-002](../tasks/CUCSUR-SEC-002.md) for subsequent implementation and verification details.
+
+## Current remediation status
+
+Reflects `main` (`a5bdf1e`), open PR #13 (`28f142e`), and local branch `fix/cucsur-rel-008-a14-config-cors`.
+
+| Finding | Status | Evidence |
+| --- | --- | --- |
+| **A01** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
+| **A02** | Merged (`main`) | `CUCSUR-AUTH-009` (PR #8, `7e11d03`); prod SMTP relay/SPF/DKIM/DMARC still open |
+| **A03** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
+| **A04** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
+| **A05** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
+| **A06** | Merged (`main`) | `CUCSUR-API-004` (PR #9, `aefb38e`) |
+| **A07** | Merged (`main`) | `CUCSUR-API-004` (PR #9, `aefb38e`) |
+| **A08** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
+| **A09** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`; residuals PR #7, `e76975e`) |
+| **A10** | Merged (`main`) | `CUCSUR-API-004` (PR #10, `7616b7b`) |
+| **A11** | Merged (`main`) | PR #14 (`a5bdf1e`) |
+| **A12** | Merged (`main`) | `CUCSUR-API-004` (PR #10, `7616b7b`) |
+| **A13** | Merged (`main`) | PR #14 (`a5bdf1e`) |
+| **A14** | Implemented (local) | Branch `fix/cucsur-rel-008-a14-config-cors` (CORS allowlist, fail-closed prod config, auth rate limit; 12/12 suites, 101/101 tests, build exit 0) |
+| **A15** | Merged (`main`) | `CUCSUR-SEC-002` (PR #6, `6dac116`) |
+| **A16** | Partial (`main`) | API/E2E coverage in PR #6 (`6dac116`) and E2E race fix in PR #12; browser/device journeys still open |
+| **A17** | Partial (PR #13) | `fix/cucsur-mob-006-type-check` (`28f142e`) resolves 6 mobile `tsc --noEmit` diagnostics; deps/CI still open |
+| **A18** | Open | Product & campus IT scope decisions |
+| **A19** | Open | Clean Node 24 web artifact verification |
 
 ## Pilot recommendation
 
