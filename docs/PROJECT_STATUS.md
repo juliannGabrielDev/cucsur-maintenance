@@ -43,8 +43,10 @@ Merged into `main` (`7616b7b`, PR #10). A10/A12 restricted department-head rejec
 
 ## Subsequent remediation & local branch status
 
-- **Merged in `main` (`2812cff`):** A14 (PR #16, CORS allowlist + WS CORS, fail-closed production config, auth rate limit including `validate-code`), E2E race fix (PR #12), and mobile A11/A13 fixes (PR #14), alongside A01, A02 (PR #8), A03–A05, A06–A07 (PR #9), A08, A09 (PR #7), A10/A12 (PR #10), A15, and A16 API/E2E (PR #6).
-- **Open PR #13 (`fix/cucsur-mob-006-type-check`, `28f142e`):** Resolves the 6 mobile `tsc --noEmit` diagnostics (A17 partial).
+- **Merged in `main` (`4339b62`):**
+  - **A01–A15:** all merged (`A02` PR #8, `A06/A07` PR #9, `A09` residuals PR #7, `A10/A12` PR #10, `A11/A13` PR #14, `A14` PR #16, E2E race fix PR #12, `CUCSUR-SEC-002` PR #6).
+  - **A16:** API/E2E coverage merged (PR #6, `6dac116`) + Playwright web smoke suite merged (PR #17, `b395d54`, 4 passed in 2.5s; also fixed public `/auth/verify-email` in `auth.global.ts`). Physical device/emulator checks remain open.
+  - **A17:** Mobile `tsc --noEmit` clean merged (PR #13, `001503e`) + mobile `tsc --noEmit` added to Node 24 CI workflow `.github/workflows/pilot.yml` merged (PR #18, `4339b62`). 16 deprecated lockfile entries remain documented for separate compatibility upgrades (`CUCSUR-DEPS-010`).
 - **A19 verified locally:** Started `node apps/web/.output/server/index.mjs` on `127.0.0.1:3457` (`NITRO_HOST=127.0.0.1`, `NUXT_PUBLIC_API_BASE=http://127.0.0.1:3001/api`). `GET /auth/login` returned HTTP `200` and anonymous `GET /manager` returned HTTP `302` redirecting to `http://127.0.0.1:3457/auth/login` with no `hookable` error.
 
 ## Release blockers
