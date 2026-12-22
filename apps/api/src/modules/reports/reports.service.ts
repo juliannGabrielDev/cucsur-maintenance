@@ -3,6 +3,8 @@ import {
 	NotFoundException,
 	ForbiddenException,
 	BadRequestException,
+	ConflictException,
+	Logger,
 } from '@nestjs/common';
 import { CreateReportDto } from './dto/create-report.dto';
 import { UpdatePriorityDto } from './dto/update-priority.dto';
@@ -39,6 +41,8 @@ import {
 
 @Injectable()
 export class ReportsService {
+	private readonly logger = new Logger(ReportsService.name);
+
 	constructor(
 		private prisma: PrismaService,
 		private readonly notificationsService: NotificationsService,
@@ -841,12 +845,18 @@ export class ReportsService {
 			);
 		}
 
-		// ponytail: Perform update inside transaction to guarantee consistency with ReportStatusHistory.
+		// ponytail: Perform conditional update inside transaction to guarantee atomicity with ReportStatusHistory.
 		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: { id, status: ReportStatus.PENDING_APPROVAL },
 				data: { status: ReportStatus.APPROVED },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no está en estado pendiente de aprobación.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -894,12 +904,18 @@ export class ReportsService {
 			);
 		}
 
-		// ponytail: Perform update inside transaction to guarantee consistency with ReportStatusHistory.
+		// ponytail: Perform conditional update inside transaction to guarantee atomicity with ReportStatusHistory.
 		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: { id, status: report.status },
 				data: { status: ReportStatus.REJECTED },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no se puede rechazar en su estado actual.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -919,44 +935,52 @@ export class ReportsService {
 		dto: CreateWorkLogDto,
 		user: ActiveUser,
 	) {
-		const report = await this.prisma.report.findUnique({
-			where: { id: reportId },
-		});
+		const report = await this.prisma.$transaction(async (tx) => {
+			const current = await tx.report.findUnique({
+				where: { id: reportId },
+			});
 
-		if (!report) {
-			throw new NotFoundException('Reporte no encontrado');
-		}
+			if (!current) {
+				throw new NotFoundException('Reporte no encontrado');
+			}
 
-		if (
-			report.status !== ReportStatus.ASSIGNED &&
-			report.status !== ReportStatus.IN_PROGRESS
-		) {
-			throw new BadRequestException(
-				'El reporte no se puede modificar en su estado actual.',
-			);
-		}
+			if (
+				current.status !== ReportStatus.ASSIGNED &&
+				current.status !== ReportStatus.IN_PROGRESS
+			) {
+				throw new BadRequestException(
+					'El reporte no se puede modificar en su estado actual.',
+				);
+			}
 
-		if (report.assignedToId !== user.id) {
-			throw new ForbiddenException(
-				'No tienes permisos para agregar un registro de trabajo a este reporte.',
-			);
-		}
+			if (current.assignedToId !== user.id) {
+				throw new ForbiddenException(
+					'No tienes permisos para agregar un registro de trabajo a este reporte.',
+				);
+			}
 
-		await this.prisma.workLog.create({
-			data: {
-				comment: dto.comment,
-				reportId,
-				technicianId: user.id,
-			},
+			await tx.workLog.create({
+				data: {
+					comment: dto.comment,
+					reportId,
+					technicianId: user.id,
+				},
+			});
+
+			return current;
 		});
 
 		if (dto.requiresManagerAttention) {
-			if (dto.requiresManagerAttention) {
-				const shortId = report.id.slice(0, 8).toUpperCase();
+			const shortId = report.id.slice(0, 8).toUpperCase();
+			try {
 				await this.notificationsService.createAndSendToRole(
 					Role.MANAGER,
 					`Nuevo comentario en el reporte #${shortId}: ${dto.comment}`,
 					report.id,
+				);
+			} catch (err) {
+				this.logger.warn(
+					`Failed to notify managers for work log on report ${report.id}: ${err instanceof Error ? err.message : String(err)}`,
 				);
 			}
 		}
@@ -983,20 +1007,30 @@ export class ReportsService {
 			where: { id: dto.assignedToId },
 		});
 
-		if (!technician || technician.role !== Role.TECHNICIAN) {
+		if (
+			!technician ||
+			technician.role !== Role.TECHNICIAN ||
+			!technician.isActive
+		) {
 			throw new BadRequestException(
-				'El usuario asignado debe ser un técnico válido.',
+				'El usuario asignado debe ser un técnico activo válido.',
 			);
 		}
 
 		await this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: { id, status: ReportStatus.APPROVED },
 				data: {
 					status: ReportStatus.ASSIGNED,
 					assignedToId: dto.assignedToId,
 				},
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no está aprobado para poder asignarse.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -1008,11 +1042,17 @@ export class ReportsService {
 			});
 		});
 
-		await this.notificationsService.createAndSend(
-			dto.assignedToId,
-			'¡Se te ha asignado un nuevo reporte!',
-			report.id,
-		);
+		try {
+			await this.notificationsService.createAndSend(
+				dto.assignedToId,
+				'¡Se te ha asignado un nuevo reporte!',
+				report.id,
+			);
+		} catch (err) {
+			this.logger.warn(
+				`Failed to notify technician ${dto.assignedToId} for assignment on report ${report.id}: ${err instanceof Error ? err.message : String(err)}`,
+			);
+		}
 
 		return { success: true };
 	}
@@ -1040,33 +1080,64 @@ export class ReportsService {
 			where: { id: dto.assignedToId },
 		});
 
-		if (!technician || technician.role !== Role.TECHNICIAN) {
+		if (
+			!technician ||
+			technician.role !== Role.TECHNICIAN ||
+			!technician.isActive
+		) {
 			throw new BadRequestException(
-				'El usuario asignado debe ser un técnico válido.',
+				'El usuario asignado debe ser un técnico activo válido.',
 			);
 		}
 
-		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+		const previousOwner = report.assignedToId ?? 'sin asignar';
+		const ownerTrail = `Reasignado de ${previousOwner} a ${dto.assignedToId}.`;
+		const historyComment = dto.comment
+			? `${dto.comment} (${ownerTrail})`
+			: ownerTrail;
+
+		await this.prisma.$transaction(async (tx) => {
+			const { count } = await tx.report.updateMany({
+				where: {
+					id,
+					status: report.status,
+					assignedToId: report.assignedToId,
+				},
 				data: {
 					status: ReportStatus.ASSIGNED,
 					assignedToId: dto.assignedToId,
 				},
 			});
 
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte fue modificado por otra operación y no se pudo reasignar.',
+				);
+			}
+
 			await tx.reportStatusHistory.create({
 				data: {
 					status: ReportStatus.ASSIGNED,
-					comment:
-						dto.comment || 'Reporte reasignado a otro técnico.',
+					comment: historyComment,
 					reportId: id,
 					changedById: user.id,
 				},
 			});
-
-			return { success: true };
 		});
+
+		try {
+			await this.notificationsService.createAndSend(
+				dto.assignedToId,
+				'Se te ha reasignado un reporte.',
+				report.id,
+			);
+		} catch (err) {
+			this.logger.warn(
+				`Failed to notify technician ${dto.assignedToId} for reassignment on report ${report.id}: ${err instanceof Error ? err.message : String(err)}`,
+			);
+		}
+
+		return { success: true };
 	}
 
 	async start(id: string, dto: StatusCommentDto, user: ActiveUser) {
@@ -1091,10 +1162,22 @@ export class ReportsService {
 		}
 
 		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: {
+					id,
+					status: ReportStatus.ASSIGNED,
+					...(user.role !== Role.MANAGER
+						? { assignedToId: user.id }
+						: {}),
+				},
 				data: { status: ReportStatus.IN_PROGRESS },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no está disponible para iniciar el trabajo.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -1131,10 +1214,22 @@ export class ReportsService {
 		}
 
 		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: {
+					id,
+					status: ReportStatus.IN_PROGRESS,
+					...(user.role !== Role.MANAGER
+						? { assignedToId: user.id }
+						: {}),
+				},
 				data: { status: ReportStatus.RESOLVED },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no está en progreso para marcarlo como resuelto.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -1171,10 +1266,16 @@ export class ReportsService {
 		}
 
 		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: { id, status: ReportStatus.RESOLVED },
 				data: { status: ReportStatus.CLOSED },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no está en estado resuelto para poder cerrarse.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -1218,10 +1319,16 @@ export class ReportsService {
 		}
 
 		await this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: { id, status: ReportStatus.RESOLVED },
 				data: { status: ReportStatus.IN_PROGRESS },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no está en estado resuelto para poder reabrirse.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
@@ -1235,11 +1342,17 @@ export class ReportsService {
 
 		if (report.assignedToId) {
 			const shortId = report.id.slice(0, 8).toUpperCase();
-			await this.notificationsService.createAndSend(
-				report.assignedToId,
-				`El reporte #${shortId} fue reabierto: ${comment}`,
-				report.id,
-			);
+			try {
+				await this.notificationsService.createAndSend(
+					report.assignedToId,
+					`El reporte #${shortId} fue reabierto: ${comment}`,
+					report.id,
+				);
+			} catch (err) {
+				this.logger.warn(
+					`Failed to notify technician ${report.assignedToId} for reopen on report ${report.id}: ${err instanceof Error ? err.message : String(err)}`,
+				);
+			}
 		}
 
 		return { success: true };
@@ -1278,10 +1391,22 @@ export class ReportsService {
 		}
 
 		return this.prisma.$transaction(async (tx) => {
-			await tx.report.update({
-				where: { id },
+			const { count } = await tx.report.updateMany({
+				where: {
+					id,
+					status: report.status,
+					...(user.role !== Role.MANAGER
+						? { createdById: user.id }
+						: {}),
+				},
 				data: { status: ReportStatus.CANCELLED },
 			});
+
+			if (count !== 1) {
+				throw new ConflictException(
+					'El reporte ya no se puede cancelar en su estado actual.',
+				);
+			}
 
 			await tx.reportStatusHistory.create({
 				data: {
