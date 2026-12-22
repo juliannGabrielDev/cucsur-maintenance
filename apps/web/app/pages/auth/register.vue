@@ -18,6 +18,8 @@
 	const showConfirmPassword = ref(false);
 	const isLoading = ref(false);
 	const errorMessage = ref('');
+	const registrationComplete = ref(false);
+	const registeredEmail = ref('');
 
 	type PublicDepartment = {
 		id: string;
@@ -106,11 +108,12 @@
 		errorMessage.value = '';
 
 		try {
+			const normalizedEmail = values.email.toLowerCase().trim();
 			await $api<ApiSuccessResponse>('/auth/register', {
 				method: 'POST',
 				body: {
 					name: values.name.trim(),
-					email: values.email.toLowerCase().trim(),
+					email: normalizedEmail,
 					password: values.password,
 					departmentId: hasSpecialCode.value
 						? undefined
@@ -121,19 +124,8 @@
 				},
 			});
 
-			// Auto-login
-			const data = await $api<{ token: string; user: ApiUser }>('/auth/login', {
-				method: 'POST',
-				body: {
-					email: values.email.toLowerCase().trim(),
-					password: values.password,
-				},
-			});
-
-			authStore.setSession(data.token, data.user);
-
-			const targetRoute = `/${ROLE_ROUTE_MAP[data.user.role as Role] || 'member'}`;
-			await navigateTo(targetRoute);
+			registeredEmail.value = normalizedEmail;
+			registrationComplete.value = true;
 		} catch (err: any) {
 			console.error('Error al registrar usuario:', err);
 			errorMessage.value = err.data?.message || 'Error de comunicación con el servidor.';
@@ -156,12 +148,38 @@
 				height="56px"
 				class="mb-4 aspect-square rounded-xl"
 			/>
-			<div class="flex items-center justify-between">
+			<div
+				v-if="registrationComplete"
+				class="flex flex-col items-center gap-4 py-6 text-center"
+				role="status"
+				aria-live="polite"
+			>
+				<div
+					class="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-outline bg-brutalist-green/25 shadow-[2px_2px_0_0_var(--color-shadow)]"
+				>
+					<Icon icon="ion:mail-unread-outline" :width="34" :height="34" />
+				</div>
+				<h1 class="text-2xl font-bold">¡Revisa tu correo!</h1>
+				<p class="text-sm text-on-surface-variant">
+					Enviamos un enlace de verificación a
+					<strong class="text-on-surface">{{ registeredEmail }}</strong>.
+					Abre el enlace para activar tu cuenta antes de iniciar sesión.
+				</p>
+				<div class="mt-2 flex flex-wrap justify-center gap-3">
+					<NuxtLink to="/auth/login" class="btn btn--primary">
+						IR A INICIAR SESIÓN
+					</NuxtLink>
+					<NuxtLink to="/auth/verify-email" class="btn btn--nothing">
+						REENVIAR ENLACE
+					</NuxtLink>
+				</div>
+			</div>
+			<div v-else class="flex items-center justify-between">
 				<h1 class="text-2xl font-bold">¡Regístrate!</h1>
 				<span class="text-sm font-medium text-on-surface">Paso {{ currentStep }} de 3</span>
 			</div>
 			<!-- Indicador de progreso -->
-			<div class="mb-2 flex gap-2">
+			<div v-if="!registrationComplete" class="mb-2 flex gap-2">
 				<div
 					v-for="i in 3"
 					:key="i"
@@ -173,7 +191,7 @@
 			</div>
 		</div>
 
-		<form @submit.prevent="handleRegister" class="flex flex-1 flex-col">
+		<form v-if="!registrationComplete" @submit.prevent="handleRegister" class="flex flex-1 flex-col">
 			<!-- Paso 1: Datos Personales -->
 			<div v-if="currentStep === 1" class="step-content">
 				<h2 class="mb-4 font-display text-lg font-medium text-on-surface">
@@ -474,7 +492,8 @@
 				</button>
 			</div>
 		</form>
-		<nuxt-link
+			<nuxt-link
+			v-if="!registrationComplete"
 			to="/auth/register-with-code"
 			class="text-caption self-center text-center underline"
 			>Soy <span class="font-semibold">Jefe de Área</span> o parte del

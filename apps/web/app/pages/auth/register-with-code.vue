@@ -22,6 +22,8 @@
 	const showConfirmPassword = ref(false);
 	const isLoading = ref(false);
 	const errorMessage = ref('');
+	const registrationComplete = ref(false);
+	const registeredEmail = ref('');
 
 	const registerSchema = z
 		.object({
@@ -122,11 +124,12 @@
 		errorMessage.value = '';
 
 		try {
+			const normalizedEmail = values.email.toLowerCase().trim();
 			await $api('/auth/register', {
 				method: 'POST',
 				body: {
 					name: values.name.trim(),
-					email: values.email.toLowerCase().trim(),
+					email: normalizedEmail,
 					password: values.password,
 					accessCode: activationCode.value.trim(),
 					specialties:
@@ -134,19 +137,8 @@
 				},
 			});
 
-			// Auto-login
-			const data = await $api<{ token: string; user: any }>('/auth/login', {
-				method: 'POST',
-				body: {
-					email: values.email.toLowerCase().trim(),
-					password: values.password,
-				},
-			});
-
-			authStore.setSession(data.token, data.user);
-
-			const targetRoute = `/${ROLE_ROUTE_MAP[data.user.role as Role] || 'member'}`;
-			await navigateTo(targetRoute);
+			registeredEmail.value = normalizedEmail;
+			registrationComplete.value = true;
 		} catch (err: any) {
 			console.error('Error al registrar:', err);
 			errorMessage.value = err.data?.message || 'Error de comunicación con el servidor.';
@@ -190,7 +182,33 @@
 			</div>
 		</div>
 
-		<form @submit.prevent="handleRegister" class="flex flex-1 flex-col gap-4">
+		<div
+			v-if="registrationComplete"
+			class="flex flex-col items-center gap-4 py-6 text-center"
+			role="status"
+			aria-live="polite"
+		>
+			<div
+				class="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-outline bg-brutalist-green/25 shadow-[2px_2px_0_0_var(--color-shadow)]"
+			>
+				<Icon icon="ion:mail-unread-outline" :width="34" :height="34" />
+			</div>
+			<h2 class="text-2xl font-bold">¡Revisa tu correo!</h2>
+			<p class="text-sm text-on-surface-variant">
+				Enviamos un enlace de verificación a
+				<strong class="text-on-surface">{{ registeredEmail }}</strong>.
+				Abre el enlace para activar tu cuenta antes de iniciar sesión.
+			</p>
+			<div class="mt-2 flex flex-wrap justify-center gap-3">
+				<NuxtLink to="/auth/login" class="btn btn--primary">
+					IR A INICIAR SESIÓN
+				</NuxtLink>
+				<NuxtLink to="/auth/verify-email" class="btn btn--nothing">
+					REENVIAR ENLACE
+				</NuxtLink>
+			</div>
+		</div>
+		<form v-else @submit.prevent="handleRegister" class="flex flex-1 flex-col gap-4">
 			<!-- Paso 1: Validación de Código -->
 			<div v-if="!isValidated" class="step-content">
 				<h2 class="mb-4 font-display text-lg font-medium text-on-surface">
