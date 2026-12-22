@@ -129,11 +129,13 @@ async function main() {
 				role: user.role,
 				departmentId: user.departmentId,
 				specialties: user.specialties ?? [],
+				emailVerifiedAt: new Date(),
 			},
 			create: {
 				...user,
 				specialties: user.specialties ?? [],
 				password,
+				emailVerifiedAt: new Date(),
 			},
 		});
 		users.push(u);
