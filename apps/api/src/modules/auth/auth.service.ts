@@ -4,6 +4,7 @@ import {
 	BadRequestException,
 	NotFoundException,
 } from '@nestjs/common';
+import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SignJWT, jwtVerify } from 'jose';
 import * as bcrypt from 'bcrypt';
@@ -13,26 +14,55 @@ import { Role, AccessCodeRole } from '@prisma/client';
 import { AuthResponse, ApiSuccessResponse } from './entities/auth.entity';
 import { ApiUser } from '../users/entities/user.entity';
 import { downgradeHeadIfNoRemainingDepartments } from '@/common/utils/department-scope.util';
+import { MailService } from '../mail/mail.service';
+
+const DEFAULT_EMAIL_VERIFICATION_TTL_HOURS = 24;
+
+function hashToken(token: string): string {
+	return createHash('sha256').update(token).digest('hex');
+}
+
+function generateVerificationToken(): { token: string; tokenHash: string } {
+	const token = randomBytes(32).toString('hex');
+	return { token, tokenHash: hashToken(token) };
+}
+
+function getVerificationExpiry(now = new Date()): Date {
+	const rawHours = Number(
+		process.env.EMAIL_VERIFICATION_TTL_HOURS ||
+			DEFAULT_EMAIL_VERIFICATION_TTL_HOURS,
+	);
+	const hours =
+		Number.isFinite(rawHours) && rawHours > 0
+			? rawHours
+			: DEFAULT_EMAIL_VERIFICATION_TTL_HOURS;
+	return new Date(now.getTime() + hours * 60 * 60 * 1000);
+}
 
 @Injectable()
 export class AuthService {
 	private readonly secret: Uint8Array;
 
-	constructor(private prisma: PrismaService) {
+	constructor(
+		private prisma: PrismaService,
+		private mailService: MailService,
+	) {
 		this.secret = new TextEncoder().encode(
 			process.env.JWT_SECRET || 'mi_llave_secreta_super_segura',
 		);
 	}
 
 	async login(dto: LoginDto): Promise<AuthResponse> {
+		const normalizedEmail = dto.email.trim().toLowerCase();
 		const user = await this.prisma.user.findUnique({
-			where: { email: dto.email },
+			where: { email: normalizedEmail },
 			select: {
 				id: true,
 				email: true,
 				name: true,
 				role: true,
 				isActive: true,
+				emailVerifiedAt: true,
 				avatar: true,
 				specialties: true,
 				department: {
@@ -62,6 +92,12 @@ export class AuthService {
 		if (!user.isActive) {
 			throw new UnauthorizedException(
 				'Su cuenta está inactiva. Por favor, contacte al administrador.',
+			);
+		}
+
+		if (!user.emailVerifiedAt) {
+			throw new UnauthorizedException(
+				'Debes verificar tu correo electrónico antes de iniciar sesión.',
 			);
 		}
 
@@ -97,8 +133,9 @@ export class AuthService {
 	}
 
 	async register(dto: RegisterDto): Promise<ApiSuccessResponse> {
+		const normalizedEmail = dto.email.trim().toLowerCase();
 		const existingUser = await this.prisma.user.findUnique({
-			where: { email: dto.email },
+			where: { email: normalizedEmail },
 		});
 
 		if (existingUser) {
@@ -108,9 +145,11 @@ export class AuthService {
 		}
 
 		const hashedPassword = await bcrypt.hash(dto.password, 10);
+		const { token, tokenHash } = generateVerificationToken();
+		const expiresAt = getVerificationExpiry();
 
 		if (dto.accessCode) {
-			return await this.prisma.$transaction(async (tx) => {
+			await this.prisma.$transaction(async (tx) => {
 				const accessCode = await tx.accessCode.findUnique({
 					where: { code: dto.accessCode },
 				});
@@ -154,58 +193,34 @@ export class AuthService {
 					);
 				}
 
-				// Create the user
+				// Defer access-code consumption and head reassignment until email verification
 				const user = await tx.user.create({
 					data: {
 						name: dto.name,
-						email: dto.email,
+						email: normalizedEmail,
 						password: hashedPassword,
 						role,
 						specialties,
 						departmentId,
 						accessCodeId: accessCode.id,
+						emailVerifiedAt: null,
 					},
 				});
 
-				// Update access code usage
-				await tx.accessCode.update({
-					where: { id: accessCode.id },
+				await tx.emailVerificationToken.create({
 					data: {
-						currentUses: {
-							increment: 1,
-						},
+						userId: user.id,
+						tokenHash,
+						expiresAt,
 					},
 				});
-
-				// If DEPARTMENT_HEAD and departmentId is set, update department's head
-				if (role === Role.DEPARTMENT_HEAD && departmentId) {
-					const targetDept = await tx.department.findUnique({
-						where: { id: departmentId },
-						select: { headUserId: true },
-					});
-
-					if (
-						targetDept?.headUserId &&
-						targetDept.headUserId !== user.id
-					) {
-						await downgradeHeadIfNoRemainingDepartments(
-							tx,
-							targetDept.headUserId,
-							departmentId,
-						);
-					}
-
-					await tx.department.update({
-						where: { id: departmentId },
-						data: {
-							headUserId: user.id,
-						},
-					});
-				}
-
-				const { password: _password, ..._userWithoutPassword } = user;
-				return { success: true };
 			});
+
+			await this.mailService.sendVerificationEmail(
+				normalizedEmail,
+				token,
+			);
+			return { success: true };
 		} else {
 			// Flow 1: Conventional registration (defaults to MEMBER role)
 			let departmentId = dto.departmentId || null;
@@ -233,7 +248,10 @@ export class AuthService {
 				}
 
 				if (!department.isPublic) {
-					if (!department.enrollmentCode || department.enrollmentCode !== dto.enrollmentCode) {
+					if (
+						!department.enrollmentCode ||
+						department.enrollmentCode !== dto.enrollmentCode
+					) {
 						throw new BadRequestException(
 							'El código de inscripción para el departamento es incorrecto.',
 						);
@@ -241,19 +259,192 @@ export class AuthService {
 				}
 			}
 
-			const user = await this.prisma.user.create({
-				data: {
-					name: dto.name,
-					email: dto.email,
-					password: hashedPassword,
-					role: Role.MEMBER,
-					departmentId,
+			await this.prisma.$transaction(async (tx) => {
+				const user = await tx.user.create({
+					data: {
+						name: dto.name,
+						email: normalizedEmail,
+						password: hashedPassword,
+						role: Role.MEMBER,
+						departmentId,
+						emailVerifiedAt: null,
+					},
+				});
+
+				await tx.emailVerificationToken.create({
+					data: {
+						userId: user.id,
+						tokenHash,
+						expiresAt,
+					},
+				});
+			});
+
+			await this.mailService.sendVerificationEmail(
+				normalizedEmail,
+				token,
+			);
+			return { success: true };
+		}
+	}
+
+	async verifyEmail(rawToken: string): Promise<ApiSuccessResponse> {
+		const tokenHash = hashToken(rawToken.trim());
+		const now = new Date();
+
+		await this.prisma.$transaction(async (tx) => {
+			const record = await tx.emailVerificationToken.findUnique({
+				where: { tokenHash },
+				include: {
+					user: {
+						select: {
+							id: true,
+							role: true,
+							departmentId: true,
+							accessCodeId: true,
+							emailVerifiedAt: true,
+						},
+					},
 				},
 			});
 
-			const { password: _password, ..._userWithoutPassword } = user;
+			if (!record) {
+				throw new BadRequestException(
+					'El enlace de verificación no es válido.',
+				);
+			}
+
+			if (record.usedAt) {
+				throw new BadRequestException(
+					'El enlace de verificación ya fue utilizado.',
+				);
+			}
+
+			if (now >= record.expiresAt) {
+				throw new BadRequestException(
+					'El enlace de verificación ha expirado.',
+				);
+			}
+
+			const consumed = await tx.emailVerificationToken.updateMany({
+				where: {
+					id: record.id,
+					usedAt: null,
+					expiresAt: { gt: now },
+				},
+				data: { usedAt: now },
+			});
+
+			if (consumed.count !== 1) {
+				throw new BadRequestException(
+					'El enlace de verificación ya fue utilizado o ha expirado.',
+				);
+			}
+
+			const { user } = record;
+			if (user.emailVerifiedAt) {
+				return;
+			}
+
+			if (user.accessCodeId) {
+				const accessCode = await tx.accessCode.findUnique({
+					where: { id: user.accessCodeId },
+				});
+
+				if (!accessCode) {
+					throw new BadRequestException(
+						'El código de acceso no es válido.',
+					);
+				}
+
+				if (now > accessCode.expiresAt) {
+					throw new BadRequestException(
+						'El código de acceso ha expirado.',
+					);
+				}
+
+				const incremented = await tx.accessCode.updateMany({
+					where: {
+						id: accessCode.id,
+						expiresAt: { gt: now },
+						currentUses: { lt: accessCode.maxUses },
+					},
+					data: {
+						currentUses: { increment: 1 },
+					},
+				});
+
+				if (incremented.count !== 1) {
+					throw new BadRequestException(
+						'El código de acceso ha superado su límite de usos o ha expirado.',
+					);
+				}
+
+				if (user.role === Role.DEPARTMENT_HEAD && user.departmentId) {
+					const targetDept = await tx.department.findUnique({
+						where: { id: user.departmentId },
+						select: { headUserId: true },
+					});
+
+					if (
+						targetDept?.headUserId &&
+						targetDept.headUserId !== user.id
+					) {
+						await downgradeHeadIfNoRemainingDepartments(
+							tx,
+							targetDept.headUserId,
+							user.departmentId,
+						);
+					}
+
+					await tx.department.update({
+						where: { id: user.departmentId },
+						data: { headUserId: user.id },
+					});
+				}
+			}
+
+			await tx.user.update({
+				where: { id: user.id },
+				data: { emailVerifiedAt: now },
+			});
+		});
+
+		return { success: true };
+	}
+
+	async resendVerification(email: string): Promise<ApiSuccessResponse> {
+		const normalizedEmail = email.trim().toLowerCase();
+		const user = await this.prisma.user.findUnique({
+			where: { email: normalizedEmail },
+			select: { id: true, email: true, emailVerifiedAt: true },
+		});
+
+		if (!user || user.emailVerifiedAt) {
 			return { success: true };
 		}
+
+		const now = new Date();
+		const { token, tokenHash } = generateVerificationToken();
+		const expiresAt = getVerificationExpiry(now);
+
+		await this.prisma.$transaction(async (tx) => {
+			await tx.emailVerificationToken.updateMany({
+				where: { userId: user.id, usedAt: null },
+				data: { usedAt: now },
+			});
+
+			await tx.emailVerificationToken.create({
+				data: {
+					userId: user.id,
+					tokenHash,
+					expiresAt,
+				},
+			});
+		});
+
+		await this.mailService.sendVerificationEmail(user.email, token);
+		return { success: true };
 	}
 
 	async validateAccessCode(code: string) {

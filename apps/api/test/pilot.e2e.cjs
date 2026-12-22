@@ -1,16 +1,93 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const net = require('node:net');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { NestFactory } = require('@nestjs/core');
 const { ValidationPipe } = require('@nestjs/common');
 const request = require('supertest');
 
+function startLocalSmtpSink() {
+	const messages = [];
+	const server = net.createServer((socket) => {
+		let inData = false;
+		let current = { to: '', data: '' };
+		let buffer = '';
+		socket.write('220 localhost ESMTP ready\r\n');
+		socket.on('data', (chunk) => {
+			buffer += chunk.toString('utf8');
+			while (true) {
+				const idx = buffer.indexOf('\r\n');
+				if (idx === -1) break;
+				const line = buffer.slice(0, idx);
+				buffer = buffer.slice(idx + 2);
+				if (inData) {
+					if (line === '.') {
+						inData = false;
+						messages.push({ ...current });
+						current = { to: '', data: '' };
+						socket.write('250 OK\r\n');
+					} else {
+						current.data += line + '\n';
+					}
+					continue;
+				}
+				const upper = line.toUpperCase();
+				if (upper.startsWith('EHLO') || upper.startsWith('HELO')) {
+					socket.write('250 localhost\r\n');
+				} else if (upper.startsWith('MAIL FROM:')) {
+					socket.write('250 OK\r\n');
+				} else if (upper.startsWith('RCPT TO:')) {
+					const m = line.match(/<([^>]+)>/);
+					current.to = m ? m[1] : line.slice(8).trim();
+					socket.write('250 OK\r\n');
+				} else if (upper === 'DATA') {
+					inData = true;
+					socket.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+				} else if (upper === 'QUIT') {
+					socket.write('221 Bye\r\n');
+					socket.end();
+				} else {
+					socket.write('250 OK\r\n');
+				}
+			}
+		});
+	});
+	return new Promise((resolve, reject) => {
+		server.on('error', reject);
+		server.listen(0, '127.0.0.1', () => {
+			const addr = server.address();
+			resolve({
+				host: '127.0.0.1',
+				port: addr.port,
+				messages,
+				latestTokenFor(email) {
+					const normalized = email.toLowerCase();
+					const msg = [...messages]
+						.reverse()
+						.find((m) => m.to.toLowerCase() === normalized);
+					assert.ok(msg, `Expected verification email for ${email}`);
+					const match = msg.data.match(/token=([A-Za-z0-9]+)/);
+					assert.ok(match, `Expected token link in email for ${email}`);
+					return match[1];
+				},
+				close: () => new Promise((r) => server.close(r)),
+			});
+		});
+	});
+}
+
 test('campus pilot', async (t) => {
 	const url = new URL(process.env.DATABASE_URL);
 	assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname));
 	assert.equal(url.pathname, '/cucsur_test');
 	assert.equal(url.search, '');
+	const smtp = await startLocalSmtpSink();
+	t.after(() => smtp.close());
+	process.env.SMTP_HOST = smtp.host;
+	process.env.SMTP_PORT = String(smtp.port);
+	process.env.MAIL_FROM = 'no-reply@cucsur.udg.mx';
+	process.env.APP_WEB_URL = 'http://localhost:3000';
 	const { AppModule } = require('../dist/src/app.module');
 	const { PrismaService } = require('../dist/src/prisma/prisma.service');
 	const app = await NestFactory.create(AppModule, {
@@ -70,6 +147,19 @@ test('campus pilot', async (t) => {
 		assert.equal(user.role, 'MEMBER');
 	});
 	await register({ departmentId: pub.id }).expect(201);
+	await api
+		.post('/api/auth/login')
+		.send({ email: member.email, password: member.password })
+		.expect(401);
+	const memberToken = smtp.latestTokenFor(member.email);
+	await api
+		.post('/api/auth/verify-email')
+		.send({ token: memberToken })
+		.expect(201);
+	await api
+		.post('/api/auth/verify-email')
+		.send({ token: memberToken })
+		.expect(400);
 	const login = await api
 		.post('/api/auth/login')
 		.send({ email: member.email, password: member.password })
@@ -80,7 +170,13 @@ test('campus pilot', async (t) => {
 	async function actor(role) {
 		const email = randomUUID() + '@cucsur.udg.mx';
 		const user = await db.user.create({
-			data: { name: role, email, password, role },
+			data: {
+				name: role,
+				email,
+				password,
+				role,
+				emailVerifiedAt: new Date(),
+			},
 		});
 		const response = await api
 			.post('/api/auth/login')
@@ -92,8 +188,9 @@ test('campus pilot', async (t) => {
 	const technician = await actor('TECHNICIAN');
 	const outsider = await actor('MEMBER');
 	const headEmail = randomUUID() + '@cucsur.udg.mx';
+	const competingHeadEmail = randomUUID() + '@cucsur.udg.mx';
 	await t.test(
-		'one-use invitation assigns a head only to its bound department',
+		'one-use invitation assigns a head only to its bound department atomically on verification',
 		async () => {
 			const invitation = await db.accessCode.create({
 				data: {
@@ -107,17 +204,59 @@ test('campus pilot', async (t) => {
 				accessCode: invitation.code,
 			}).expect(201);
 			await register({
-				email: randomUUID() + '@cucsur.udg.mx',
+				email: competingHeadEmail,
 				accessCode: invitation.code,
-			}).expect(400);
+			}).expect(201);
+
+			// Unverified registrations must not consume the code or reassign leadership
+			const beforeVerify = await db.accessCode.findUniqueOrThrow({
+				where: { id: invitation.id },
+			});
+			assert.equal(beforeVerify.currentUses, 0);
+			const deptBefore = await db.department.findUniqueOrThrow({
+				where: { id: pub.id },
+			});
+			assert.equal(deptBefore.headUserId, null);
+
+			const tokenA = smtp.latestTokenFor(headEmail);
+			const tokenB = smtp.latestTokenFor(competingHeadEmail);
+			const [resA, resB] = await Promise.all([
+				api.post('/api/auth/verify-email').send({ token: tokenA }),
+				api.post('/api/auth/verify-email').send({ token: tokenB }),
+			]);
+			const statuses = [resA.status, resB.status].sort((a, b) => a - b);
+			assert.deepEqual(statuses, [201, 400]);
+
+			const afterVerify = await db.accessCode.findUniqueOrThrow({
+				where: { id: invitation.id },
+			});
+			assert.equal(afterVerify.currentUses, 1);
+
+			const winnerEmail =
+				resA.status === 201 ? headEmail : competingHeadEmail;
+			const loserEmail =
+				resA.status === 201 ? competingHeadEmail : headEmail;
+			const winner = await db.user.findUniqueOrThrow({
+				where: { email: winnerEmail },
+			});
+			const loser = await db.user.findUniqueOrThrow({
+				where: { email: loserEmail },
+			});
 			const department = await db.department.findUniqueOrThrow({
 				where: { id: pub.id },
 			});
-			const user = await db.user.findUniqueOrThrow({
-				where: { email: headEmail },
-			});
-			assert.equal(user.role, 'DEPARTMENT_HEAD');
-			assert.equal(department.headUserId, user.id);
+			assert.ok(winner.emailVerifiedAt);
+			assert.equal(loser.emailVerifiedAt, null);
+			assert.equal(winner.role, 'DEPARTMENT_HEAD');
+			assert.equal(department.headUserId, winner.id);
+
+			// Normalize headEmail login for downstream tests if competitor won
+			if (winnerEmail !== headEmail) {
+				await db.user.update({
+					where: { id: winner.id },
+					data: { email: headEmail },
+				});
+			}
 		},
 	);
 	const head = (
@@ -698,7 +837,7 @@ test('campus pilot', async (t) => {
 			const makeActor = async (role, extra = {}) => {
 				const email = randomUUID() + '@cucsur.udg.mx';
 				const user = await db.user.create({
-					data: { name: 'A05 ' + role, email, password, role, ...extra },
+					data: { name: 'A05 ' + role, email, password, role, emailVerifiedAt: new Date(), ...extra },
 				});
 				const response = await api
 					.post('/api/auth/login')
@@ -907,7 +1046,7 @@ test('campus pilot', async (t) => {
 			const makeActor = async (role, extra = {}) => {
 				const email = randomUUID() + '@cucsur.udg.mx';
 				const user = await db.user.create({
-					data: { name: 'Sock ' + role, email, password, role, ...extra },
+					data: { name: 'Sock ' + role, email, password, role, emailVerifiedAt: new Date(), ...extra },
 				});
 				const response = await api
 					.post('/api/auth/login')
@@ -1250,7 +1389,7 @@ test('campus pilot', async (t) => {
 			const makeActor = async (role, extra = {}) => {
 				const email = randomUUID() + '@cucsur.udg.mx';
 				const user = await db.user.create({
-					data: { name: 'A08 ' + role, email, password, role, ...extra },
+					data: { name: 'A08 ' + role, email, password, role, emailVerifiedAt: new Date(), ...extra },
 				});
 				const response = await api
 					.post('/api/auth/login')

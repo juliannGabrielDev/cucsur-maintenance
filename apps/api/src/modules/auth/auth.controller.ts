@@ -3,6 +3,8 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ValidateCodeDto } from './dto/validate-code.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
 
 import { AuthResponse, ApiSuccessResponse } from './entities/auth.entity';
 
@@ -18,6 +20,20 @@ export class AuthController {
 	@Post('register')
 	async register(@Body() dto: RegisterDto): Promise<ApiSuccessResponse> {
 		return this.authService.register(dto);
+	}
+
+	@Post('verify-email')
+	async verifyEmail(
+		@Body() dto: VerifyEmailDto,
+	): Promise<ApiSuccessResponse> {
+		return this.authService.verifyEmail(dto.token);
+	}
+
+	@Post('resend-verification')
+	async resendVerification(
+		@Body() dto: ResendVerificationDto,
+	): Promise<ApiSuccessResponse> {
+		return this.authService.resendVerification(dto.email);
 	}
 
 	@Post('validate-code')
