@@ -6,6 +6,7 @@ import {
 	NotFoundException,
 	BadRequestException,
 	ForbiddenException,
+	ConflictException,
 } from '@nestjs/common';
 import { ActiveUser } from '@/interface/active-user.interface';
 
@@ -31,6 +32,13 @@ describe('ReportsService Transitions', () => {
 		report: {
 			findUnique: jest.fn(),
 			update: jest.fn(),
+			updateMany: jest.fn(),
+		},
+		user: {
+			findUnique: jest.fn(),
+		},
+		workLog: {
+			create: jest.fn(),
 		},
 		department: {
 			findMany: jest.fn(),
@@ -137,10 +145,7 @@ describe('ReportsService Transitions', () => {
 				{ id: 'other-dept' },
 				{ id: 'dept-id-1' },
 			]);
-			prisma.report.update.mockResolvedValue({
-				...dummyReport,
-				status: ReportStatus.APPROVED,
-			});
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
 
 			const result = await service.approve(
 				'report-id-1',
@@ -152,8 +157,11 @@ describe('ReportsService Transitions', () => {
 				} as ActiveUser,
 			);
 
-			expect(prisma.report.update).toHaveBeenCalledWith({
-				where: { id: 'report-id-1' },
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.PENDING_APPROVAL,
+				},
 				data: { status: ReportStatus.APPROVED },
 			});
 			expect(prisma.reportStatusHistory.create).toHaveBeenCalledWith({
@@ -165,6 +173,26 @@ describe('ReportsService Transitions', () => {
 				},
 			});
 			expect(result).toEqual({ success: true });
+		});
+
+		it('should throw ConflictException and skip history when concurrent approval already changed status', async () => {
+			prisma.report.findUnique.mockResolvedValue(dummyReport);
+			prisma.department.findMany.mockResolvedValue([{ id: 'dept-id-1' }]);
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.approve(
+					'report-id-1',
+					{ comment: 'ok' },
+					{
+						id: 'user-1',
+						role: Role.DEPARTMENT_HEAD,
+						departmentId: 'dept-id-1',
+					} as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
 		});
 	});
 
@@ -186,10 +214,7 @@ describe('ReportsService Transitions', () => {
 			prisma.department.findMany.mockResolvedValue([
 				{ id: 'dept-id-1' },
 			]);
-			prisma.report.update.mockResolvedValue({
-				...dummyReport,
-				status: ReportStatus.REJECTED,
-			});
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
 
 			const result = await service.reject(
 				'report-id-1',
@@ -201,8 +226,11 @@ describe('ReportsService Transitions', () => {
 				} as ActiveUser,
 			);
 
-			expect(prisma.report.update).toHaveBeenCalledWith({
-				where: { id: 'report-id-1' },
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.PENDING_APPROVAL,
+				},
 				data: { status: ReportStatus.REJECTED },
 			});
 			expect(prisma.reportStatusHistory.create).toHaveBeenCalledWith({
@@ -238,10 +266,7 @@ describe('ReportsService Transitions', () => {
 				status: ReportStatus.APPROVED,
 			};
 			prisma.report.findUnique.mockResolvedValue(approvedReport);
-			prisma.report.update.mockResolvedValue({
-				...approvedReport,
-				status: ReportStatus.REJECTED,
-			});
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
 
 			const result = await service.reject(
 				'report-id-1',
@@ -252,8 +277,11 @@ describe('ReportsService Transitions', () => {
 				} as ActiveUser,
 			);
 
-			expect(prisma.report.update).toHaveBeenCalledWith({
-				where: { id: 'report-id-1' },
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.APPROVED,
+				},
 				data: { status: ReportStatus.REJECTED },
 			});
 			expect(prisma.reportStatusHistory.create).toHaveBeenCalledWith({
@@ -372,10 +400,7 @@ describe('ReportsService Transitions', () => {
 
 		it('should transition RESOLVED to IN_PROGRESS, record history, and notify technician', async () => {
 			prisma.report.findUnique.mockResolvedValue(resolvedReport);
-			prisma.report.update.mockResolvedValue({
-				...resolvedReport,
-				status: ReportStatus.IN_PROGRESS,
-			});
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
 
 			const result = await service.reopen(
 				'report-id-1',
@@ -383,8 +408,11 @@ describe('ReportsService Transitions', () => {
 				{ id: 'manager-1', role: Role.MANAGER } as ActiveUser,
 			);
 
-			expect(prisma.report.update).toHaveBeenCalledWith({
-				where: { id: 'report-id-1' },
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.RESOLVED,
+				},
 				data: { status: ReportStatus.IN_PROGRESS },
 			});
 			expect(prisma.reportStatusHistory.create).toHaveBeenCalledWith({
@@ -401,6 +429,336 @@ describe('ReportsService Transitions', () => {
 				'report-id-1',
 			);
 			expect(result).toEqual({ success: true });
+		});
+
+		it('should throw ConflictException and skip history when report was already closed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue(resolvedReport);
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.reopen(
+					'report-id-1',
+					{ comment: 'El problema persiste en el equipo.' },
+					{ id: 'manager-1', role: Role.MANAGER } as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+			expect(mockNotificationsService.createAndSend).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('assign & reassign (A06 / A07)', () => {
+		const approvedReport = {
+			...dummyReport,
+			status: ReportStatus.APPROVED,
+			assignedToId: null,
+		};
+
+		const assignedReport = {
+			...dummyReport,
+			status: ReportStatus.ASSIGNED,
+			assignedToId: 'tech-old',
+		};
+
+		const managerUser = {
+			id: 'manager-1',
+			role: Role.MANAGER,
+		} as ActiveUser;
+
+		it('assign rejects inactive technician without changing status or history', async () => {
+			prisma.report.findUnique.mockResolvedValue(approvedReport);
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-inactive',
+				role: Role.TECHNICIAN,
+				isActive: false,
+			});
+
+			await expect(
+				service.assign(
+					'report-id-1',
+					{ assignedToId: 'tech-inactive' },
+					managerUser,
+				),
+			).rejects.toThrow(BadRequestException);
+
+			expect(prisma.report.updateMany).not.toHaveBeenCalled();
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+		});
+
+		it('reassign rejects inactive technician without changing status or history', async () => {
+			prisma.report.findUnique.mockResolvedValue(assignedReport);
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-inactive',
+				role: Role.TECHNICIAN,
+				isActive: false,
+			});
+
+			await expect(
+				service.reassign(
+					'report-id-1',
+					{ assignedToId: 'tech-inactive' },
+					managerUser,
+				),
+			).rejects.toThrow(BadRequestException);
+
+			expect(prisma.report.updateMany).not.toHaveBeenCalled();
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+			expect(mockNotificationsService.createAndSend).not.toHaveBeenCalled();
+		});
+
+		it('reassign updates conditionally, records previous and next owner, and notifies new assignee', async () => {
+			prisma.report.findUnique.mockResolvedValue(assignedReport);
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-new',
+				role: Role.TECHNICIAN,
+				isActive: true,
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
+			mockNotificationsService.createAndSend.mockResolvedValue(undefined);
+
+			const result = await service.reassign(
+				'report-id-1',
+				{ assignedToId: 'tech-new', comment: 'Cambio de turno' },
+				managerUser,
+			);
+
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.ASSIGNED,
+					assignedToId: 'tech-old',
+				},
+				data: {
+					status: ReportStatus.ASSIGNED,
+					assignedToId: 'tech-new',
+				},
+			});
+			expect(prisma.reportStatusHistory.create).toHaveBeenCalledWith({
+				data: {
+					status: ReportStatus.ASSIGNED,
+					comment:
+						'Cambio de turno (Reasignado de tech-old a tech-new.)',
+					reportId: 'report-id-1',
+					changedById: 'manager-1',
+				},
+			});
+			expect(mockNotificationsService.createAndSend).toHaveBeenCalledWith(
+				'tech-new',
+				'Se te ha reasignado un reporte.',
+				'report-id-1',
+			);
+			expect(result).toEqual({ success: true });
+		});
+
+		it('reassign preserves workflow outcome when notification delivery fails', async () => {
+			prisma.report.findUnique.mockResolvedValue(assignedReport);
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-new',
+				role: Role.TECHNICIAN,
+				isActive: true,
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 1 });
+			mockNotificationsService.createAndSend.mockRejectedValue(
+				new Error('Push gateway unavailable'),
+			);
+
+			const result = await service.reassign(
+				'report-id-1',
+				{ assignedToId: 'tech-new' },
+				managerUser,
+			);
+
+			expect(result).toEqual({ success: true });
+		});
+
+		it('reassign throws ConflictException when report changed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue(assignedReport);
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-new',
+				role: Role.TECHNICIAN,
+				isActive: true,
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.reassign(
+					'report-id-1',
+					{ assignedToId: 'tech-new' },
+					managerUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+			expect(mockNotificationsService.createAndSend).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('addWorkLog & close / start (A07)', () => {
+		it('addWorkLog checks authorization inside $transaction and rejects non-assignee', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.IN_PROGRESS,
+				assignedToId: 'tech-new',
+			});
+
+			await expect(
+				service.addWorkLog(
+					'report-id-1',
+					{ comment: 'Intento tras reasignación' },
+					{ id: 'tech-old', role: Role.TECHNICIAN } as ActiveUser,
+				),
+			).rejects.toThrow(ForbiddenException);
+
+			expect(prisma.$transaction).toHaveBeenCalled();
+			expect(prisma.workLog.create).not.toHaveBeenCalled();
+		});
+
+		it('close throws ConflictException when concurrent reopen changed status', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.RESOLVED,
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.close(
+					'report-id-1',
+					{ comment: 'Cerrando' },
+					{ id: 'manager-1', role: Role.MANAGER } as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+		});
+
+		it('start scopes conditional updateMany to assignedToId for technicians', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.ASSIGNED,
+				assignedToId: 'tech-1',
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.start(
+					'report-id-1',
+					{ comment: 'Iniciando' },
+					{ id: 'tech-1', role: Role.TECHNICIAN } as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.ASSIGNED,
+					assignedToId: 'tech-1',
+				},
+				data: { status: ReportStatus.IN_PROGRESS },
+			});
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+		});
+
+		it('reject throws ConflictException and skips history when report changed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.PENDING_APPROVAL,
+			});
+			prisma.department.findMany.mockResolvedValue([{ id: 'dept-id-1' }]);
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.reject(
+					'report-id-1',
+					{ comment: 'Rechazado' },
+					{
+						id: 'head-1',
+						role: Role.DEPARTMENT_HEAD,
+						departmentId: 'dept-id-1',
+					} as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+		});
+
+		it('assign throws ConflictException and skips history/notification when report changed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.APPROVED,
+				assignedToId: null,
+			});
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'tech-1',
+				role: Role.TECHNICIAN,
+				isActive: true,
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.assign(
+					'report-id-1',
+					{ assignedToId: 'tech-1' },
+					{ id: 'manager-1', role: Role.MANAGER } as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+			expect(mockNotificationsService.createAndSend).not.toHaveBeenCalled();
+		});
+
+		it('resolve throws ConflictException and skips history when report changed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.IN_PROGRESS,
+				assignedToId: 'tech-1',
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.resolve(
+					'report-id-1',
+					{ comment: 'Resuelto' },
+					{ id: 'tech-1', role: Role.TECHNICIAN } as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.IN_PROGRESS,
+					assignedToId: 'tech-1',
+				},
+				data: { status: ReportStatus.RESOLVED },
+			});
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
+		});
+
+		it('cancel throws ConflictException and skips history when report changed concurrently', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.PENDING_APPROVAL,
+				createdById: 'user-id-1',
+			});
+			prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+			await expect(
+				service.cancel(
+					'report-id-1',
+					{ comment: 'Cancelado' },
+					{ id: 'user-id-1', role: Role.MEMBER } as ActiveUser,
+				),
+			).rejects.toThrow(ConflictException);
+
+			expect(prisma.report.updateMany).toHaveBeenCalledWith({
+				where: {
+					id: 'report-id-1',
+					status: ReportStatus.PENDING_APPROVAL,
+					createdById: 'user-id-1',
+				},
+				data: { status: ReportStatus.CANCELLED },
+			});
+			expect(prisma.reportStatusHistory.create).not.toHaveBeenCalled();
 		});
 	});
 });
