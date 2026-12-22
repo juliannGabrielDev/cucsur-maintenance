@@ -130,6 +130,12 @@ function AppContent() {
 		showAlertHandler.current = showAlert;
 	}, [showAlert]);
 
+	useEffect(() => {
+		if (!isAuthenticated) {
+			queryClient.clear();
+		}
+	}, [isAuthenticated]);
+
 	const role = user?.role;
 
 	return (

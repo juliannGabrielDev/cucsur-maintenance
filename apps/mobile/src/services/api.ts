@@ -36,12 +36,23 @@ api.interceptors.request.use(
 	(error) => Promise.reject(error),
 );
 
+let onUnauthorized: (() => void | Promise<void>) | null = null;
+
+export function setUnauthorizedHandler(
+	handler: (() => void | Promise<void>) | null,
+) {
+	onUnauthorized = handler;
+}
+
 api.interceptors.response.use(
 	(response) => response,
 	async (error) => {
 		if (error.response?.status === 401) {
 			await SecureStore.deleteItemAsync('token');
 			await SecureStore.deleteItemAsync('user');
+			if (onUnauthorized) {
+				await onUnauthorized();
+			}
 		}
 		return Promise.reject(error);
 	},
