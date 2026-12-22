@@ -40,4 +40,5 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter reportes-backend exec prisma migrate deploy
       - run: pnpm --filter reportes-backend test:e2e
+      - run: pnpm --filter reportes-mobile exec tsc --noEmit
       - run: pnpm --filter reportes-mobile exec expo export --platform android --max-workers 2
