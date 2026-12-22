@@ -1,17 +1,23 @@
 import { BlurTargetView } from 'expo-blur';
-import React, { createContext, useContext, useRef } from 'react';
+import React, {
+	type ComponentRef,
+	createContext,
+	useContext,
+	useRef,
+} from 'react';
 import { View } from 'react-native';
 
-const BlurTargetContext = createContext<React.RefObject<View | null> | null>(
-	null,
-);
+type BlurTargetRef = ComponentRef<typeof View>;
+
+const BlurTargetContext =
+	createContext<React.RefObject<BlurTargetRef | null> | null>(null);
 
 export function BlurTargetProvider({
 	children,
 }: {
 	children: React.ReactNode;
 }) {
-	const ref = useRef<View>(null);
+	const ref = useRef<BlurTargetRef>(null);
 	return (
 		<BlurTargetContext.Provider value={ref}>
 			<BlurTargetView ref={ref} style={{ flex: 1 }}>
