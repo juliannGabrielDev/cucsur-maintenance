@@ -8,15 +8,15 @@ Se completó la migración del soporte para que un técnico (`Role.TECHNICIAN`) 
 
 ### 1. Base de Datos & Prisma
 
-- [prisma/schema.prisma](file:///home/juliann/dev/reportes-backend/prisma/schema.prisma):
+- [prisma/schema.prisma](../prisma/schema.prisma):
     - Se modificó el campo `specialty String?` por `specialties String[] @default([])` en el modelo `User`.
     - Se ejecutó `npx prisma generate` para sincronizar los tipos del cliente de Prisma.
-- [prisma/seed.ts](file:///home/juliann/dev/reportes-backend/prisma/seed.ts):
+- [prisma/seed.ts](../prisma/seed.ts):
     - Actualizados los usuarios de prueba con el nuevo formato (`specialties: ['ELECTRICAL']`, `specialties: ['COMPUTER']`, etc.).
 
 ### 2. Constantes de Dominio
 
-- [src/common/constants/domain.constants.ts](file:///home/juliann/dev/reportes-backend/src/common/constants/domain.constants.ts):
+- [src/common/constants/domain.constants.ts](../src/common/constants/domain.constants.ts):
     - Se agregó `SPECIALTY_TO_FAULT_TYPES`:
         ```ts
         export const SPECIALTY_TO_FAULT_TYPES: Record<
@@ -34,17 +34,17 @@ Se completó la migración del soporte para que un técnico (`Role.TECHNICIAN`) 
 
 ### 3. DTOs de Validación
 
-- [src/modules/auth/dto/register.dto.ts](file:///home/juliann/dev/reportes-backend/src/modules/auth/dto/register.dto.ts): Recibe `specialties?: string[]` validado con `@IsIn(TECHNICIAN_SPECIALTIES, { each: true })`.
-- [src/modules/users/dto/create-user.dto.ts](file:///home/juliann/dev/reportes-backend/src/modules/users/dto/create-user.dto.ts): Recibe `specialties?: string[]`.
-- [src/modules/users/dto/chnage-role.dto.ts](file:///home/juliann/dev/reportes-backend/src/modules/users/dto/chnage-role.dto.ts): Recibe `specialties?: TechnicianSpecialty[]`.
+- [src/modules/auth/dto/register.dto.ts](../src/modules/auth/dto/register.dto.ts): Recibe `specialties?: string[]` validado con `@IsIn(TECHNICIAN_SPECIALTIES, { each: true })`.
+- [src/modules/users/dto/create-user.dto.ts](../src/modules/users/dto/create-user.dto.ts): Recibe `specialties?: string[]`.
+- [src/modules/users/dto/chnage-role.dto.ts](../src/modules/users/dto/chnage-role.dto.ts): Recibe `specialties?: TechnicianSpecialty[]`.
 - Filtros (`user-filters.dto.ts` y `technician-filters.dto.ts`): Mantienen el parámetro `specialty` para buscar técnicos que posean dicha especialidad dentro de su arreglo.
 
 ### 4. Módulo de Autenticación & Usuarios
 
-- [src/modules/auth/auth.service.ts](file:///home/juliann/dev/reportes-backend/src/modules/auth/auth.service.ts):
+- [src/modules/auth/auth.service.ts](../src/modules/auth/auth.service.ts):
     - Retorna `specialties` en `login`.
     - Valida que al registrar técnicos con código de acceso se proporcione al menos una especialidad.
-- [src/modules/users/users.service.ts](file:///home/juliann/dev/reportes-backend/src/modules/users/users.service.ts):
+- [src/modules/users/users.service.ts](../src/modules/users/users.service.ts):
     - `create`: Valida y persiste `specialties`.
     - `findAll` & `getTechnicians`: Filtrado usando `{ specialties: { has: specialty } }`.
     - `changeRole`: Valida `specialties` para `Role.TECHNICIAN` y limpia a `specialties: []` al degradar de rol.
@@ -52,7 +52,7 @@ Se completó la migración del soporte para que un técnico (`Role.TECHNICIAN`) 
 
 ### 5. Módulo de Reportes
 
-- [src/modules/reports/reports.service.ts](file:///home/juliann/dev/reportes-backend/src/modules/reports/reports.service.ts):
+- [src/modules/reports/reports.service.ts](../src/modules/reports/reports.service.ts):
     - Se eliminaron más de 60 líneas de lógica repetitiva `if/else`.
     - `getReportsSummary`, `findAll` y `findOne` ahora usan:
         ```ts

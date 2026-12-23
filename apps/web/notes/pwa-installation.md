@@ -6,7 +6,7 @@ Este documento sirve como guía/nota para implementar el flujo enriquecido de in
 
 ## 1. Richer PWA Install UI (Nativo del Navegador)
 
-Para habilitar la ventana de instalación enriquecida con imágenes y descripción, edita [nuxt.config.ts](file:///home/juliann/dev/reportes-web/nuxt.config.ts) bajo la clave `pwa.manifest`:
+Para habilitar la ventana de instalación enriquecida con imágenes y descripción, edita [nuxt.config.ts](../nuxt.config.ts) bajo la clave `pwa.manifest`:
 
 ```typescript
 pwa: {

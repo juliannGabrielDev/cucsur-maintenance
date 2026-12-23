@@ -10,12 +10,12 @@ To support dashboard metrics for all roles (`MEMBER`, `DEPARTMENT_HEAD`, `TECHNI
 
 ### Reports Module (`reportes-backend`)
 
-#### [MODIFY] [reports.controller.ts](file:///home/juliann/dev/reportes-backend/src/modules/reports/reports.controller.ts)
+#### [MODIFY] [reports.controller.ts](../src/modules/reports/reports.controller.ts)
 
 - Remove the `@Roles(Role.MANAGER)` restriction from `@Get('faults/stats')` and `@Get('services/stats')` to allow all authenticated users to fetch their role-specific metrics.
 - Inject `@GetUser() user: ActiveUser` into both controller methods and pass `user` to the service.
 
-#### [MODIFY] [reports.service.ts](file:///home/juliann/dev/reportes-backend/src/modules/reports/reports.service.ts)
+#### [MODIFY] [reports.service.ts](../src/modules/reports/reports.service.ts)
 
 - Update `getFaultsStats(user)` and `getServicesStats(user)` to accept the active user context.
 - Update `getReportStats(type: ReportType, user: ActiveUser)`:
