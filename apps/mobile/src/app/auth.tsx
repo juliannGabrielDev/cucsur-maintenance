@@ -1,3 +1,4 @@
+import { ActionText } from '@/components/common/action-text';
 import { Button } from '@/components/common/button';
 import StyledText from '@/components/common/styled-text';
 import { Checkbox } from '@/components/forms/checkbox';
@@ -9,11 +10,12 @@ import { loginSchema, type LoginFormData } from '@/schemas/auth.zod';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Link } from 'expo-router';
 import { Image } from 'expo-image';
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -197,6 +199,28 @@ export default function AuthScreen() {
 						<Input.Error className="text-center">
 							{loginError}
 						</Input.Error>
+						<Link href="./register" asChild>
+							<Pressable
+								style={{
+									minHeight: 44,
+									justifyContent: 'center',
+								}}
+							>
+								<ActionText bold>Crear una cuenta</ActionText>
+							</Pressable>
+						</Link>
+						<Link href="./register?resend=1" asChild>
+							<Pressable
+								style={{
+									minHeight: 44,
+									justifyContent: 'center',
+								}}
+							>
+								<ActionText>
+									Reenviar enlace de verificación
+								</ActionText>
+							</Pressable>
+						</Link>
 					</Animated.View>
 				</ScrollView>
 			</KeyboardAvoidingView>

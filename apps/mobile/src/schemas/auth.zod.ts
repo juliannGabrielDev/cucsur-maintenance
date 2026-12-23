@@ -2,8 +2,10 @@ import { z } from 'zod';
 
 export const loginSchema = z.object({
 	email: z
-		.email('Ingrese un correo electrónico válido.')
-		.min(1, 'El correo electrónico es obligatorio.')
+		.string()
+		.trim()
+		.toLowerCase()
+		.pipe(z.email('Ingrese un correo electrónico válido.'))
 		.refine(
 			(val) =>
 				val.endsWith('@cucsur.udg.mx') ||
@@ -18,3 +20,18 @@ export const loginSchema = z.object({
 });
 
 export type LoginFormData = z.infer<typeof loginSchema>;
+
+export const identitySchema = z.object({
+	name: z.string().trim().min(1, 'Escribe tu nombre completo.'),
+	email: loginSchema.shape.email,
+});
+
+export const credentialsSchema = z
+	.object({
+		password: z.string().min(6, 'Usa al menos 6 caracteres.'),
+		confirmPassword: z.string().min(1, 'Confirma tu contraseña.'),
+	})
+	.refine(({ password, confirmPassword }) => password === confirmPassword, {
+		path: ['confirmPassword'],
+		message: 'Las contraseñas no coinciden.',
+	});
