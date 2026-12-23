@@ -70,7 +70,7 @@ The standard and cleanest way to write styles in components is using the `create
 
 1. **NO Box Inside Box**: **Never place a `<Box>` component inside another `<Box>` component.** Nesting `<Box>` containers causes a bad visual artifact due to stacked double brutalist offset shadows. Use a standard `<View>` with card styling or `sharedStyles.card` inside outer wrappers.
 2. **Alan Font is Deprecated**: The Alan font is deprecated and being removed. **Ignore Alan font completely.** Use standard system fonts, font utility classes (`font-sans`, `font-sans-medium`, `font-sans-bold`, `font-display-bold`), or the `<StyledText>` component.
-3. **Mandatory Haptic Response**: **ALL pressable elements MUST provide a tactile haptic response on interaction.** Use the `useHaptics()` hook from [`src/hooks/use-haptics.ts`](file:///home/juliann/Desktop/reportes-mobile/src/hooks/use-haptics.ts) (e.g., `haptics.light()`, `haptics.selection()`, `haptics.medium()`) or leverage components with built-in haptics like `<Button>` and `<Box>`.
+3. **Mandatory Haptic Response**: **ALL pressable elements MUST provide a tactile haptic response on interaction.** Use the `useHaptics()` hook from [`src/hooks/use-haptics.ts`](../src/hooks/use-haptics.ts) (e.g., `haptics.light()`, `haptics.selection()`, `haptics.medium()`) or leverage components with built-in haptics like `<Button>` and `<Box>`.
 
 ---
 
@@ -88,7 +88,7 @@ For any new feature or screen design, inspect and follow **`src/app/(manager)/(t
 
 ## 3. Theme Colors & Token Guide
 
-Source files: [`src/global.css`](file:///home/juliann/Desktop/reportes-mobile/src/global.css), [`src/constants/theme.ts`](file:///home/juliann/Desktop/reportes-mobile/src/constants/theme.ts), [`src/hooks/use-theme.ts`](file:///home/juliann/Desktop/reportes-mobile/src/hooks/use-theme.ts).
+Source files: [`src/global.css`](../src/global.css), [`src/constants/theme.ts`](../src/constants/theme.ts), [`src/hooks/use-theme.ts`](../src/hooks/use-theme.ts).
 
 ### Brand & Accent Colors
 

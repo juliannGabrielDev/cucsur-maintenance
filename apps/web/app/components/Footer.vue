@@ -14,13 +14,6 @@
 						width="44px"
 						height="44px"
 					/>
-					<div class="size-11 rounded-xl bg-zinc-100 p-1">
-						<img
-							src="~/assets/images/udg-logo.webp"
-							class="size-full object-contain"
-							alt="Universidad de Guadalajara"
-						/>
-					</div>
 				</div>
 				<div>
 					<p class="text-h3">Centro Universitario de la Costa Sur</p>

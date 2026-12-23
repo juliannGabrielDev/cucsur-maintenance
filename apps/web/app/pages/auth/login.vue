@@ -75,7 +75,7 @@
 <template>
 	<main class="login shadow-low">
 		<div class="login__image">
-			<img src="~assets/images/cucsur.webp" alt="Centro Universitario de la Costa Sur" />
+			<img src="~assets/images/banner-1.webp" alt="CUCSur Mantenimiento" />
 		</div>
 		<div class="login__content">
 			<nuxt-link to="/auth/register" class="text-caption self-end underline">

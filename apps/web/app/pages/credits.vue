@@ -88,7 +88,25 @@
 								humation-labs/humation
 							</a>
 						</td>
-						<td>Recursos para Avatares</td>
+						<td>Recursos para Avatares (MIT)</td>
+					</tr>
+					<tr>
+						<td>
+							<a
+								href="https://github.com/microsoft/fluentui-emoji"
+								target="_blank"
+								rel="noopener noreferrer"
+								class="credits__link"
+							>
+								<Icon icon="devicon:github" :width="18" :height="18" />
+								microsoft/fluentui-emoji
+							</a>
+						</td>
+						<td>Emojis 3D (MIT)</td>
+					</tr>
+					<tr>
+						<td>Alan Sans</td>
+						<td>Tipografía principal (SIL OFL)</td>
 					</tr>
 				</tbody>
 			</table>

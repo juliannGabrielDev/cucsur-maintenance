@@ -56,13 +56,13 @@ async function main() {
 	const usersData = [
 		{
 			email: 'member@cucsur.udg.mx',
-			name: 'Julian Gabriel',
+			name: 'Usuario Demo',
 			role: Role.MEMBER,
 			departmentId: intel.id,
 		},
 		{
 			email: 'head@cucsur.udg.mx',
-			name: 'Gemma Alejandra',
+			name: 'Coordinador Demo',
 			role: Role.DEPARTMENT_HEAD,
 			departmentId: intel.id,
 		},

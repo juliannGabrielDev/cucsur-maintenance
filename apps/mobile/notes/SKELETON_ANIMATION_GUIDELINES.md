@@ -86,7 +86,7 @@ export function Skeleton({
 
 ### A. User Details Skeleton (`UserDetailsSkeleton`)
 
-Location: [`src/components/users/user-details.tsx`](file:///home/juliann/Desktop/reportes-mobile/src/components/users/user-details.tsx)
+Location: [`src/components/users/user-details.tsx`](../src/components/users/user-details.tsx)
 
 Mirrors both the header profile card and the account info card:
 
