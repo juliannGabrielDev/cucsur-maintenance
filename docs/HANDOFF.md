@@ -1,13 +1,25 @@
 # Next session
 
-CUCSUR-MOB-006 is uncommitted on `feat/cucsur-mob-006-registration` from `main` at `e31a816`. Local main and origin/main matched at start. PRs #20 and #21 are in that history. The initial tree was clean. No publication or merge performed.
+**A01–A15, A16 (API/E2E + web smoke), A17 (mobile `tsc` + CI), A18 docs + dual `MailService`/SLA timezone (PR #20), `CUCSUR-MOB-006` registration UI (PR #22), and `CUCSUR-OSS-014` cleanup (PR #23) merged in `main` (`43ee4ae`)**
 
-- Registration UI implementation is complete locally. The shared ActionText component uses measured 1.5 dp underlines on native clients. Review the staff link across wrapped lines with large text in both themes. See [acceptance checks](tasks/README.md#cucsur-mob-006-registration-and-email-verification). The app uses Expo 58 despite the v56 reference in mobile contributor notes.
-- `pnpm --filter reportes-mobile exec tsc --noEmit` passed after resolving the hook-form resolver's Zod core types against mobile's own Zod 4.4.3. Initially six forms reported TS2769 because pnpm resolved the resolver's types through Zod 3.25.76. `pnpm --filter reportes-mobile exec node --test tests/registration.test.mjs` passed 6/6.
-- `EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 pnpm --filter reportes-mobile exec expo export --platform android --max-workers 2 --output-dir dist` passed. Restored only the CRLF rewrite in the generated Uniwind declaration after export.
-- `pnpm --filter reportes-web build` passed with dependency deprecations before the final button spacing and registration changes. `PLAYWRIGHT_BASE_URL=http://localhost:3000 pnpm --filter reportes-web exec playwright test auth-smoke --workers=1` passed 7/7 with mocked registration, verification and resend. The first registration check raced hydration and then saw the SSR catalog instead of mock data. The optional catalog now loads client-side and the test waits for the response. Mobile registration follows the native login layout with a dotted background, responsive brand header, an inset form card, and three green progress segments. Staff now start with code validation. Check underlined onSurface actions, side gutters, keyboard scrolling and short screens on device. Both clients allow skipping the department. Inspected the 375px layout. The Windows shell rejected a combined grep filter, so the full suite ran. Plain `git diff --check` flags existing mobile CRLF conventions. Use `git -c core.whitespace=cr-at-eol diff --check`.
-- Next, verify the full mail-sink journey and custom scheme on installed Android/iOS clients. No device or live delivery tested. Production SMTP/domain choice and the OSS audit remain open.
+- **Current branch:** `docs/cucsur-oss-014-unsplash-notices` (branched from `main` at `43ee4ae`, PR open).
+- **Included in this PR:**
+  - `THIRD_PARTY_NOTICES.md`: documented Unsplash banner/header photography (Unsplash License, excluded from MIT relicensing).
+  - `docs/tasks/CUCSUR-OSS-014.md`: marked banner photography license review as `Done`.
+  - `docs/HANDOFF.md`: refreshed checkpoint after PRs #20–#23.
+- **Remaining open items:**
+  1. **Physical mobile device verification (A16):** manual Android/iOS checks (4 role journeys, A11 reassignment, A13 session isolation, `CUCSUR-MOB-006` registration + `reportesmobile://auth` deep link, camera/gallery permissions, keyboard/scroll, themes, `ActionText` underline wrapping).
+  2. **Production email & domain (`CUCSUR-AUTH-009`):** confirm campus IT SMTP relay or DNS subdomain (`SPF`/`DKIM`/`DMARC`) for Resend, or provision a dedicated domain and configure `APP_WEB_URL`.
+  3. **`CUCSUR-OSS-014` final check:** clean-clone verification on Node 24 before making the repository public.
+  4. **`CUCSUR-DEPS-010`:** trace and migrate compatible upgrades for the 16 deprecated lockfile entries.
+  5. **`CUCSUR-OPS-007` / `CUCSUR-OPS-012`:** backup/restore runbook (PostgreSQL + `uploads`) and deployment/rollback procedure once VM details are confirmed.
 
 ## Fresh chat prompt
 
-    Check Git status and docs/HANDOFF.md. Review local CUCSUR-MOB-006 registration and verify the three signup paths and browser-to-app return on an installed client with a local mail sink. Preserve local work. Do not commit, push or merge without maintainer approval.
+    Check git status, branch, and docs/HANDOFF.md.
+    Verify whether docs/cucsur-oss-014-unsplash-notices has been merged into main (43ee4ae).
+    Pick the next task:
+    (1) CUCSUR-DEPS-010 (16 deprecated lockfile entries),
+    (2) CUCSUR-OPS-007 / CUCSUR-OPS-012 (backup/restore runbook & deploy/rollback docs), or
+    (3) Record results of manual physical mobile device verification (A16).
+    Do not commit, push or merge without maintainer approval.
