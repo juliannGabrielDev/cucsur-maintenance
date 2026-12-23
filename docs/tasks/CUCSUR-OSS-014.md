@@ -15,7 +15,7 @@ Audited on branch `chore/cucsur-oss-014-cleanup` (based on `main` at `38593c4`).
 | 3D emojis | `apps/web/app/assets/images/emojis/*_3d.*` (12 files), `apps/mobile/assets/images/emojis/*_3d.*` (4 files) | Microsoft Fluent Emoji (MIT). Attributed in `THIRD_PARTY_NOTICES.md` and `credits.vue`. | Done |
 | Avatar SVG packs | `apps/mobile/src/assets/avatar/{body,cat,glasses,head,item}/*.svg` | Humation (`https://github.com/humation-labs/humation`, MIT). Attributed in `THIRD_PARTY_NOTICES.md` and `credits.vue`. | Done |
 | Bundled fonts | `apps/web/app/assets/fonts/alan-sans/AlanSans-*.ttf`, `apps/mobile/assets/fonts/alan-sans/AlanSans-*.ttf` | Alan Sans (SIL OFL). Attributed in `THIRD_PARTY_NOTICES.md` and `credits.vue`. | Done |
-| Banner & header photography | `apps/web/app/assets/images/banner-1.webp`, `apps/web/app/assets/images/banners/banner-001.webp`–`banner-020.jpg`, `apps/web/app/assets/images/header-new-*.webp`, `apps/mobile/assets/images/header-new-*.webp` | Confirm origin/license of remaining banner photography before public launch. | Open |
+| Banner & header photography | `apps/web/app/assets/images/banner-1.webp`, `apps/web/app/assets/images/banners/banner-001.webp`–`banner-020.jpg`, `apps/web/app/assets/images/header-new-*.webp`, `apps/mobile/assets/images/header-new-*.webp` | Sourced from Unsplash (Unsplash License). Documented in `THIRD_PARTY_NOTICES.md` as excluded from MIT relicensing. | Done |
 | Spreadsheet template | `apps/web/public/templates/CREAR_AREAS_PLANTILLA.xlsx` | Inspected with `exceljs`: 1 sheet (`Sheet1`), 1 header row (`["NOMBRE","ES PÚBLICO"]`), zero PII. | Done |
 | Database seed | `apps/api/prisma/seed.ts` | Replaced real contributor/coordinator names (`Julian Gabriel`, `Gemma Alejandra`) with `Usuario Demo` and `Coordinador Demo`; remaining sample names are synthetic. | Done |
 
@@ -25,5 +25,5 @@ Audited on branch `chore/cucsur-oss-014-cleanup` (based on `main` at `38593c4`).
 - [x] **Local machine paths cleanup:** Replaced `file:///home/juliann/...` links in 5 `notes/*.md` files with repo-relative paths.
 - [x] **Unused template & institutional asset cleanup:** Removed `udg-logo.webp`, `cucsur.webp`, `microsoft-excel.svg`, `react-logo*.png`, `expo-badge*.png`, `expo-logo.png`, `tutorial-web.png`, `logo-glow.png`, and `tabIcons/*`.
 - [x] **Third-party notices & env template:** Added `THIRD_PARTY_NOTICES.md`, updated `apps/web/app/pages/credits.vue`, and updated `apps/api/.env.template` with `CORS_ORIGINS`, `APP_WEB_URL`, `MAIL_PROVIDER`, `MAIL_FROM`, `SMTP_*`, and `RESEND_API_KEY`.
-- [ ] **Banner photography license review:** Confirm origin/license for `banner-1.webp` and `banners/banner-001`–`020`.
+- [x] **Banner photography license review:** Confirmed Unsplash origin (Unsplash License) and documented in `THIRD_PARTY_NOTICES.md`.
 - [ ] **Clean-clone verification:** Clone into a fresh directory on Node 24, run `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm --filter reportes-mobile exec tsc --noEmit`, and `pnpm test:e2e` against disposable PostgreSQL 16.
