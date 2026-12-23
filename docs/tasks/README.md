@@ -13,7 +13,7 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | CUCSUR-OPS-007 | Recovery and capacity | Restore database and media, record measurements and draft server request |
 | CUCSUR-REL-008 | Release candidate | Verify permissions, license, clean deployment, rollback and demo |
 | CUCSUR-AUTH-009 | Week 1 · A02 merged (PR #8); prod SMTP pending | Local mail sink proves verification, expiry, replay denial and atomic invitation redemption; institutional SMTP relay or Resend still open |
-| CUCSUR-DEPS-010 | Week 1 · Deprecations | Trace all 16 entries with pnpm why, migrate compatible parents, record blockers and rerun checks |
+| [CUCSUR-DEPS-010](CUCSUR-DEPS-010.md) | Triaged · 16 entries documented | Trace all 16 entries with pnpm why, migrate compatible parents, record blockers and rerun checks |
 | [CUCSUR-AUDIT-011](CUCSUR-AUDIT-011.md) | Review · Functional and security audit documented | [Audit report](../audits/CUCSUR-AUDIT-011.md) with verification, release gates and prioritized remediation |
 | CUCSUR-OPS-012 | After VM confirmation · CD | Manual staging gate, smoke checks, backup and verified rollback before production |
 | CUCSUR-PROD-013 | Design · Urgent incidents | Campus signs off staffed channels, acknowledgement deadline and fallback before activation |
