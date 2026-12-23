@@ -70,13 +70,13 @@
 		} else {
 			status.value = 'missing';
 			message.value =
-				'No se encontró un token de verificación en el enlace. Puedes solicitar uno nuevo aquí.';
+				'Falta parte del enlace. Escribe tu correo institucional para recibir uno nuevo.';
 		}
 	});
 </script>
 
 <template>
-	<main class="verify-card shadow-low">
+	<main class="verify-card">
 		<div class="verify-card__header">
 			<img
 				src="~/assets/images/logo.png"
@@ -86,9 +86,10 @@
 				class="verify-card__logo"
 			/>
 			<div>
-				<h1 class="text-3xl font-extrabold">CUCSur</h1>
-				<p class="text-sm text-on-surface-variant">Verificación de correo institucional</p>
+				<h1 class="font-super text-2xl font-extrabold">CUCSur</h1>
+				<p class="text-xs font-semibold text-on-surface-variant sm:text-sm">Reportes de Mantenimiento</p>
 			</div>
+			<img src="/default-avatar.png" alt="" width="46" height="46" class="ml-auto shrink-0" />
 		</div>
 
 		<div v-if="status === 'verifying'" class="verify-card__state" role="status" aria-live="polite">
@@ -108,8 +109,9 @@
 			<h2 class="text-h2">¡Correo verificado!</h2>
 			<p class="text-sm text-on-surface-variant">{{ message }}</p>
 			<NuxtLink to="/auth/login" class="btn btn--primary mt-2">
-				IR A INICIAR SESIÓN
+				Iniciar sesión
 			</NuxtLink>
+			<a href="reportesmobile://auth" class="text-sm font-semibold underline sm:hidden">Volver a la app</a>
 		</div>
 
 		<div v-else class="verify-card__state" role="alert" aria-live="assertive">
@@ -122,9 +124,9 @@
 			<p class="text-sm text-on-surface-variant">{{ message }}</p>
 
 			<form class="verify-card__resend" @submit.prevent="handleResend">
-				<div class="input-group text-left">
+				<div class="input-group mb-0 text-left">
 					<label class="input-label" for="resend-email">
-						Reenviar enlace de verificación
+						Correo institucional
 					</label>
 					<div class="input-box">
 						<span class="input-icon">
@@ -151,10 +153,10 @@
 					{{ resendMessage }}
 				</p>
 
-				<div class="flex flex-wrap items-center justify-center gap-3">
+				<div class="flex flex-col items-center gap-2">
 					<button
 						type="submit"
-						class="btn btn--secondary"
+						class="btn btn--primary min-h-11"
 						:class="{ 'btn--disabled': resendLoading }"
 						:disabled="resendLoading"
 					>
@@ -165,10 +167,10 @@
 							:width="18"
 							:height="18"
 						/>
-						<span>{{ resendLoading ? 'ENVIANDO...' : 'REENVIAR ENLACE' }}</span>
+						<span>{{ resendLoading ? 'Enviando…' : 'Reenviar enlace' }}</span>
 					</button>
-					<NuxtLink to="/auth/login" class="btn btn--nothing">
-						VOLVER AL LOGIN
+					<NuxtLink to="/auth/login" class="inline-flex min-h-11 items-center text-sm font-semibold text-on-surface-variant underline underline-offset-4 hover:text-primary">
+						Iniciar sesión
 					</NuxtLink>
 				</div>
 			</form>
@@ -180,14 +182,13 @@
 	@reference "@/assets/css/main.css";
 
 	.verify-card {
-		@apply flex w-full max-w-lg flex-col gap-6 rounded-2xl border-2 border-outline bg-surface-container p-6 sm:p-8;
-		box-shadow: 6px 6px 0px 0px var(--color-shadow);
+		@apply flex w-full max-w-[540px] flex-col gap-6 rounded-3xl bg-surface-container p-5 shadow-sm sm:p-8;
 	}
 	.verify-card__header {
-		@apply flex items-center gap-4 border-b-2 border-outline/15 pb-4;
+		@apply flex items-center gap-3 border-b border-outline/10 pb-5;
 	}
 	.verify-card__logo {
-		@apply aspect-square rounded-xl shadow-md shadow-blue-400/50;
+		@apply aspect-square shrink-0 rounded-xl shadow-md shadow-blue-400/50;
 	}
 	.verify-card__state {
 		@apply flex flex-col items-center gap-3 py-2 text-center;
@@ -197,6 +198,6 @@
 		box-shadow: 2px 2px 0px 0px var(--color-shadow);
 	}
 	.verify-card__resend {
-		@apply mt-4 flex w-full flex-col gap-4 border-t-2 border-outline/15 pt-4;
+		@apply mt-4 flex w-full flex-col gap-4 border-t border-outline/10 pt-4;
 	}
 </style>

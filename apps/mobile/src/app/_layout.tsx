@@ -146,6 +146,7 @@ function AppContent() {
 					<Stack screenOptions={{ headerShown: false }}>
 						<Stack.Protected guard={!isAuthenticated}>
 							<Stack.Screen name="auth" />
+							<Stack.Screen name="register" />
 						</Stack.Protected>
 
 						<Stack.Protected

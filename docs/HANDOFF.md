@@ -1,23 +1,13 @@
 # Next session
 
-**A01–A15, A16 (API/E2E + web smoke), A17 (mobile `tsc` + CI) merged in `main` (`4c727e9`) · A18 docs + API MailService/SLA slice on `feat/a18-verification-email` (PR open)**
+CUCSUR-MOB-006 is uncommitted on `feat/cucsur-mob-006-registration` from `main` at `e31a816`. Local main and origin/main matched at start. PRs #20 and #21 are in that history. The initial tree was clean. No publication or merge performed.
 
-- **Current branch:** `feat/a18-verification-email` (branched from `main` at `4c727e9`). Unrelated local edits in `apps/api/prisma/seed.ts`, `package.json`, and `scripts/` were preserved untouched and excluded from the PR.
-- **Included in `feat/a18-verification-email`:**
-  - **A18 decisions & OSS checklist:** `docs/product/PILOT_DECISIONS.md`, `docs/product/REPORTING.md`, `docs/audits/CUCSUR-AUDIT-011.md`, `docs/tasks/README.md`, `docs/tasks/CUCSUR-OSS-014.md`.
-  - **API dual `MailService` (`apps/api/src/modules/mail/mail.service.ts`):** `MAIL_PROVIDER=smtp` (default: implicit TLS / `STARTTLS`, `AUTH PLAIN`, `multipart/alternative` HTML+text, fail-closed in production) and `MAIL_PROVIDER=resend` (HTTPS API with `RESEND_API_KEY`, `html` + `text`), using `APP_WEB_URL`, `MAIL_FROM`, and the Neo-Brutalist Spanish HTML verification email template with `apps/web/public/mail-logo.png` and `apps/web/public/default-avatar.png`.
-  - **Deferred follow-up (domain & production mail):** Confirm with campus IT whether they will supply an SMTP relay or a DNS subdomain (`SPF`/`DKIM`/`DMARC`) for Resend; otherwise provision a dedicated domain (registrar or GitHub Student Pack) and configure `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and `APP_WEB_URL` on the VM before launch.
-  - **API SLA timezone (`apps/api/src/modules/sla/sla.service.ts`):** `@Cron('0 8-17 * * 1-5', { timeZone: 'America/Mexico_City' })`.
-  - **Verification:** `pnpm --filter reportes-backend test` (13/13 suites, 111/111 passed) and `pnpm --filter reportes-backend build` (exit 0). Skipped live SMTP/Resend delivery and E2E rerun.
-- **Next options after merging PR:**
-  1. **Mobile onboarding UI (`CUCSUR-MOB-006`):** add registration, access-code validation, and email verification flow in `apps/mobile`.
-  2. **Physical mobile device/emulator checks (remaining A16 item)** and **OSS publication audit (`CUCSUR-OSS-014`)**.
+- Registration UI implementation is complete locally. The shared ActionText component uses measured 1.5 dp underlines on native clients. Review the staff link across wrapped lines with large text in both themes. See [acceptance checks](tasks/README.md#cucsur-mob-006-registration-and-email-verification). The app uses Expo 58 despite the v56 reference in mobile contributor notes.
+- `pnpm --filter reportes-mobile exec tsc --noEmit` passed after resolving the hook-form resolver's Zod core types against mobile's own Zod 4.4.3. Initially six forms reported TS2769 because pnpm resolved the resolver's types through Zod 3.25.76. `pnpm --filter reportes-mobile exec node --test tests/registration.test.mjs` passed 6/6.
+- `EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 pnpm --filter reportes-mobile exec expo export --platform android --max-workers 2 --output-dir dist` passed. Restored only the CRLF rewrite in the generated Uniwind declaration after export.
+- `pnpm --filter reportes-web build` passed with dependency deprecations before the final button spacing and registration changes. `PLAYWRIGHT_BASE_URL=http://localhost:3000 pnpm --filter reportes-web exec playwright test auth-smoke --workers=1` passed 7/7 with mocked registration, verification and resend. The first registration check raced hydration and then saw the SSR catalog instead of mock data. The optional catalog now loads client-side and the test waits for the response. Mobile registration follows the native login layout with a dotted background, responsive brand header, an inset form card, and three green progress segments. Staff now start with code validation. Check underlined onSurface actions, side gutters, keyboard scrolling and short screens on device. Both clients allow skipping the department. Inspected the 375px layout. The Windows shell rejected a combined grep filter, so the full suite ran. Plain `git diff --check` flags existing mobile CRLF conventions. Use `git -c core.whitespace=cr-at-eol diff --check`.
+- Next, verify the full mail-sink journey and custom scheme on installed Android/iOS clients. No device or live delivery tested. Production SMTP/domain choice and the OSS audit remain open.
 
 ## Fresh chat prompt
 
-    Continue from docs/HANDOFF.md after checking git status and branch.
-    Verify whether feat/a18-verification-email has been merged into main, then proceed with the next approved slice:
-    (1) Mobile registration & email verification UI (CUCSUR-MOB-006),
-    (2) CUCSUR-OSS-014 asset/PII audit, or
-    (3) Physical mobile device verification (A16).
-    Do not commit, push or merge without maintainer approval.
+    Check Git status and docs/HANDOFF.md. Review local CUCSUR-MOB-006 registration and verify the three signup paths and browser-to-app return on an installed client with a local mail sink. Preserve local work. Do not commit, push or merge without maintainer approval.

@@ -36,6 +36,7 @@
 	} = await useAsyncData<PublicDepartment[]>(
 		'public-departments',
 		async () => await $api('/departments/public/list'),
+		{ server: false },
 	);
 
 	const departments = computed(() => departmentsResponse.value ?? []);
@@ -67,18 +68,10 @@
 			if (!resName.valid || !resEmail.valid) {
 				return false;
 			}
-		} else if (step === 2) {
-			if (hasSpecialCode.value) {
-				if (!enrollmentCode.value?.trim()) {
-					errorMessage.value = 'El código de área privada es obligatorio.';
-					return false;
-				}
-			} else {
-				if (!departmentId.value) {
-					errorMessage.value = 'Debe seleccionar un área o carrera.';
-					return false;
-				}
-			}
+		} else if (step === 2 && hasSpecialCode.value && !enrollmentCode.value?.trim()) {
+			errorMessage.value =
+				'Escribe el código de área privada o desmarca la opción para continuar sin área.';
+			return false;
 		}
 		return true;
 	};
@@ -162,8 +155,8 @@
 				<h1 class="text-2xl font-bold">¡Revisa tu correo!</h1>
 				<p class="text-sm text-on-surface-variant">
 					Enviamos un enlace de verificación a
-					<strong class="text-on-surface">{{ registeredEmail }}</strong>.
-					Abre el enlace para activar tu cuenta antes de iniciar sesión.
+					<strong class="text-on-surface">{{ registeredEmail }}</strong
+					>. Abre el enlace para activar tu cuenta antes de iniciar sesión.
 				</p>
 				<div class="mt-2 flex flex-wrap justify-center gap-3">
 					<NuxtLink to="/auth/login" class="btn btn--primary">
@@ -191,7 +184,11 @@
 			</div>
 		</div>
 
-		<form v-if="!registrationComplete" @submit.prevent="handleRegister" class="flex flex-1 flex-col">
+		<form
+			v-if="!registrationComplete"
+			@submit.prevent="currentStep < 3 ? nextStep() : handleRegister()"
+			class="flex flex-1 flex-col"
+		>
 			<!-- Paso 1: Datos Personales -->
 			<div v-if="currentStep === 1" class="step-content">
 				<h2 class="mb-4 font-display text-lg font-medium text-on-surface">
@@ -236,7 +233,7 @@
 							v-model="email"
 							class="input-field"
 							type="email"
-							placeholder="tu.correo@dominio.com"
+							placeholder="nombre@cucsur.udg.mx"
 							required
 						/>
 					</div>
@@ -255,35 +252,26 @@
 
 			<!-- Paso 2: Departamento -->
 			<div v-if="currentStep === 2" class="step-content">
-				<label class="input-label">Carrera o Área <span class="text-danger">*</span></label>
+				<h2 class="font-display text-lg font-medium">
+					Carrera o área <span class="text-sm text-on-surface-variant">(opcional)</span>
+				</h2>
+				<p class="mt-1 mb-4 text-sm text-on-surface-variant">
+					Puedes crear tu cuenta sin elegir una carrera o área.
+				</p>
 
-				<div
-					class="mb-6 flex cursor-pointer items-center gap-2 select-none"
-					@click="
-						hasSpecialCode = !hasSpecialCode;
-						setFieldValue('departmentId', '');
-						setFieldValue('enrollmentCode', '');
-					"
-				>
-					<div
-						class="flex h-5 w-5 items-center justify-center rounded border transition-colors"
-						:class="
-							hasSpecialCode
-								? 'border-primary bg-primary'
-								: 'border-zinc-300 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800'
+				<label class="mb-4 flex cursor-pointer items-center gap-2 text-sm font-medium">
+					<input
+						v-model="hasSpecialCode"
+						type="checkbox"
+						class="size-5 accent-primary"
+						@change="
+							setFieldValue('departmentId', '');
+							setFieldValue('enrollmentCode', '');
+							errorMessage = '';
 						"
-					>
-						<Icon
-							v-if="hasSpecialCode"
-							icon="ion:checkmark"
-							class="text-white"
-							:width="14"
-						/>
-					</div>
-					<span class="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-						Tengo un código de área privada
-					</span>
-				</div>
+					/>
+					Tengo un código de área privada
+				</label>
 
 				<div v-if="!hasSpecialCode" class="input-group">
 					<!-- Error State -->
@@ -311,12 +299,13 @@
 					<select
 						v-else
 						id="department"
+						aria-label="Carrera o área (opcional)"
 						v-model="departmentId"
 						class="select w-full"
 						:disabled="pending"
 					>
-						<option value="" disabled selected>
-							{{ pending ? 'Cargando áreas...' : 'Seleccione una opción' }}
+						<option value="">
+							{{ pending ? 'Cargando áreas...' : 'Sin carrera o área' }}
 						</option>
 						<option
 							v-for="department in departments"
@@ -335,6 +324,7 @@
 						</span>
 						<input
 							v-model="enrollmentCode"
+							aria-label="Código de área privada"
 							type="text"
 							class="input-field"
 							placeholder="EJ. AREA-123"
@@ -342,12 +332,8 @@
 					</div>
 				</div>
 
-				<p class="mt-2 text-sm text-zinc-500">
-					{{
-						hasSpecialCode
-							? 'Ingrese el código alfanumérico que le fue entregado por su departamento.'
-							: 'Esto nos ayuda a canalizar sus reportes al área correspondiente de forma más eficiente.'
-					}}
+				<p v-if="hasSpecialCode" class="text-sm text-on-surface-variant">
+					Usa el código que te entregó tu departamento.
 				</p>
 			</div>
 
@@ -456,6 +442,7 @@
 				<button
 					v-if="currentStep > 1"
 					type="button"
+					aria-label="Atrás"
 					class="btn btn--secondary btn--square"
 					:disabled="isLoading"
 					@click="prevStep"
@@ -470,7 +457,11 @@
 					class="btn flex items-center gap-2 uppercase"
 					@click="nextStep"
 				>
-					Siguiente
+					{{
+						currentStep === 2 && !hasSpecialCode && !departmentId
+							? 'Omitir'
+							: 'Siguiente'
+					}}
 					<Icon icon="ion:arrow-forward-outline" :width="20" />
 				</button>
 				<button
@@ -492,7 +483,7 @@
 				</button>
 			</div>
 		</form>
-			<nuxt-link
+		<nuxt-link
 			v-if="!registrationComplete"
 			to="/auth/register-with-code"
 			class="text-caption self-center text-center underline"

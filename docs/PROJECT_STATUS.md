@@ -55,9 +55,15 @@ Merged into `main` (`7616b7b`, PR #10). A10/A12 restricted department-head rejec
   - Pinned `SlaService` weekday hourly cron (`0 8-17 * * 1-5`) explicitly to `America/Mexico_City`.
   - Verified with `pnpm --filter reportes-backend test` (13/13 suites, 111/111 passed, including new `mail.service.spec.ts` and updated `sla.service.spec.ts`) and `pnpm --filter reportes-backend build` (exit 0). Live SMTP relay/Resend delivery and E2E rerun were skipped.
 
+### CUCSUR-MOB-006 registration
+
+Implementation complete locally on `feat/cucsur-mob-006-registration` from `e31a816`. Member registration supports skipping the department on both clients. Mobile staff validate an invitation before personal details. The web verification page offers a token-free return to mobile. Mobile auth text actions use separate underlines for wrapped lines. See [workflow and device checks](tasks/README.md#cucsur-mob-006-registration-and-email-verification) and [command evidence](HANDOFF.md).
+
+Mobile type checking, six registration tests, Android export and seven browser smoke tests passed. Installed-client visual checks, end-to-end email delivery and the four pilot role journeys remain open.
+
 ## Release blockers
 
-- Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; A18 confirmed dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — plus `APP_WEB_URL` and SPF/DKIM/DMARC, still pending implementation and campus IT details.)
+- Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)
 - Complete evidence access review, security audit, Playwright journeys and physical device checks.
 - Resolve or document 16 deprecated package versions. Direct ESLint 9 and transitive XML, glob, archive and build tooling need separate compatibility checks. Do not force major versions globally. Scripts for dotenv and skills remain unapproved.
 - Validate the hosted workflow and rehearse deployment, recovery and rollback once VM details are confirmed. MIT selected. Review assets before publishing.
