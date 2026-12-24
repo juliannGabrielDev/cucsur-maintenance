@@ -180,6 +180,7 @@ function InputError({
 		<Animated.Text
 			entering={FadeIn}
 			exiting={FadeOut}
+			accessibilityRole="alert"
 			className={cn(
 				'text-brutalist-red font-sans-bold mt-1 text-sm',
 				className,

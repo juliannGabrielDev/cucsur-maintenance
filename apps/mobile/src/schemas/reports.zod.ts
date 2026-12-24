@@ -51,17 +51,26 @@ export const CreateReportSchema = z
 					path: ['description'],
 				});
 			}
-		} else if (
-			!data.category ||
-			!Object.values(ServiceCategory).includes(
-				data.category as ServiceCategory,
-			)
-		) {
-			ctx.addIssue({
-				code: 'custom',
-				message: 'Selecciona una categoría de servicio',
-				path: ['category'],
-			});
+		} else {
+			if (
+				!data.category ||
+				!Object.values(ServiceCategory).includes(
+					data.category as ServiceCategory,
+				)
+			) {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'Selecciona una categoría de servicio',
+					path: ['category'],
+				});
+			}
+			if (!data.description?.trim()) {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'Describe el servicio que necesitas.',
+					path: ['description'],
+				});
+			}
 		}
 	});
 
