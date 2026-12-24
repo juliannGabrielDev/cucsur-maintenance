@@ -2,11 +2,11 @@
 
 [Audit evidence](../audits/CUCSUR-UX-015.md) · [Pilot decision](../audits/CUCSUR-UX-015.md#order-and-pilot-decision) · [Queue](README.md)
 
-**Next** [CUCSUR-UX-021](CUCSUR-UX-021.md) web after the handoff convention integrates. Audit PR #27 merged at `66639b5`. One active outcome per contributor. This board owns live status. Keep the original audit as evidence at c58f362.
+**Next** [CUCSUR-UX-021](CUCSUR-UX-021.md) web slice is in `Review` on `fix/cucsur-ux-021-web-service-description` (from `1f52b02`). DOCS-043 PR #28 merged at `1f52b02`; audit PR #27 merged at `66639b5`. Keep the same brief for the mobile slice after web integrates. One active outcome per contributor. This board owns live status. Keep the original audit as evidence at c58f362.
 
-| Tasks done | Findings verified | P1 verified | P2 verified | Ready | Planned |
-| --- | --- | --- | --- | --- | --- |
-| 0/27 | 0/39 | 0/14 | 0/25 | 2 | 25 |
+| Tasks done | Findings verified | P1 verified | P2 verified | Ready | Review | Planned |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0/27 | 0/39 | 0/14 | 0/25 | 1 | 1 | 25 |
 
 ## Work queue
 
@@ -19,7 +19,7 @@ Both covers web, Android and iOS. Native covers both OSs. Dependency numbers ref
 | CUCSUR-MOB-018 | P1 provisional · Manager start | UX-004 | Native | 016 | Planned | After PROD-016, test alternate tabs and direct access to daily work on both OSs before confirming severity | — | — |
 | CUCSUR-DS-019 | Definition · Form feedback | — | Both | — | Planned | Approve timing, focus, announcements and field versus form examples in both design guides for 020 and 034 | — | — |
 | CUCSUR-UX-020 | P2 · Authentication | UX-001, UX-002 | Both | 019 | Planned | After DS-019, test neutral first input, blur, first invalid focus, cleared rejection, accessible retry and remembered email | — | — |
-| [CUCSUR-UX-021](CUCSUR-UX-021.md) | P1 · Service creation | UX-012 | Both | — | Ready | Reject missing or blank service descriptions inline without POST. Submit one valid service per client | — | — |
+| [CUCSUR-UX-021](CUCSUR-UX-021.md) | P1 · Service creation | UX-012 | Both | — | Review (web) | Reject missing or blank service descriptions inline without POST. Submit one valid service per client | Web schema (3/3) + Playwright (12/12) passed; mobile pending | Local branch `fix/cucsur-ux-021-web-service-description` |
 | CUCSUR-UX-022 | P1 · Role actions | UX-018 | Both | — | Planned | Check the API role/state matrix including approved faults and services. No unauthorized list fetch or unassigned work log | — | — |
 | CUCSUR-UX-023 | P1 · Safe reassignment | UX-025 | Both | 022 | Planned | After 022, exclude inactive staff, reset selection between reports and identify current and new assignees without raw IDs | — | — |
 | CUCSUR-UX-024 | P1 · Home load integrity | UX-009 | Both | — | Planned | Fail counts and lists separately. Retry refreshes both without showing false zero work | — | — |
@@ -56,3 +56,4 @@ Follow the [project handoff](../DEVELOPMENT_STANDARDS.md#task-handoff). Link eac
 | Task / finding | Contributor and branch | Client / build | Commands and pass, failure or gap | PR / integrated SHA | Verified IDs or next action |
 | --- | --- | --- | --- | --- | --- |
 | CUCSUR-UX-021 / UX-012 | Unassigned | Both schemas at c58f362 | [Baseline reproduction](CUCSUR-UX-021.md#baseline) | — | Open · implement web first |
+| CUCSUR-UX-021 / UX-012 | Agent on `fix/cucsur-ux-021-web-service-description` (from `1f52b02`) | Web (Node v26.13.1, Nuxt 4.4.2, Playwright 1.66.1) | `pnpm --filter reportes-web exec node --test tests/service-schema.test.mjs` (3/3 passed); `pnpm --filter reportes-web build` (exit 0); `pnpm --filter reportes-web exec playwright test` (12/12 passed, 9.1s) covering missing/whitespace blocking, ARIA error association, preserved fields, clearing on correction, single trimmed POST and all 4 role wrappers; `git -c core.whitespace=cr-at-eol diff --check` (clean). Mobile `tsc`, Android/iOS and live API submission not run in web slice. | Pending maintainer PR/merge | UX-012 stays open · Next: integrate web slice, then implement [CUCSUR-UX-021](CUCSUR-UX-021.md) mobile slice |

@@ -21,6 +21,9 @@ export const CreateServiceSchema = z.object({
 	subject: z.string().min(1, 'Especifica un asunto'),
 	sede: z.nativeEnum(Campus, { message: 'Selecciona una sede' }),
 	location: z.string().min(1, 'Especifica el área o aula del servicio'),
-	description: z.string().optional(),
+	description: z
+		.string({ required_error: 'Describe el servicio que necesitas.' })
+		.trim()
+		.min(1, 'Describe el servicio que necesitas.'),
 	departmentId: z.string().optional(),
 });

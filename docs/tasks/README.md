@@ -24,7 +24,7 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | CUCSUR-MOB-018 | Planned after PROD-016 · Manager home | Manager reaches approved daily actions on device and can recover from failed loading |
 | CUCSUR-DS-019 | Planned after UX-015 login review · Form feedback | Both design guides specify timing, focus, accessible messages and visual examples for field and form errors |
 | CUCSUR-UX-020 | Planned after DS-019 · Sign-in experience | Verify first entry, correction, denied login and retry against the approved pattern per client |
-| [CUCSUR-DOCS-043](../DEVELOPMENT_STANDARDS.md#task-handoff) | Review · Progressive task handoff | Reuse a multi-slice brief, prepare one successor and require verified integration for closure |
+| [CUCSUR-DOCS-043](../DEVELOPMENT_STANDARDS.md#task-handoff) | Done · Merged in PR #28 at `1f52b02` | Reuse a multi-slice brief, prepare one successor and require verified integration for closure |
 
 For each active task record owner, scope, exclusions, dependencies, acceptance examples, commands, results and review findings. QA-001 excludes framework upgrades. Document failures as follow-up fixes before declaring the baseline green.
 
