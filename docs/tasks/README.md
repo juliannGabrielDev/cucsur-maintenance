@@ -1,6 +1,6 @@
 # Pilot queue
 
-Use Ready → Active → Review → Done. Track evidence by task ID. Limit the active column to one change per contributor.
+Use Ready → Active → Review → Done. Track evidence by task ID. Limit the active column to one change per contributor. Follow the [task handoff](../DEVELOPMENT_STANDARDS.md#task-handoff) and [brief template](TEMPLATE.md). Linked boards own live status for their tasks.
 
 | ID | Outcome | Acceptance |
 | --- | --- | --- |
@@ -18,18 +18,19 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | CUCSUR-OPS-012 | After VM confirmation · CD | Manual staging gate, smoke checks, backup and verified rollback before production |
 | CUCSUR-PROD-013 | Design · Urgent incidents | Campus signs off staffed channels, acknowledgement deadline and fallback before activation |
 | [CUCSUR-OSS-014](CUCSUR-OSS-014.md) | Active · Publication checklist drafted | Confirm asset permissions, scan tracked files and validate setup from a clean clone |
-| [CUCSUR-UX-015](CUCSUR-UX-015.md) | Review · Documentation reviewed, integration pending | [Review results](CUCSUR-UX-015.md#publication-review) and [live board](UX_REMEDIATION.md) |
+| [CUCSUR-UX-015](CUCSUR-UX-015.md) | Done · Audit package integrated in #27 at `66639b5` | [Review results](CUCSUR-UX-015.md#publication-review) and [open remediation](UX_REMEDIATION.md) |
 | CUCSUR-PROD-016 | Ready · Manager home definition | Agree on priority actions, metric definitions, data sources and mobile boundaries before implementation |
 | CUCSUR-WEB-017 | Planned after PROD-016 · Manager home | Authorized counts match filtered queues. Loading and failures never look like zero work |
 | CUCSUR-MOB-018 | Planned after PROD-016 · Manager home | Manager reaches approved daily actions on device and can recover from failed loading |
 | CUCSUR-DS-019 | Planned after UX-015 login review · Form feedback | Both design guides specify timing, focus, accessible messages and visual examples for field and form errors |
 | CUCSUR-UX-020 | Planned after DS-019 · Sign-in experience | Verify first entry, correction, denied login and retry against the approved pattern per client |
+| [CUCSUR-DOCS-043](../DEVELOPMENT_STANDARDS.md#task-handoff) | Review · Progressive task handoff | Reuse a multi-slice brief, prepare one successor and require verified integration for closure |
 
 For each active task record owner, scope, exclusions, dependencies, acceptance examples, commands, results and review findings. QA-001 excludes framework upgrades. Document failures as follow-up fixes before declaring the baseline green.
 
 ## UX follow-ups
 
-The [UX remediation board](UX_REMEDIATION.md) tracks tasks 016–042, verification and integration. Start [CUCSUR-UX-021](CUCSUR-UX-021.md) after the documentation PR integrates. Activate one outcome at a time. Preserve the separate pilot gates below.
+The [UX remediation board](UX_REMEDIATION.md) tracks tasks 016–042, verification and integration. Start [CUCSUR-UX-021](CUCSUR-UX-021.md) after DOCS-043 integrates. Activate one outcome at a time. Preserve the separate pilot gates below.
 
 ## Audit remediation order
 

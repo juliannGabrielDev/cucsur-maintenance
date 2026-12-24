@@ -1,6 +1,6 @@
 # CUCSUR-UX-015 · Web and mobile UX audit
 
-**Owner** Assigned UX reviewer. **Status** Review. [Session 14 package](../audits/CUCSUR-UX-015.md#session-14-synthesis) reviewed, pending integration. [Remediation](UX_REMEDIATION.md) and pilot approval remain open.
+**Owner** Assigned UX reviewer. **Status** Done for the [audit package](../audits/CUCSUR-UX-015.md#session-14-synthesis), integrated in PR #27 at `66639b5`. [Remediation](UX_REMEDIATION.md) and pilot approval remain open.
 
 ## Publication review
 

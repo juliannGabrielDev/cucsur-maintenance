@@ -121,6 +121,10 @@ At `c58f362`, the [final synthesis](audits/CUCSUR-UX-015.md#session-14-synthesis
 
 At `c58f362`, [review results](tasks/CUCSUR-UX-015.md#publication-review) and [27-task board](tasks/UX_REMEDIATION.md) prepared. No fixes integrated. A Node 26.13.1 in-memory TypeScript probe of both service schemas first failed to resolve TypeScript from web. Retried with the installed mobile compiler and each client's own Zod. Both accepted all four cases documented in [UX-021](tasks/CUCSUR-UX-021.md#baseline). Documentation checks cover local links, task IDs, unique finding ownership, dependency order and `git diff --cached --check`. No app suite rerun.
 
+## CUCSUR-DOCS-043 · Task handoff
+
+Verified UX-015 PR #27 merged into main at `66639b5` with `gh pr view 27 --json state,mergeCommit,baseRefName` and `git diff --stat HEAD origin/main` from the audit branch (identical trees). The audit deliverable is complete. All 39 findings remain open. DOCS-043 defines [successor preparation](DEVELOPMENT_STANDARDS.md#task-handoff) and the [template](tasks/TEMPLATE.md). Checked local links, task counts and `git diff --cached --check`. Walked through web → mobile → successor and blocked verification. Documentation only. No application tests or UX-021 implementation.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)
