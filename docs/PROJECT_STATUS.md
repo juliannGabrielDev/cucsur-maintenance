@@ -136,6 +136,19 @@ Verified on Windows with Node `v26.13.1`:
 - `git diff --check` flagged CRLF on modified lines matching the existing file format; `git -c core.whitespace=cr-at-eol diff --check` confirmed zero trailing whitespace.
 - Mobile schema/form, `tsc --noEmit`, Android/iOS checks and live API submission were out of scope for this web slice. `UX-012` remains open.
 
+Web PR #29 subsequently merged into `origin/main` at `88ca841`.
+
+## CUCSUR-UX-021 · Mobile service description
+
+Branch `fix/cucsur-ux-021-mobile-service-description` from `88ca841`. Updated `CreateReportSchema` in `apps/mobile/src/schemas/reports.zod.ts` to require a non-whitespace description for `SERVICE_REQUEST` (`"Describe el servicio que necesitas."`) while preserving fault validation (`"Agrega una descripción del problema"`). Updated `apps/mobile/src/components/reports/new-report-form.tsx` to remove the `(Opcional)` label, mark `Detalles` required, and trim `description` in submit payloads. Added `accessibilityRole="alert"` on `Input.Error` in `apps/mobile/src/components/forms/input.tsx`. Added `apps/mobile/tests/service-description.test.mjs`.
+
+Verified on Windows with Node `v26.13.1`:
+- `pnpm --filter reportes-mobile exec node --test tests/service-description.test.mjs tests/registration.test.mjs`: **9/9 passed** (3 service-description + 6 registration).
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (zero diagnostics).
+- `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
+- Android/iOS runtime checks and live API submission remain open. `UX-012` remains open until device checks pass.
+- Prepared successor brief [CUCSUR-UX-022](tasks/CUCSUR-UX-022.md) (`Ready`, not started).
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

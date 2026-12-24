@@ -246,7 +246,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 					subject: finalSubject,
 					sede: values.sede,
 					location: values.location,
-					description: values.description ?? '',
+					description: (values.description ?? '').trim(),
 					impact: values.impact,
 					...(values.departmentId
 						? { departmentId: values.departmentId }
@@ -258,7 +258,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 					subject: finalSubject,
 					sede: values.sede,
 					location: values.location,
-					description: values.description ?? '',
+					description: (values.description ?? '').trim(),
 					...(values.departmentId
 						? { departmentId: values.departmentId }
 						: {}),
@@ -556,11 +556,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 							fieldState: { error },
 						}) => (
 							<Input hasError={!!error}>
-								<Input.Label required={isFault}>
-									{isFault
-										? 'Detalles'
-										: 'Detalles (Opcional)'}
-								</Input.Label>
+								<Input.Label required>Detalles</Input.Label>
 								<Input.Container>
 									<Input.Icon name="chatbubble-ellipses-outline" />
 									<Input.Field
