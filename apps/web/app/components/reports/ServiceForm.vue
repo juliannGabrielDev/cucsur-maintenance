@@ -12,7 +12,7 @@
 	const authStore = useAuthStore();
 	const { headedDepartments, isMultiDepartmentHead } = useHeadedDepartments();
 
-	const { values, errors, meta, defineField, handleSubmit, isSubmitting, resetField } = useForm({
+	const { values, errors, defineField, handleSubmit, isSubmitting, resetField } = useForm({
 		validationSchema: toTypedSchema(CreateServiceSchema),
 		initialValues: {
 			type: ReportType.SERVICE_REQUEST,
@@ -26,7 +26,7 @@
 	const [subject] = defineField('subject');
 	const [sede] = defineField('sede');
 	const [location] = defineField('location');
-	const [description] = defineField('description');
+	const [description, descriptionAttrs] = defineField('description');
 	const [departmentId] = defineField('departmentId');
 
 	watch(
@@ -104,7 +104,7 @@
 			<h1 class="page-header__title">Solicitar un Servicio</h1>
 		</div>
 	</header>
-	<form @submit="onSubmit">
+	<form novalidate @submit="onSubmit">
 		<fieldset :disabled="isSubmitting">
 			<legend class="text-body-bold">
 				Tipo de servicio<span class="text-danger">*</span>
@@ -166,11 +166,23 @@
 			<legend class="text-body-bold">Descripción<span class="text-danger">*</span></legend>
 			<textarea
 				v-model="description"
+				v-bind="descriptionAttrs"
 				name="description"
 				id="description"
-				class="textarea min-h-35"
+				:class="['textarea min-h-35', { 'input-box--error': errors.description }]"
 				placeholder="Describe lo que necesitas con mayor detalle."
+				aria-required="true"
+				:aria-invalid="errors.description ? 'true' : undefined"
+				:aria-describedby="errors.description ? 'description-error' : undefined"
 			></textarea>
+			<span
+				v-if="errors.description"
+				id="description-error"
+				role="alert"
+				class="input-error"
+			>
+				{{ errors.description }}
+			</span>
 		</fieldset>
 		<fieldset v-if="isMultiDepartmentHead" :disabled="isSubmitting">
 			<legend class="text-body-bold">Área</legend>
@@ -228,8 +240,8 @@
 		</fieldset>
 		<button
 			type="submit"
-			:disabled="!meta.valid || isSubmitting"
-			:class="['btn', { 'btn--disabled': !meta.valid || isSubmitting }]"
+			:disabled="isSubmitting"
+			:class="['btn', { 'btn--disabled': isSubmitting }]"
 		>
 			<template v-if="isSubmitting">
 				Enviando...

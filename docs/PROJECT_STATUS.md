@@ -123,7 +123,18 @@ At `c58f362`, [review results](tasks/CUCSUR-UX-015.md#publication-review) and [2
 
 ## CUCSUR-DOCS-043 · Task handoff
 
-Verified UX-015 PR #27 merged into main at `66639b5` with `gh pr view 27 --json state,mergeCommit,baseRefName` and `git diff --stat HEAD origin/main` from the audit branch (identical trees). The audit deliverable is complete. All 39 findings remain open. DOCS-043 defines [successor preparation](DEVELOPMENT_STANDARDS.md#task-handoff) and the [template](tasks/TEMPLATE.md). Checked local links, task counts and `git diff --cached --check`. Walked through web → mobile → successor and blocked verification. Documentation only. No application tests or UX-021 implementation.
+Verified UX-015 PR #27 merged into main at `66639b5` with `gh pr view 27 --json state,mergeCommit,baseRefName` and `git diff --stat HEAD origin/main` from the audit branch (identical trees). The audit deliverable is complete. All 39 findings remain open. DOCS-043 defines [successor preparation](DEVELOPMENT_STANDARDS.md#task-handoff) and the [template](tasks/TEMPLATE.md). Checked local links, task counts and `git diff --cached --check`. Walked through web → mobile → successor and blocked verification. Documentation only. No application tests or UX-021 implementation. DOCS-043 PR #28 subsequently merged into `origin/main` at `1f52b02`.
+
+## CUCSUR-UX-021 · Web service description
+
+Branch `fix/cucsur-ux-021-web-service-description` from `1f52b02`. Updated `CreateServiceSchema.description` in `apps/web/app/schemas/reports.zod.ts` to require a trimmed non-empty string with `"Describe el servicio que necesitas."` (without changing `CreateFaultSchema` or the API contract). Updated `apps/web/app/components/reports/ServiceForm.vue` to add `novalidate`, `aria-required`, `aria-invalid`, `aria-describedby`, a `role="alert"` inline error message, error styling, and remove `!meta.valid` from the submit button `:disabled` guard so blank/whitespace submissions show inline feedback without sending requests. Added `apps/web/tests/service-schema.test.mjs` and `apps/web/tests/e2e/service-description.spec.ts`.
+
+Verified on Windows with Node `v26.13.1`:
+- `pnpm --filter reportes-web exec node --test tests/service-schema.test.mjs`: **3/3 passed**.
+- `pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test`: **12/12 passed (9.1s)** including missing/whitespace rejection with zero POSTs, preserved fields, clearing on correction, single trimmed POST, and all four role wrappers (`member`, `head`, `technician`, `manager`).
+- `git diff --check` flagged CRLF on modified lines matching the existing file format; `git -c core.whitespace=cr-at-eol diff --check` confirmed zero trailing whitespace.
+- Mobile schema/form, `tsc --noEmit`, Android/iOS checks and live API submission were out of scope for this web slice. `UX-012` remains open.
 
 ## Release blockers
 
