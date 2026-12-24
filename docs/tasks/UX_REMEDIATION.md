@@ -2,7 +2,7 @@
 
 [Audit evidence](../audits/CUCSUR-UX-015.md) · [Pilot decision](../audits/CUCSUR-UX-015.md#order-and-pilot-decision) · [Queue](README.md)
 
-**Next** Start [CUCSUR-UX-021](CUCSUR-UX-021.md) on updated main after the audit PR integrates. One active outcome per contributor. This board owns live status. Keep the original audit as evidence at c58f362.
+**Next** [CUCSUR-UX-021](CUCSUR-UX-021.md) web after the handoff convention integrates. Audit PR #27 merged at `66639b5`. One active outcome per contributor. This board owns live status. Keep the original audit as evidence at c58f362.
 
 | Tasks done | Findings verified | P1 verified | P2 verified | Ready | Planned |
 | --- | --- | --- | --- | --- | --- |
@@ -43,6 +43,8 @@ Both covers web, Android and iOS. Native covers both OSs. Dependency numbers ref
 | CUCSUR-DS-042 | P2 · Accessible structure | UX-037 | Both | — | Planned | Check language, landmarks, skip navigation, focus return, dialog names, motion settings and native announcements across consumers | — | — |
 
 ## Updating the board
+
+Follow the [project handoff](../DEVELOPMENT_STANDARDS.md#task-handoff). Link each prepared brief in the Task column. For example, after UX-021 web, keep the same brief for mobile and log web evidence separately. At the final UX-021 slice, the finishing agent prepares `CUCSUR-UX-022.md` using the [template](TEMPLATE.md) if priorities and dependencies still support it. Link it here and in the handoff. Do not close UX-012 while required device checks are outstanding.
 
 - Planned → Ready when scope, dependencies and a failure example are clear. Active records the contributor, branch and client slice below. Use Blocked with reason, owner and next check for missing dependencies.
 - Move to Review when code, tests and documentation are ready. Record actual positive and negative results by platform. Link the PR and evidence. Never count a mock, code inspection or a merged web slice as native runtime verification.
