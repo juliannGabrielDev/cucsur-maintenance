@@ -245,6 +245,17 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **17/17 passed**.
 - Android/iOS dark-mode device QA and live API run remain open. `UX-033` stays open.
 
+PR #38 subsequently merged into `origin/main` at `3532e64` (`Pilot checks / verify`: SUCCESS). Prepared successor brief [CUCSUR-UX-028](tasks/CUCSUR-UX-028.md).
+
+## CUCSUR-UX-028 · Error recovery (web slice)
+
+Branch `fix/cucsur-ux-028-web-error-recovery` from `3532e64`. Fixed broken `MEMBER` shortcuts in `apps/web/app/error.vue` (`/member/reports/new-fault` and `/member/reports/new-service`) and wired all role shortcuts through `clearError({ redirect })`. Added `apps/web/app/composables/useNetworkStatus.ts` and integrated a persistent `role="status"` message above the floating navigation groups in `AppNavbar.vue`. On reconnection, the message turns green for three seconds before disappearing. The notice retains its height through reconnect and expands or collapses over 220 ms unless reduced motion is enabled. Added `role="status"`, `aria-live="polite"`, `aria-atomic="true"`, and a labeled close button to `apps/web/app/components/shared/Toast.vue`. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with `CUCSUR-UX-028`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **10/10 passed**.
+- Mobile slice (`+not-found.tsx`, `ErrorBoundary`, Android `destructive` alert styling, alert overwrite/retry handling) remains pending. `UX-035` stays open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

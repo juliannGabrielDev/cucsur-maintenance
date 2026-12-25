@@ -16,6 +16,7 @@
 	const authStore = useAuthStore();
 
 	const goHome = () => clearError({ redirect: '/' });
+	const navigateShortcut = (path: string) => clearError({ redirect: path });
 </script>
 
 <template>
@@ -46,30 +47,35 @@
 				v-if="authStore.isAuthenticated"
 				to="/manager/reports/faults"
 				class="pill uppercase hover:bg-brutalist-yellow hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/manager/reports/faults')"
 			>
 				Fallas
 			</nuxt-link>
 			<nuxt-link
 				to="/manager/reports/services"
 				class="pill uppercase hover:bg-brutalist-green hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/manager/reports/services')"
 			>
 				Servicios
 			</nuxt-link>
 			<nuxt-link
 				to="/manager/users"
 				class="pill uppercase hover:bg-brutalist-orange hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/manager/users')"
 			>
 				Usuarios
 			</nuxt-link>
 			<nuxt-link
 				to="/manager/profile"
 				class="pill uppercase hover:bg-brutalist-pink hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/manager/profile')"
 			>
 				Mi Perfil
 			</nuxt-link>
 			<nuxt-link
 				to="/manager/notifications"
 				class="pill uppercase hover:bg-brutalist-purple hover:text-white"
+				@click.prevent="navigateShortcut('/manager/notifications')"
 			>
 				Notificaciones
 			</nuxt-link>
@@ -78,26 +84,30 @@
 		<!-- MEMBER shortcuts -->
 		<div class="shortcuts" v-if="authStore.userRole === 'MEMBER'">
 			<nuxt-link
-				to="/member/new-fault"
+				to="/member/reports/new-fault"
 				class="pill uppercase hover:bg-brutalist-yellow hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/member/reports/new-fault')"
 			>
 				Reportar una falla
 			</nuxt-link>
 			<nuxt-link
-				to="/member/new-service"
+				to="/member/reports/new-service"
 				class="pill uppercase hover:bg-brutalist-green hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/member/reports/new-service')"
 			>
 				Solicitar un servicio
 			</nuxt-link>
 			<nuxt-link
 				to="/member/profile"
 				class="pill uppercase hover:bg-brutalist-pink hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/member/profile')"
 			>
 				Mi Perfil
 			</nuxt-link>
 			<nuxt-link
 				to="/member/notifications"
 				class="pill uppercase hover:bg-brutalist-purple hover:text-white"
+				@click.prevent="navigateShortcut('/member/notifications')"
 			>
 				Notificaciones
 			</nuxt-link>
@@ -109,24 +119,28 @@
 				v-if="authStore.isAuthenticated"
 				to="/head/users"
 				class="pill uppercase hover:bg-brutalist-yellow hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/head/users')"
 			>
 				Usuarios
 			</nuxt-link>
 			<nuxt-link
 				to="/head/my-department"
 				class="pill uppercase hover:bg-brutalist-green hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/head/my-department')"
 			>
 				Mi Área
 			</nuxt-link>
 			<nuxt-link
 				to="/head/profile"
 				class="pill uppercase hover:bg-brutalist-pink hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/head/profile')"
 			>
 				Mi Perfil
 			</nuxt-link>
 			<nuxt-link
 				to="/head/notifications"
 				class="pill uppercase hover:bg-brutalist-purple hover:text-white"
+				@click.prevent="navigateShortcut('/head/notifications')"
 			>
 				Notificaciones
 			</nuxt-link>
@@ -138,30 +152,35 @@
 				v-if="authStore.isAuthenticated"
 				to="/technician/history"
 				class="pill uppercase hover:bg-brutalist-yellow hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/technician/history')"
 			>
 				Historial
 			</nuxt-link>
 			<nuxt-link
 				to="/technician/reports/new-fault"
 				class="pill uppercase hover:bg-brutalist-green hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/technician/reports/new-fault')"
 			>
 				Reportar una falla
 			</nuxt-link>
 			<nuxt-link
 				to="/technician/reports/new-service"
 				class="pill uppercase hover:bg-brutalist-orange hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/technician/reports/new-service')"
 			>
 				Solicitar un servicio
 			</nuxt-link>
 			<nuxt-link
 				to="/technician/profile"
 				class="pill uppercase hover:bg-brutalist-pink hover:text-zinc-950"
+				@click.prevent="navigateShortcut('/technician/profile')"
 			>
 				Mi Perfil
 			</nuxt-link>
 			<nuxt-link
 				to="/technician/notifications"
 				class="pill uppercase hover:bg-brutalist-purple hover:text-white"
+				@click.prevent="navigateShortcut('/technician/notifications')"
 			>
 				Notificaciones
 			</nuxt-link>

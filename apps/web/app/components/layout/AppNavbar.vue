@@ -20,6 +20,26 @@
 	});
 
 	const authStore = useAuthStore();
+	const { isOffline } = useNetworkStatus();
+
+	const restored = ref(false);
+	const networkMessage = ref<HTMLElement | null>(null);
+	const restoredHeight = ref<number>();
+	let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+
+	watch(isOffline, (offline) => {
+		clearTimeout(restoreTimer);
+		// Keep the wrapped message height until the recovery notice fades out.
+		restoredHeight.value = offline ? undefined : networkMessage.value?.offsetHeight;
+		restored.value = !offline;
+		if (!offline) {
+			restoreTimer = setTimeout(() => {
+				restored.value = false;
+			}, 3000);
+		}
+	});
+
+	onUnmounted(() => clearTimeout(restoreTimer));
 
 	const confirmingLogout = ref(false);
 
@@ -40,88 +60,125 @@
 </script>
 
 <template>
-	<div class="navbar">
-		<div class="navbar__logo-container shadow-low">
-			<NuxtLink :to="homeHref">
-				<img
-					src="~/assets/images/logo.png"
-					class="navbar__logo"
-					alt="CUCSur"
-					width="44px"
-					height="44px"
-				/>
-				<span class="sr-only">CUCSur Sistema de Reportes de Mantenimiento</span>
-			</NuxtLink>
-			<button @click="mobileMenuOpen = !mobileMenuOpen" class="navbar__mobile-menu-button">
-				<Icon
-					v-if="mobileMenuOpen"
-					icon="ion:close"
-					class="navbar__mobile-menu-button-icon"
-				/>
-				<svg v-else viewBox="0 0 24 24" class="navbar__mobile-menu-button-icon">
-					<path
-						fill="currentColor"
-						d="M22 13c0 1.11-.89 2-2 2H4a2 2 0 1 1 0-4h9l2.5 2 2.5-2h2a2 2 0 0 1 2 2M12 3C3 3 3 9 3 9h18s0-6-9-6M3 18c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3v-1H3z"
-					/>
-				</svg>
-				<span class="sr-only">{{ mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú' }}</span>
-			</button>
-		</div>
-		<nav class="navbar__links text-caption shadow-low">
-			<ul class="flex gap-2">
-				<slot />
-			</ul>
-		</nav>
-		<div class="navbar__buttons-group shadow-low">
-			<a :href="notificationsHref" class="btn btn--secondary btn--square">
-				<Icon icon="ion:notifications" />
-				<span class="sr-only">Notificaciones</span>
-			</a>
-			<div ref="settingsRef" class="relative">
-				<button class="btn btn--square" @click="toggleSettings">
-					<Icon icon="ion:settings-sharp" />
-					<span class="sr-only">Configuración</span>
-				</button>
-				<Transition
-					enter-active-class="transition-all duration-150 ease-out"
-					enter-from-class="opacity-0 translate-y-1"
-					leave-active-class="transition-all duration-100 ease-in"
-					leave-to-class="opacity-0 translate-y-1"
-				>
-					<div v-if="settingsOpen" class="settings-menu shadow-low">
-						<a :href="profileHref" class="settings-menu__item">
-							<Icon icon="ion:person-circle-outline" :width="18" :height="18" />
-							Mi perfil
-						</a>
-						<div class="settings-menu__divider" />
-						<div class="settings-menu__item settings-menu__item--no-hover">
-							<Icon icon="ion:contrast-outline" :width="18" :height="18" />
-							<select v-model="colorMode.preference" class="select flex-1">
-								<option value="light">Claro</option>
-								<option value="dark">Oscuro</option>
-								<option value="system">Sistema</option>
-							</select>
-						</div>
-						<div class="mt-6 w-full py-2 pr-4 pl-3">
-							<button
-								class="btn w-full text-sm uppercase"
-								:class="
-									confirmingLogout
-										? 'bg-brutalist-green text-zinc-900'
-										: 'btn--danger'
-								"
-								:title="
-									confirmingLogout
-										? 'Confirmar cierre de sesión'
-										: 'Cerrar sesión'
-								"
-								@click="handleLogoutClick"
+	<div class="sticky top-0 z-200">
+		<div role="status" aria-atomic="true">
+			<Transition name="network">
+				<div v-if="isOffline || restored" class="network-slot">
+					<div class="flex min-h-0 justify-center px-2">
+						<p
+							ref="networkMessage"
+							class="network-status shadow-low"
+							:style="{ minHeight: restoredHeight ? restoredHeight + 'px' : undefined }"
+							:class="isOffline ? 'bg-brutalist-yellow' : 'bg-brutalist-green'"
+						>
+							<svg
+								viewBox="0 0 24 24"
+								class="size-5 shrink-0"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
 							>
-								{{ confirmingLogout ? '¿Seguro?' : 'Cerrar Sesión' }}
-							</button>
-						</div>
+								<path
+									v-if="isOffline"
+									d="M3 3l18 18M2 8l2-1.5M10 4.3Q17 3.5 22 8M5 12l3-2M16 10l3 2M8.5 16q3.5-3 7 0M12 20h.01"
+								/>
+								<path v-else d="M4 12l5 5L20 6" />
+							</svg>
+							<span v-if="isOffline">
+								<strong>Sin conexión.</strong> Tus cambios podrían no guardarse.
+							</span>
+							<strong v-else>Conexión restablecida</strong>
+						</p>
 					</div>
-				</Transition>
+				</div>
+			</Transition>
+		</div>
+		<div class="navbar">
+			<div class="navbar__logo-container shadow-low">
+				<NuxtLink :to="homeHref">
+					<img
+						src="~/assets/images/logo.png"
+						class="navbar__logo"
+						alt="CUCSur"
+						width="44px"
+						height="44px"
+					/>
+					<span class="sr-only">CUCSur Sistema de Reportes de Mantenimiento</span>
+				</NuxtLink>
+				<button @click="mobileMenuOpen = !mobileMenuOpen" class="navbar__mobile-menu-button">
+					<Icon
+						v-if="mobileMenuOpen"
+						icon="ion:close"
+						class="navbar__mobile-menu-button-icon"
+					/>
+					<svg v-else viewBox="0 0 24 24" class="navbar__mobile-menu-button-icon">
+						<path
+							fill="currentColor"
+							d="M22 13c0 1.11-.89 2-2 2H4a2 2 0 1 1 0-4h9l2.5 2 2.5-2h2a2 2 0 0 1 2 2M12 3C3 3 3 9 3 9h18s0-6-9-6M3 18c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3v-1H3z"
+						/>
+					</svg>
+					<span class="sr-only">{{ mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú' }}</span>
+				</button>
+			</div>
+			<nav class="navbar__links text-caption shadow-low">
+				<ul class="flex gap-2">
+					<slot />
+				</ul>
+			</nav>
+			<div class="navbar__buttons-group shadow-low">
+				<a :href="notificationsHref" class="btn btn--secondary btn--square">
+					<Icon icon="ion:notifications" />
+					<span class="sr-only">Notificaciones</span>
+				</a>
+				<div ref="settingsRef" class="relative">
+					<button class="btn btn--square" @click="toggleSettings">
+						<Icon icon="ion:settings-sharp" />
+						<span class="sr-only">Configuración</span>
+					</button>
+					<Transition
+						enter-active-class="transition-all duration-150 ease-out"
+						enter-from-class="opacity-0 translate-y-1"
+						leave-active-class="transition-all duration-100 ease-in"
+						leave-to-class="opacity-0 translate-y-1"
+					>
+						<div v-if="settingsOpen" class="settings-menu shadow-low">
+							<a :href="profileHref" class="settings-menu__item">
+								<Icon icon="ion:person-circle-outline" :width="18" :height="18" />
+								Mi perfil
+							</a>
+							<div class="settings-menu__divider" />
+							<div class="settings-menu__item settings-menu__item--no-hover">
+								<Icon icon="ion:contrast-outline" :width="18" :height="18" />
+								<select v-model="colorMode.preference" class="select flex-1">
+									<option value="light">Claro</option>
+									<option value="dark">Oscuro</option>
+									<option value="system">Sistema</option>
+								</select>
+							</div>
+							<div class="mt-6 w-full py-2 pr-4 pl-3">
+								<button
+									class="btn w-full text-sm uppercase"
+									:class="
+										confirmingLogout
+											? 'bg-brutalist-green text-zinc-900'
+											: 'btn--danger'
+									"
+									:title="
+										confirmingLogout
+											? 'Confirmar cierre de sesión'
+											: 'Cerrar sesión'
+									"
+									@click="handleLogoutClick"
+								>
+									{{ confirmingLogout ? '¿Seguro?' : 'Cerrar Sesión' }}
+								</button>
+							</div>
+						</div>
+					</Transition>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -147,7 +204,7 @@
 	@reference "@/assets/css/main.css";
 
 	.navbar {
-		@apply sticky top-0 z-200 flex w-full justify-between px-2 pt-2 select-none;
+		@apply relative flex w-full justify-between px-2 pt-2 select-none;
 	}
 	.navbar__mobile-menu-button {
 		@apply block cursor-pointer lg:hidden;
@@ -166,6 +223,29 @@
 	}
 	.navbar__buttons-group {
 		@apply flex h-fit w-fit gap-2 rounded-[20px] bg-surface-container pt-2 pr-3 pb-3 pl-2;
+	}
+	.network-slot {
+		display: grid;
+		grid-template-rows: 1fr;
+	}
+	.network-enter-active,
+	.network-leave-active {
+		overflow: clip;
+		transition: grid-template-rows 220ms ease-in-out, opacity 180ms ease-out;
+	}
+	.network-enter-from,
+	.network-leave-to {
+		grid-template-rows: 0fr;
+		opacity: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.network-enter-active,
+		.network-leave-active {
+			transition: none;
+		}
+	}
+	.network-status {
+		@apply mt-2 flex h-fit items-center gap-2 rounded-2xl max-[28rem]:min-h-14 px-4 py-2 text-sm font-medium text-zinc-950 motion-safe:transition-colors;
 	}
 
 	.settings-menu {

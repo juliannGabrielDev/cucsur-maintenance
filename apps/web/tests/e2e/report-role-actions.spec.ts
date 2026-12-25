@@ -535,4 +535,53 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 		await context.close();
 	});
+
+	test('CUCSUR-UX-028: member 404 shortcuts resolve validly and offline banner toggles', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		// 404 -> Reportar una falla resolves to /member/reports/new-fault
+		await page.goto('/member/nonexistent-route-404');
+		await expect(
+			page.getByRole('heading', { name: 'Esta página no existe o ya no está disponible.' }),
+		).toBeVisible();
+		await page.getByRole('link', { name: 'Reportar una falla' }).click();
+		await expect(page).toHaveURL(/\/member\/reports\/new-fault$/);
+		await expect(
+			page.getByRole('heading', { name: 'Esta página no existe o ya no está disponible.' }),
+		).toHaveCount(0);
+
+		// 404 -> Solicitar un servicio resolves to /member/reports/new-service
+		await page.goto('/member/nonexistent-route-404');
+		await expect(
+			page.getByRole('heading', { name: 'Esta página no existe o ya no está disponible.' }),
+		).toBeVisible();
+		await page.getByRole('link', { name: 'Solicitar un servicio' }).click();
+		await expect(page).toHaveURL(/\/member\/reports\/new-service$/);
+		await expect(
+			page.getByRole('heading', { name: 'Esta página no existe o ya no está disponible.' }),
+		).toHaveCount(0);
+
+		// Offline indicator appears in the navbar when offline and disappears when online
+		await context.setOffline(true);
+		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		const status = page.getByRole('status').filter({ hasText: 'Sin conexión' });
+		await expect(status).toContainText('Tus cambios podrían no guardarse.');
+		await page.setViewportSize({ width: 320, height: 640 });
+		await expect(status).toBeInViewport({ ratio: 1 });
+
+		await context.setOffline(false);
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		await expect(status).toHaveCount(0);
+		const restored = page.getByText('Conexión restablecida');
+		await expect(restored).toBeVisible();
+		await expect(restored).toBeHidden();
+
+		await context.close();
+	});
 });
