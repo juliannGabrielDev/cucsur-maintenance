@@ -77,6 +77,8 @@ let statsStatusCode = 200;
 let statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
 let departmentsStatusCode = 200;
 let listStatusCode = 200;
+let lastListQuery = null;
+let listResponseOverride = null;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -90,6 +92,8 @@ function resetMockState(user, report, technicians = []) {
 	statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
 	departmentsStatusCode = 200;
 	listStatusCode = 200;
+	lastListQuery = null;
+	listResponseOverride = null;
 }
 
 async function seedRoleCookies(context, user) {
@@ -149,8 +153,13 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (url.pathname === '/api/reports/list') {
+				lastListQuery = url.searchParams.toString();
 				if (listStatusCode >= 400) {
 					sendJson({ message: 'List unavailable' }, listStatusCode);
+					return;
+				}
+				if (listResponseOverride) {
+					sendJson(listResponseOverride(url.searchParams));
 					return;
 				}
 				sendJson({
@@ -426,5 +435,54 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 			await context.close();
 		}
+	});
+
+	test('CUCSUR-WEB-025: technician history paginates and excludes non-historical statuses', async ({
+		browser,
+	}) => {
+		resetMockState(users.technician, makeReport());
+		listResponseOverride = (params) => {
+			const pageNum = Number(params.get('page') || 1);
+			return {
+				data: [
+					makeReport({
+						id: `hist-page-${pageNum}`,
+						subject: `Trabajo histórico página ${pageNum}`,
+						status: 'CLOSED',
+					}),
+				],
+				meta: {
+					total: 2,
+					page: pageNum,
+					lastPage: 2,
+					hasNextPage: pageNum < 2,
+					hasPreviousPage: pageNum > 1,
+				},
+			};
+		};
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.technician);
+
+		// Non-historical status query param falls back to CLOSED,CANCELLED
+		await page.goto('/technician/history?status=IN_PROGRESS');
+		await expect(page.getByRole('cell', { name: 'Trabajo histórico página 1' })).toBeVisible();
+		expect(decodeURIComponent(lastListQuery || '')).toContain('status=CLOSED,CANCELLED');
+
+		// Estado filter exposes only historical statuses (Cerrado, Cancelado)
+		await page.getByRole('button', { name: /Estado/i }).first().click();
+		await expect(page.getByText('Cerrado').first()).toBeVisible();
+		await expect(page.getByText('Cancelado').first()).toBeVisible();
+		await expect(page.getByText('En Progreso')).toHaveCount(0);
+		await expect(page.getByText('Pendiente')).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		// Pagination renders real <Pagination> and loads page 2
+		await expect(page.locator('base-pagination')).toHaveCount(0);
+		await page.getByRole('button', { name: '2', exact: true }).click();
+		await expect(page.getByRole('cell', { name: 'Trabajo histórico página 2' })).toBeVisible();
+
+		await context.close();
 	});
 });
