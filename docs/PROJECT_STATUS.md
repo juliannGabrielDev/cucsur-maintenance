@@ -197,6 +197,17 @@ Verified on Linux:
 - Independent review (`cucsur-reviewer`): **Approved with notes** (both non-blocking mobile notes addressed; noted API `ReportsService.reassign` does not yet reject same-technician reassignment server-side).
 - Android/iOS device runtime checks and live API submission remain open. `UX-025` stays open until device checks pass.
 
+Mobile PR #34 subsequently merged into `origin/main` at `fe9e272`.
+
+## CUCSUR-UX-024 · Web home load integrity
+
+Branch `fix/cucsur-ux-024-web-home-load-integrity` from `fe9e272`. Captured `error`/`refresh` for stats on `apps/web/app/pages/member/index.vue`, `apps/web/app/pages/head/index.vue`, and `apps/web/app/pages/technician/index.vue`, plus `departmentsError`/`refreshDepartments` on `head/index.vue`. Replaced failed KPI grids with `<ErrorState>` so HTTP 500 never renders false `0` KPIs, and unified all `@retry` handlers with `retryAll()` (`Promise.allSettled`). Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with the `CUCSUR-UX-024` test across all three roles.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **7/7 passed (7.6s)**.
+- Live API run and mobile slice remain pending. `UX-009` stays open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

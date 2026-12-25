@@ -31,7 +31,12 @@
 	const router = useRouter();
 
 	// ponytail: fetch technician stats directly from the api
-	const { data: stats, pending: statsPending } = await useAsyncData<ApiTechnicianReportStats>(
+	const {
+		data: stats,
+		pending: statsPending,
+		error: statsError,
+		refresh: refreshStats,
+	} = await useAsyncData<ApiTechnicianReportStats>(
 		'technician-faults-stats',
 		() => $api('/reports/faults/stats'),
 	);
@@ -203,6 +208,10 @@
 	const reports = computed(() => reportsResponse.value?.data ?? []);
 	const meta = computed(() => reportsResponse.value?.meta);
 
+	function retryAll() {
+		return Promise.allSettled([refresh(), refreshStats()]);
+	}
+
 	const statusConfig = STATUS_CONFIG;
 	const faultCategoryConfig = FAULT_CATEGORY_CONFIG;
 	const serviceCategoryConfig = SERVICE_CATEGORY_CONFIG;
@@ -244,7 +253,13 @@
 		<!-- stats -->
 		<section class="stats">
 			<h2 class="stats__title">Estadísticas</h2>
-			<div class="stats__grid">
+			<ErrorState
+				v-if="statsError"
+				title="No se pudieron cargar las estadísticas"
+				message="No pudimos obtener los conteos actuales. Intenta nuevamente."
+				@retry="retryAll"
+			/>
+			<div v-else class="stats__grid">
 				<StatCard
 					label="Totales"
 					:value="stats?.total ?? 0"
@@ -452,7 +467,7 @@
 				<ErrorState
 					v-else-if="error"
 					message="Ocurrió un problema de conexión con el servidor."
-					@retry="refresh"
+					@retry="retryAll"
 				/>
 				<EmptyState
 					v-else-if="reports.length === 0 && !pending"
@@ -488,7 +503,7 @@
 				<ErrorState
 					v-else-if="error"
 					message="Ocurrió un problema de conexión con el servidor."
-					@retry="refresh"
+					@retry="retryAll"
 				/>
 				<EmptyState
 					v-else-if="reports.length === 0 && !pending"
@@ -602,7 +617,7 @@
 							<td colspan="8">
 								<ErrorState
 									message="Ocurrió un problema de conexión con el servidor."
-									@retry="refresh"
+									@retry="retryAll"
 								/>
 							</td>
 						</tr>
@@ -758,7 +773,7 @@
 							<td colspan="7">
 								<ErrorState
 									message="Ocurrió un problema de conexión con el servidor."
-									@retry="refresh"
+									@retry="retryAll"
 								/>
 							</td>
 						</tr>
