@@ -1,3 +1,6 @@
+import { ErrorState } from '@/components/common/error-state';
+import { NetworkStatusBanner } from '@/components/common/network-status-banner';
+import { DotBackground } from '@/components/ui/dot-background';
 import {
 	AlertOptions,
 	AlertProvider,
@@ -28,7 +31,7 @@ import {
 	QueryClientProvider,
 } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -38,6 +41,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
+
+export function ErrorBoundary({ error: _error, retry }: ErrorBoundaryProps) {
+	return (
+		<DotBackground
+			style={{
+				flex: 1,
+				justifyContent: 'center',
+				paddingHorizontal: 24,
+			}}
+		>
+			<ErrorState
+				title="Algo salió mal"
+				description="Ocurrió un error inesperado al mostrar esta pantalla."
+				retryLabel="Reintentar"
+				onRetry={retry}
+			/>
+		</DotBackground>
+	);
+}
 
 const showAlertHandler: {
 	current: (title: string, options?: AlertOptions) => void;
@@ -197,6 +219,7 @@ function AppContent() {
 							zIndex: 9999,
 						}}
 					/>
+					<NetworkStatusBanner />
 				</BlurTargetProvider>
 			</GestureHandlerRootView>
 		</QueryClientProvider>

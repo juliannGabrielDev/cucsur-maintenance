@@ -1,3 +1,4 @@
+import { brand } from '@/constants/theme';
 import { AlertDialog, Host, Text, TextButton } from '@expo/ui/jetpack-compose';
 import { AlertComponentProps } from './types';
 
@@ -7,6 +8,7 @@ export default function AlertComponent({
 	message,
 	confirmText,
 	cancelText,
+	destructive,
 	onConfirm,
 	onDismiss,
 }: AlertComponentProps) {
@@ -28,7 +30,9 @@ export default function AlertComponent({
 				)}
 				<AlertDialog.ConfirmButton>
 					<TextButton onClick={onConfirm}>
-						<Text>{confirmText}</Text>
+						<Text color={destructive ? brand.danger : undefined}>
+							{confirmText}
+						</Text>
 					</TextButton>
 				</AlertDialog.ConfirmButton>
 				{cancelText && (

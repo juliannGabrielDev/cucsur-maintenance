@@ -1,4 +1,9 @@
 import AlertComponent from '@/components/ui/alert-component';
+import {
+	AlertQueueItem,
+	dequeueAlert,
+	enqueueAlert,
+} from '@/utils/alert-queue';
 import React, { createContext, useCallback, useContext, useState } from 'react';
 
 export interface AlertOptions {
@@ -18,48 +23,51 @@ interface AlertContextType {
 const AlertContext = createContext<AlertContextType | undefined>(undefined);
 
 export function AlertProvider({ children }: { children: React.ReactNode }) {
-	const [visible, setVisible] = useState(false);
-	const [title, setTitle] = useState('');
-	const [options, setOptions] = useState<AlertOptions | undefined>(undefined);
+	const [queue, setQueue] = useState<AlertQueueItem<AlertOptions>[]>([]);
+
+	const current = queue[0];
+	const visible = Boolean(current);
 
 	const showAlert = useCallback((titleStr: string, opts?: AlertOptions) => {
-		setTitle(titleStr);
-		setOptions(opts);
-		setVisible(true);
+		setQueue((prev) => enqueueAlert(prev, { title: titleStr, options: opts }));
+	}, []);
+
+	const dismissCurrent = useCallback((runCallback: 'confirm' | 'cancel') => {
+		setQueue((prev) => {
+			const active = prev[0];
+			if (active) {
+				if (runCallback === 'confirm' && active.options?.onConfirm) {
+					queueMicrotask(active.options.onConfirm);
+				} else if (runCallback === 'cancel' && active.options?.onCancel) {
+					queueMicrotask(active.options.onCancel);
+				}
+			}
+			return dequeueAlert(prev);
+		});
 	}, []);
 
 	const hideAlert = useCallback(() => {
-		setVisible(false);
-		// Run onCancel callback if user dismissed it without confirming
-		if (options?.onCancel) {
-			options.onCancel();
-		}
-	}, [options]);
+		dismissCurrent('cancel');
+	}, [dismissCurrent]);
 
 	const handleConfirm = useCallback(() => {
-		setVisible(false);
-		if (options?.onConfirm) {
-			options.onConfirm();
-		}
-	}, [options]);
+		dismissCurrent('confirm');
+	}, [dismissCurrent]);
 
 	const handleDismiss = useCallback(() => {
-		setVisible(false);
-		if (options?.onCancel) {
-			options.onCancel();
-		}
-	}, [options]);
+		dismissCurrent('cancel');
+	}, [dismissCurrent]);
 
 	return (
 		<AlertContext.Provider value={{ showAlert, hideAlert }}>
 			{children}
 			<AlertComponent
 				visible={visible}
-				title={title}
-				message={options?.message}
-				confirmText={options?.confirmText || 'Aceptar'}
-				cancelText={options?.cancelText}
-				destructive={options?.destructive}
+				title={current?.title ?? ''}
+				message={current?.options?.message}
+				confirmText={current?.options?.confirmText || 'Aceptar'}
+				cancelText={current?.options?.cancelText}
+				destructive={current?.options?.destructive}
 				onConfirm={handleConfirm}
 				onDismiss={handleDismiss}
 			/>
