@@ -69,13 +69,19 @@ let mockServer;
 let currentUser = users.member;
 let currentReport = makeReport();
 let technicianListCalls = 0;
+let lastTechnicianListQuery = null;
+let techniciansFixture = [];
 let rejectPayload = null;
+let reassignPayload = null;
 
-function resetMockState(user, report) {
+function resetMockState(user, report, technicians = []) {
 	currentUser = user;
 	currentReport = report;
 	technicianListCalls = 0;
+	lastTechnicianListQuery = null;
+	techniciansFixture = technicians;
 	rejectPayload = null;
+	reassignPayload = null;
 }
 
 async function seedRoleCookies(context, user) {
@@ -121,7 +127,25 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			}
 			if (url.pathname === '/api/users/technician/list') {
 				technicianListCalls += 1;
-				sendJson({ data: [], meta: { total: 0, page: 1, lastPage: 1 } });
+				lastTechnicianListQuery = url.searchParams.toString();
+				sendJson({
+					data: techniciansFixture,
+					meta: { total: techniciansFixture.length, page: 1, lastPage: 1 },
+				});
+				return;
+			}
+			if (
+				req.method === 'PATCH' &&
+				url.pathname === `/api/reports/${currentReport.id}/reassign`
+			) {
+				let body = '';
+				req.on('data', (chunk) => {
+					body += chunk;
+				});
+				req.on('end', () => {
+					reassignPayload = body ? JSON.parse(body) : null;
+					sendJson({ success: true });
+				});
 				return;
 			}
 			if (url.pathname === `/api/reports/${currentReport.id}/view`) {
@@ -236,6 +260,86 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			comment: 'Solicitud duplicada para esta área.',
 		});
 		await expect(page.getByRole('button', { name: 'Rechazar' })).toHaveCount(0);
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-023: reassign filters active staff, blocks current assignee, and resets state', async ({
+		browser,
+	}) => {
+		const techCurrent = {
+			id: 'tech-current',
+			name: 'Ana Técnico',
+			email: 'ana@cucsur.udg.mx',
+			role: 'TECHNICIAN',
+			isActive: true,
+			specialties: ['GENERAL'],
+		};
+		const techNext = {
+			id: 'tech-next',
+			name: 'Luis Técnico',
+			email: 'luis@cucsur.udg.mx',
+			role: 'TECHNICIAN',
+			isActive: true,
+			specialties: ['GENERAL'],
+		};
+		const techInactive = {
+			id: 'tech-inactive',
+			name: 'Inactivo Demo',
+			email: 'inactivo@cucsur.udg.mx',
+			role: 'TECHNICIAN',
+			isActive: false,
+			specialties: ['GENERAL'],
+		};
+
+		const assignedReport = makeReport({
+			status: 'ASSIGNED',
+			assignedToId: techCurrent.id,
+			assignedTo: techCurrent,
+		});
+		resetMockState(users.manager, assignedReport, [
+			techCurrent,
+			techNext,
+			techInactive,
+		]);
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto(`/manager/reports/${assignedReport.id}`);
+		await expect(page.getByRole('heading', { name: assignedReport.subject })).toBeVisible();
+		expect(lastTechnicianListQuery).toContain('isActive=true');
+
+		await page.getByTitle('Reasignar técnico').click();
+		await expect(page.getByRole('heading', { name: 'Reasignar Técnico' })).toBeVisible();
+
+		// Inactive technician is excluded
+		await expect(page.getByText('Inactivo Demo')).toHaveCount(0);
+
+		// Current assignee is marked and disabled
+		const currentButton = page.getByRole('button', { name: /Ana Técnico/ });
+		await expect(currentButton).toBeDisabled();
+		await expect(currentButton.getByText('Asignado actual')).toBeVisible();
+
+		// Selecting next technician and entering comment, then closing resets state
+		await page.getByRole('button', { name: /Luis Técnico/ }).click();
+		await page.locator('#assignComment').fill('Nota temporal');
+		await page.getByRole('button', { name: 'Cancelar' }).click();
+
+		await page.getByTitle('Reasignar técnico').click();
+		await expect(page.locator('#assignComment')).toHaveValue('');
+		await expect(page.getByRole('button', { name: 'Reasignar', exact: true })).toBeDisabled();
+
+		// Reassign to valid active technician
+		await page.getByRole('button', { name: /Luis Técnico/ }).click();
+		await page.locator('#assignComment').fill('Cambio de turno autorizado.');
+		await page.getByRole('button', { name: 'Reasignar', exact: true }).click();
+
+		await expect.poll(() => reassignPayload).toEqual({
+			assignedToId: techNext.id,
+			comment: 'Cambio de turno autorizado.',
+		});
 
 		await context.close();
 	});

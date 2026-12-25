@@ -172,6 +172,19 @@ Verified on Linux:
 - Android/iOS device runtime checks and live API submission remain open. `UX-018` stays open until device checks pass.
 - Prepared successor brief [CUCSUR-UX-023](tasks/CUCSUR-UX-023.md) (`Ready`, not started).
 
+Mobile PR #32 subsequently merged into `origin/main` at `ae61f1e`. `UX-018` stays open pending Android/iOS device checks.
+
+## CUCSUR-UX-023 · Web safe reassignment and API history names
+
+Branch `fix/cucsur-ux-023-web-safe-reassignment` from `ae61f1e`. Updated `ReportsService.reassign` in `apps/api/src/modules/reports/reports.service.ts` to include `assignedTo.name` and log human-readable names (`Reasignado de <previous> a <next>.`) instead of raw user IDs, updating `apps/api/src/modules/reports/reports.transitions.spec.ts`. Updated `apps/web/app/components/reports/ReportDetail.vue` to send `isActive: true` when fetching technicians, filter out inactive staff defensively, switch the modal title and submit button between `"Asignar"` and `"Reasignar"`, disable/badge the current assignee (`"Asignado actual"`), and reset modal state when closing. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with the `CUCSUR-UX-023` reassignment regression test.
+
+Verified on Linux:
+- `pnpm --filter reportes-backend test`: **13/13 suites, 111/111 passed**.
+- `pnpm --filter reportes-backend build`: **exit 0**.
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test`: **17/18 passed** (1 timeout in `service-description.spec.ts` on `context.close()` under 8-worker contention); rerun `tests/e2e/service-description.spec.ts` passed **5/5 (5.9s)**; new `CUCSUR-UX-023` reassign test passed (2.4s).
+- Live API run and mobile slice (`AssignTechnicianSheet`) remain pending. `UX-025` stays open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)
