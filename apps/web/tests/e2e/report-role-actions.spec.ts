@@ -79,6 +79,7 @@ let departmentsStatusCode = 200;
 let listStatusCode = 200;
 let lastListQuery = null;
 let listResponseOverride = null;
+let profileEditStatusCode = 200;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -94,6 +95,7 @@ function resetMockState(user, report, technicians = []) {
 	listStatusCode = 200;
 	lastListQuery = null;
 	listResponseOverride = null;
+	profileEditStatusCode = 200;
 }
 
 async function seedRoleCookies(context, user) {
@@ -131,6 +133,25 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			}
 			if (url.pathname === '/api/users/me') {
 				sendJson(currentUser);
+				return;
+			}
+			if (req.method === 'PATCH' && url.pathname === '/api/users/me/edit') {
+				let body = '';
+				req.on('data', (chunk) => {
+					body += chunk;
+				});
+				req.on('end', () => {
+					if (profileEditStatusCode >= 400) {
+						sendJson(
+							{ message: 'No se pudo guardar en este momento.' },
+							profileEditStatusCode,
+						);
+						return;
+					}
+					const patch = body ? JSON.parse(body) : {};
+					currentUser = { ...currentUser, ...patch };
+					sendJson(currentUser);
+				});
 				return;
 			}
 			if (url.pathname === '/api/departments/my') {
@@ -482,6 +503,35 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await expect(page.locator('base-pagination')).toHaveCount(0);
 		await page.getByRole('button', { name: '2', exact: true }).click();
 		await expect(page.getByRole('cell', { name: 'Trabajo histórico página 2' })).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-027: web profile keeps edit mode and input on HTTP 500 and saves on retry', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+		profileEditStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, currentUser);
+
+		await page.goto('/member/profile');
+		await expect(page.getByRole('button', { name: 'Cambiar avatar' })).toBeVisible();
+		await page.getByRole('button', { name: 'Editar' }).click();
+
+		const nameInput = page.locator('input[placeholder="Nombre"]');
+		await nameInput.fill('Miembro Actualizado');
+		await page.getByRole('button', { name: 'Guardar' }).click();
+
+		await expect(page.getByRole('alert')).toContainText('No se pudo guardar en este momento.');
+		await expect(nameInput).toHaveValue('Miembro Actualizado');
+
+		// Retry succeeds
+		profileEditStatusCode = 200;
+		await page.getByRole('button', { name: 'Guardar' }).click();
+		await expect(page.getByText('Miembro Actualizado').first()).toBeVisible();
 
 		await context.close();
 	});
