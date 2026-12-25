@@ -1,5 +1,6 @@
 import Avatar from '@/components/common/avatar';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import {
 	FilterChip,
 	FilterChipGroup,
@@ -78,7 +79,11 @@ export default function HeadHome() {
 		string | undefined
 	>(undefined);
 
-	const { data: myDepartments = [] } = useMyDepartments();
+	const {
+		data: myDepartments = [],
+		isError: isDepartmentsError,
+		refetch: refetchDepartments,
+	} = useMyDepartments();
 	const isMultiDepartment = myDepartments.length > 1;
 
 	// ==========================================
@@ -175,6 +180,7 @@ export default function HeadHome() {
 	const {
 		data,
 		isLoading: isReportsLoading,
+		isError: isReportsError,
 		refetch: refetchReports,
 		isRefetching: isReportsRefetching,
 	} = useListReports({
@@ -202,10 +208,15 @@ export default function HeadHome() {
 			: faultsStatsQuery;
 	const stats = activeStatsQuery.data;
 	const isStatsLoading = activeStatsQuery.isLoading;
+	const isStatsError = activeStatsQuery.isError;
 	const refetchStats = activeStatsQuery.refetch;
 
 	const handleRefresh = async () => {
-		await Promise.all([refetchReports(), refetchStats()]);
+		await Promise.allSettled([
+			refetchReports(),
+			refetchStats(),
+			refetchDepartments(),
+		]);
 	};
 
 	// ====================================================================================
@@ -275,6 +286,22 @@ export default function HeadHome() {
 					)}
 
 					{/* Stats */}
+					{isDepartmentsError ? (
+						<ErrorState
+							compact
+							title="No se pudieron cargar tus departamentos"
+							description="No pudimos obtener los departamentos de tu jefatura. Intenta nuevamente."
+							onRetry={handleRefresh}
+						/>
+					) : null}
+					{isStatsError ? (
+						<ErrorState
+							compact
+							title="No se pudieron cargar las estadísticas"
+							description="No pudimos obtener los conteos actuales. Intenta nuevamente."
+							onRetry={handleRefresh}
+						/>
+					) : (
 					<View style={styles.statsGrid}>
 						<View style={styles.statsRow}>
 							<StatCard
@@ -313,6 +340,7 @@ export default function HeadHome() {
 							/>
 						</View>
 					</View>
+					)}
 
 					{/* Type switcher */}
 					<TabSwitcher
@@ -444,6 +472,12 @@ export default function HeadHome() {
 					{/* Reports List */}
 					{isReportsLoading ? (
 						<ReportCardListSkeleton count={4} />
+					) : isReportsError ? (
+						<ErrorState
+							title="No se pudieron cargar los reportes"
+							description="Ocurrió un problema de conexión con el servidor."
+							onRetry={handleRefresh}
+						/>
 					) : reports.length === 0 ? (
 						<EmptyState
 							icon="document-text"

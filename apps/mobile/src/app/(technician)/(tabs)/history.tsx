@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { Pagination } from '@/components/common/pagination';
 import { PullToRefresh } from '@/components/common/pull-to-refresh';
 import StyledText from '@/components/common/styled-text';
@@ -54,6 +55,7 @@ export default function TechnicianHistory() {
 	const {
 		data,
 		isLoading: isReportsLoading,
+		isError: isReportsError,
 		refetch: refetchReports,
 		isRefetching: isReportsRefetching,
 	} = useListReports({
@@ -133,6 +135,12 @@ export default function TechnicianHistory() {
 				{/* Lista de reportes */}
 				{isReportsLoading ? (
 					<ReportCardListSkeleton count={4} />
+				) : isReportsError ? (
+					<ErrorState
+						title="No se pudo cargar el historial"
+						description="Ocurrió un problema de conexión con el servidor."
+						onRetry={handleRefresh}
+					/>
 				) : reports.length === 0 ? (
 					<EmptyState
 						icon="document-text"

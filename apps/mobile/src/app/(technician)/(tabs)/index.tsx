@@ -1,5 +1,6 @@
 import Avatar from '@/components/common/avatar';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { FilterChip, FilterChipGroup } from '@/components/common/filter-chip';
 import {
 	FilterDrawerBar,
@@ -146,6 +147,7 @@ export default function TechnicianHome() {
 	const {
 		data,
 		isLoading: isReportsLoading,
+		isError: isReportsError,
 		refetch: refetchReports,
 		isRefetching: isReportsRefetching,
 	} = useListReports({
@@ -163,11 +165,12 @@ export default function TechnicianHome() {
 	const {
 		data: stats,
 		isLoading: isStatsLoading,
+		isError: isStatsError,
 		refetch: refetchStats,
 	} = useFaultsStats<ApiTechnicianReportsStats>();
 
 	const handleRefresh = async () => {
-		await Promise.all([refetchReports(), refetchStats()]);
+		await Promise.allSettled([refetchReports(), refetchStats()]);
 	};
 
 	// ====================================================================================
@@ -204,6 +207,14 @@ export default function TechnicianHome() {
 						</StyledText>
 					</View>
 
+					{isStatsError ? (
+						<ErrorState
+							compact
+							title="No se pudieron cargar las estadísticas"
+							description="No pudimos obtener los conteos actuales. Intenta nuevamente."
+							onRetry={handleRefresh}
+						/>
+					) : (
 					<View style={styles.statsGrid}>
 						<View style={styles.statsRow}>
 							<StatCard
@@ -242,6 +253,7 @@ export default function TechnicianHome() {
 							/>
 						</View>
 					</View>
+					)}
 
 					<TabSwitcher
 						value={selectedReportType}
@@ -370,6 +382,12 @@ export default function TechnicianHome() {
 
 					{isReportsLoading ? (
 						<ReportCardListSkeleton count={4} />
+					) : isReportsError ? (
+						<ErrorState
+							title="No se pudieron cargar los reportes"
+							description="Ocurrió un problema de conexión con el servidor."
+							onRetry={handleRefresh}
+						/>
 					) : reports.length === 0 ? (
 						<EmptyState
 							icon="document-text"
