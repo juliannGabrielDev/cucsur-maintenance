@@ -1,0 +1,83 @@
+# CUCSUR-UX-023 · Safe technician reassignment and active-staff filtering
+
+## Status and ownership
+
+- Owner and reviewer — Client engineering (web and mobile) with API audit-history verification (`cucsur-reviewer`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Ready`).
+- Priority and reason — P1 (`UX-025`). Offering inactive technicians, leaking selection state across reports, or showing raw user IDs in history causes failed or misdirected reassignments.
+
+## Related audit findings
+
+- [UX-025](../audits/CUCSUR-UX-015.md#session-08-evidence) (P1): confirmed in Session 08.
+
+## Current behavior
+
+At `c58f362`:
+
+- **Mobile (`AssignTechnicianSheet` / `MOB-017`):**
+  - Omits `isActive: true` when fetching technicians, listing inactive staff without a badge.
+  - Never resets selected technician/comment/filter state between reports or after closing.
+- **Web (`ReportDetail.vue` / `WEB-022` and API history):**
+  - Reassign dialog keeps the `"Asignar Técnico"` title.
+  - Allows selecting the currently assigned technician as the reassignment target.
+  - History logs raw user IDs instead of human-readable names when recording reassignments (verify API message format before editing).
+
+## Expected behavior
+
+- Both clients only offer active technicians (`isActive: true`) during assignment and reassignment.
+- Selection, comment, search and filter state reset cleanly when opening/closing the sheet/modal or switching reports.
+- Reassign dialogs clearly label `"Reasignar Técnico"` and identify/prevent picking the already assigned technician.
+- Status history shows readable assignee names instead of raw user IDs.
+
+## Scope
+
+- Web assignment/reassignment modal title, current-assignee guard, active filter and readable history display.
+- Mobile `AssignTechnicianSheet` `isActive: true` query, state reset, reassign title and current-assignee guard.
+- Small API check/fix only if raw IDs are written in `ReportsService.reassign` history comments.
+
+## Out of scope
+
+- Accessible dialog semantics, reopen validation and inline priority table controls (`CUCSUR-UX-038` / `UX-026`, `UX-027`).
+- Displaced-technician notification handoffs (`CUCSUR-API-030` / `UX-038`).
+
+## Dependencies
+
+- Depends on `CUCSUR-UX-022` integrating on `origin/main` before starting implementation.
+- Android and iOS runtime verification require attached devices/emulators (record explicitly if blocked).
+
+## Affected files
+
+- Web: `apps/web/app/components/reports/ReportDetail.vue` and `apps/web/tests/e2e/`.
+- Mobile: `apps/mobile/src/components/reports/assign-technician-sheet.tsx`, `apps/mobile/src/components/reports/report-details.tsx`, and `apps/mobile/tests/`.
+- API (only if needed for readable history comments): `apps/api/src/modules/reports/reports.service.ts`.
+
+## Implementation plan
+
+| Slice | Branch from current main | Deliverable | Prerequisite |
+| --- | --- | --- | --- |
+| Web (+ API history check) | `fix/cucsur-ux-023-web-safe-reassignment` | Reassign title, exclude/mark current assignee, ensure `isActive: true`, readable reassignment history, Playwright test | `CUCSUR-UX-022` integrated |
+| Mobile | `fix/cucsur-ux-023-mobile-safe-reassignment` | Filter `isActive: true`, reset sheet state on open/close, reassign title and current-assignee guard, unit test | Web slice integrated |
+
+## Acceptance criteria
+
+- [ ] Given an inactive technician exists, when a Manager opens assign or reassign on web or mobile, then the inactive technician is not selectable.
+- [ ] Given a Manager switches from report A to report B, when opening assign/reassign on report B, then no previous technician selection, comment or search filter remains.
+- [ ] Given a report is already assigned to Tech A, when a Manager opens reassign, then the dialog title indicates reassignment and Tech A cannot be selected as the new assignee.
+- [ ] Given a reassignment completes, when viewing the report history, then current and new assignees are identified by name rather than raw IDs.
+
+## Regression tests
+
+- From root: `pnpm --filter reportes-web build`, `pnpm --filter reportes-web exec playwright test`, `pnpm --filter reportes-mobile exec tsc --noEmit`, targeted unit tests and `git -c core.whitespace=cr-at-eol diff --check`.
+- If API history comment changes: `pnpm --filter reportes-backend test` and `pnpm --filter reportes-backend build`.
+- Manual Android and iOS checks per OS when devices are attached.
+
+## Verification evidence
+
+| Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
+| --- | --- | --- | --- | --- |
+| Web | — | Pending | Pending | Pending |
+| Mobile | — | Pending | Pending | Pending |
+
+## Follow-up tasks
+
+- After `CUCSUR-UX-023` integrates, `CUCSUR-UX-038` (`UX-026`, `UX-027`, manager controls) becomes unblocked.

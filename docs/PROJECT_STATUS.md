@@ -160,6 +160,18 @@ Verified on Linux:
 - `pnpm --filter reportes-web exec playwright test`: **17/17 passed (9.6s)** (7 auth smoke + 5 service description + 5 role/state actions).
 - Live API submission and mobile slice (`MOB-014`–`MOB-017`) were out of scope for this web slice. `UX-018` remains open.
 
+Web PR #31 subsequently merged into `origin/main` at `da6414e`.
+
+## CUCSUR-UX-022 · Mobile role-based report actions
+
+Branch `fix/cucsur-ux-022-mobile-role-actions` from `da6414e`. Added `apps/mobile/src/utils/report-actions.ts` (`getReportActionPermissions`) and wired it into `apps/mobile/src/components/reports/report-details.tsx` to hide Head `Rechazar` on `APPROVED` faults, allow Manager `Rechazar` on `APPROVED` services, and gate Technician `"Agregar Comentario"` / `AddWorkLogSheet` to assigned technicians on `ASSIGNED` or `IN_PROGRESS` reports. Added `useUpdateReportPriority` in `apps/mobile/src/hooks/use-reports.ts` and `apps/mobile/src/components/reports/priority-sheet.tsx` so Managers can update priority on non-terminal reports (`MOB-017`). Added `apps/mobile/tests/report-actions.test.mjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec node --test tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **13/13 passed** (4 role-actions + 3 service-description + 6 registration).
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- Android/iOS device runtime checks and live API submission remain open. `UX-018` stays open until device checks pass.
+- Prepared successor brief [CUCSUR-UX-023](tasks/CUCSUR-UX-023.md) (`Ready`, not started).
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

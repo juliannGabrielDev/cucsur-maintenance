@@ -246,3 +246,27 @@ export function useAssignReport(id: string) {
 		},
 	});
 }
+
+/**
+ * Actualiza la prioridad de un reporte (solo Manager).
+ */
+export function useUpdateReportPriority(id: string) {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async (priority: Priority) => {
+			const { data } = await api.patch<ApiReport>(
+				`/reports/${id}/priority`,
+				{ priority },
+			);
+			return data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: reportKeys.view(id) });
+			queryClient.invalidateQueries({ queryKey: reportKeys.all });
+		},
+		meta: {
+			errorMessage: 'No se pudo actualizar la prioridad.',
+		},
+	});
+}

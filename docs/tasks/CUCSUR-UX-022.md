@@ -66,10 +66,10 @@ At `c58f362`:
 ## Acceptance criteria
 
 - [x] Given a Member, Head or Technician opens report detail on web, when the page loads, then zero requests are sent to `/users/technician/list`.
-- [ ] Given a Department Head views an `APPROVED` fault on web or mobile, when checking available actions, then `RECHAZAR` is not offered. (Web verified; mobile pending.)
+- [x] Given a Department Head views an `APPROVED` fault on web or mobile, when checking available actions, then `RECHAZAR` is not offered. (Web Playwright + mobile helper test verified; Android/iOS device runtime pending.)
 - [x] Given a Manager views an `APPROVED` service on web, when checking available actions, then `RECHAZAR` is offered and triggers the authorized transition.
-- [ ] Given a Technician views an unassigned, `RESOLVED` or `CLOSED` report on mobile, when checking available actions, then `"Agregar Comentario"` is not offered.
-- [ ] Given a Manager views a mutable report on mobile (`MOB-017`), when updating priority, then the authorized API call succeeds and reflects the updated value.
+- [x] Given a Technician views an unassigned, `RESOLVED` or `CLOSED` report on mobile, when checking available actions, then `"Agregar Comentario"` is not offered. (Helper test verified; Android/iOS device runtime pending.)
+- [x] Given a Manager views a mutable report on mobile (`MOB-017`), when updating priority, then the authorized API call succeeds and reflects the updated value. (`PrioritySheet` + `useUpdateReportPriority` wired; live device check pending.)
 - [x] API authorization remains enforced server-side (no API weakening).
 
 ## Regression tests
@@ -81,8 +81,8 @@ At `c58f362`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | `fix/cucsur-ux-022-web-role-actions` from `82f59c3` | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test`; `git diff --check` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **17/17 passed (9.6s)** including new `report-role-actions.spec.ts` covering zero `/users/technician/list` fetches for Member/Head/Technician (SSR + client), Head `Rechazar` hidden on `APPROVED` fault and visible on `PENDING_APPROVAL`, and Manager `Rechazar` on `APPROVED` service triggering `PATCH /reports/:id/reject` + technician list fetch. Live API run not executed. | Pending maintainer push/PR/merge |
-| Mobile | — | Pending | Pending | Pending |
+| Web | `fix/cucsur-ux-022-web-role-actions` from `82f59c3` | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test`; `git diff --check` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **17/17 passed (9.6s)** including new `report-role-actions.spec.ts` covering zero `/users/technician/list` fetches for Member/Head/Technician (SSR + client), Head `Rechazar` hidden on `APPROVED` fault and visible on `PENDING_APPROVAL`, and Manager `Rechazar` on `APPROVED` service triggering `PATCH /reports/:id/reject` + technician list fetch. Live API run not executed. | PR #31 / `da6414e` |
+| Mobile | `fix/cucsur-ux-022-mobile-role-actions` from `da6414e` | `pnpm --filter reportes-mobile exec node --test tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`; `pnpm --filter reportes-mobile exec tsc --noEmit` | Unit tests **13/13 passed** (4 role-actions + 3 service-description + 6 registration); `tsc --noEmit` **exit 0** (0 diagnostics). Android/iOS device runtime checks and live API submission not run on this Linux host. | Pending maintainer push/PR/merge |
 
 ## Follow-up tasks
 
