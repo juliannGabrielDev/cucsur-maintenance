@@ -484,6 +484,7 @@ describe('ReportsService Transitions', () => {
 			...dummyReport,
 			status: ReportStatus.ASSIGNED,
 			assignedToId: 'tech-old',
+			assignedTo: { name: 'Ana Técnico' },
 		};
 
 		const managerUser = {
@@ -536,6 +537,7 @@ describe('ReportsService Transitions', () => {
 			prisma.report.findUnique.mockResolvedValue(assignedReport);
 			prisma.user.findUnique.mockResolvedValue({
 				id: 'tech-new',
+				name: 'Luis Técnico',
 				role: Role.TECHNICIAN,
 				isActive: true,
 			});
@@ -563,7 +565,7 @@ describe('ReportsService Transitions', () => {
 				data: {
 					status: ReportStatus.ASSIGNED,
 					comment:
-						'Cambio de turno (Reasignado de tech-old a tech-new.)',
+						'Cambio de turno (Reasignado de Ana Técnico a Luis Técnico.)',
 					reportId: 'report-id-1',
 					changedById: 'manager-1',
 				},

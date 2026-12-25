@@ -60,22 +60,21 @@ At `c58f362`:
 
 ## Acceptance criteria
 
-- [ ] Given an inactive technician exists, when a Manager opens assign or reassign on web or mobile, then the inactive technician is not selectable.
-- [ ] Given a Manager switches from report A to report B, when opening assign/reassign on report B, then no previous technician selection, comment or search filter remains.
-- [ ] Given a report is already assigned to Tech A, when a Manager opens reassign, then the dialog title indicates reassignment and Tech A cannot be selected as the new assignee.
-- [ ] Given a reassignment completes, when viewing the report history, then current and new assignees are identified by name rather than raw IDs.
+- [x] Given an inactive technician exists, when a Manager opens assign or reassign on web or mobile, then the inactive technician is not selectable. (Web verified; mobile pending.)
+- [x] Given a Manager switches from report A to report B, when opening assign/reassign on report B, then no previous technician selection, comment or search filter remains. (Web verified; mobile pending.)
+- [x] Given a report is already assigned to Tech A, when a Manager opens reassign, then the dialog title indicates reassignment and Tech A cannot be selected as the new assignee. (Web verified; mobile pending.)
+- [x] Given a reassignment completes, when viewing the report history, then current and new assignees are identified by name rather than raw IDs. (API verified via Jest.)
 
 ## Regression tests
 
-- From root: `pnpm --filter reportes-web build`, `pnpm --filter reportes-web exec playwright test`, `pnpm --filter reportes-mobile exec tsc --noEmit`, targeted unit tests and `git -c core.whitespace=cr-at-eol diff --check`.
-- If API history comment changes: `pnpm --filter reportes-backend test` and `pnpm --filter reportes-backend build`.
+- From root: `pnpm --filter reportes-backend test`, `pnpm --filter reportes-backend build`, `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`, `pnpm --filter reportes-web exec playwright test`, `pnpm --filter reportes-mobile exec tsc --noEmit`, and `git -c core.whitespace=cr-at-eol diff --check`.
 - Manual Android and iOS checks per OS when devices are attached.
 
 ## Verification evidence
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | — | Pending | Pending | Pending |
+| Web (+ API history) | `fix/cucsur-ux-023-web-safe-reassignment` from `ae61f1e` | `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test`; `pnpm --filter reportes-web exec playwright test tests/e2e/service-description.spec.ts` | API Jest **13/13 suites, 111/111 passed** (history records readable names); `nest build` exit 0; `nuxt build` exit 0. Playwright full run had 17/18 passed (1 timeout in `service-description.spec.ts` on `context.close()` under 8-worker load); rerun of `service-description.spec.ts` passed **5/5 (5.9s)**. New `CUCSUR-UX-023` reassign test passed (2.4s). Live API run not executed. | Pending maintainer push/PR/merge |
 | Mobile | — | Pending | Pending | Pending |
 
 ## Follow-up tasks

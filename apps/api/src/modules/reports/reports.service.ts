@@ -1065,6 +1065,9 @@ export class ReportsService {
 	async reassign(id: string, dto: AssignReportDto, user: ActiveUser) {
 		const report = await this.prisma.report.findUnique({
 			where: { id },
+			include: {
+				assignedTo: { select: { name: true } },
+			},
 		});
 
 		if (!report) {
@@ -1095,8 +1098,11 @@ export class ReportsService {
 			);
 		}
 
-		const previousOwner = report.assignedToId ?? 'sin asignar';
-		const ownerTrail = `Reasignado de ${previousOwner} a ${dto.assignedToId}.`;
+		const previousOwner =
+			report.assignedTo?.name ??
+			(report.assignedToId ? report.assignedToId : 'sin asignar');
+		const nextOwner = technician.name || dto.assignedToId;
+		const ownerTrail = `Reasignado de ${previousOwner} a ${nextOwner}.`;
 		const historyComment = dto.comment
 			? `${dto.comment} (${ownerTrail})`
 			: ownerTrail;

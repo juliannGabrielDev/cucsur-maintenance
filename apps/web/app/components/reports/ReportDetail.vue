@@ -431,6 +431,7 @@
 	});
 
 	const isManager = computed(() => authStore.user?.role === Role.MANAGER);
+	const isReassignMode = computed(() => Boolean(report.value?.assignedToId));
 
 	const { data: techniciansResponse, pending: techniciansPending } = await useAsyncData<any>(
 		'technicians-list',
@@ -441,6 +442,7 @@
 					page: assignPage.value,
 					search: assignSearch.value || undefined,
 					specialty: assignSpecialty.value || undefined,
+					isActive: true,
 					limit: 10,
 				},
 			});
@@ -451,10 +453,12 @@
 		},
 	);
 
-	const technicians = computed(() => techniciansResponse.value?.data ?? []);
+	const technicians = computed(() =>
+		(techniciansResponse.value?.data ?? []).filter((tech: any) => tech.isActive !== false),
+	);
 	const assignMeta = computed(() => techniciansResponse.value?.meta);
 
-	function openAssignModal() {
+	function resetAssignModalState() {
 		selectedTechnician.value = null;
 		assignComment.value = '';
 		assignError.value = '';
@@ -462,11 +466,34 @@
 		assignSearch.value = '';
 		assignPage.value = 1;
 		assignSpecialty.value = '';
+	}
+
+	function isCurrentAssignee(tech: any) {
+		return Boolean(report.value?.assignedToId && tech.id === report.value.assignedToId);
+	}
+
+	function selectTechnician(tech: any) {
+		if (isCurrentAssignee(tech) || tech.isActive === false) return;
+		selectedTechnician.value = tech;
+	}
+
+	function openAssignModal() {
+		resetAssignModalState();
 		isAssignModalOpen.value = true;
 	}
 
+	watch(isAssignModalOpen, (isOpen) => {
+		if (!isOpen) resetAssignModalState();
+	});
+
 	async function handleAssign() {
-		if (!selectedTechnician.value || assignLoading.value) return;
+		if (
+			!selectedTechnician.value ||
+			isCurrentAssignee(selectedTechnician.value) ||
+			assignLoading.value
+		) {
+			return;
+		}
 
 		if (
 			assignComment.value.trim() &&
@@ -1341,12 +1368,19 @@
 		</template>
 	</Modal>
 
-	<!-- Modal de Asignación de Técnico -->
-	<Modal v-model="isAssignModalOpen" title="Asignar Técnico" size="xl">
+	<!-- Modal de Asignación / Reasignación de Técnico -->
+	<Modal
+		v-model="isAssignModalOpen"
+		:title="isReassignMode ? 'Reasignar Técnico' : 'Asignar Técnico'"
+		size="xl"
+	>
 		<div class="space-y-4">
 			<p class="text-sm text-on-surface-variant">
-				Selecciona al técnico que se encargará de resolver el reporte. Puedes buscar por
-				nombre o filtrar por especialidad.
+				{{
+					isReassignMode
+						? 'Selecciona al nuevo técnico activo que se encargará del reporte. El técnico asignado actualmente no puede volver a seleccionarse.'
+						: 'Selecciona al técnico que se encargará de resolver el reporte. Puedes buscar por nombre o filtrar por especialidad.'
+				}}
 			</p>
 
 			<!-- Filtro de Especialidad -->
@@ -1418,14 +1452,19 @@
 				No se encontraron técnicos con los filtros aplicados.
 			</div>
 			<div v-else class="max-h-72 overflow-y-auto pr-1">
-				<div
+				<button
 					v-for="tech in technicians"
 					:key="tech.id"
-					class="box mb-2 flex cursor-pointer flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-container-high p-3 transition-colors hover:bg-sch-hover"
+					type="button"
+					:disabled="isCurrentAssignee(tech)"
+					:aria-disabled="isCurrentAssignee(tech) || undefined"
+					class="box mb-2 flex w-full flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-container-high p-3 text-left transition-colors"
 					:class="{
+						'cursor-pointer hover:bg-sch-hover': !isCurrentAssignee(tech),
+						'cursor-not-allowed opacity-60': isCurrentAssignee(tech),
 						'border-primary bg-sch-hover!': selectedTechnician?.id === tech.id,
 					}"
-					@click="selectedTechnician = tech"
+					@click="selectTechnician(tech)"
 				>
 					<div class="flex items-center gap-3">
 						<UserAvatar :avatar="tech.avatar" size="md" class="shadow-none" />
@@ -1437,6 +1476,12 @@
 						</div>
 					</div>
 					<div class="flex items-center gap-2">
+						<span
+							v-if="isCurrentAssignee(tech)"
+							class="tag bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100"
+						>
+							Asignado actual
+						</span>
 						<Chip
 							v-for="spec in tech.specialties"
 							:key="spec"
@@ -1459,7 +1504,7 @@
 							class="text-2xl text-primary"
 						/>
 					</div>
-				</div>
+				</button>
 			</div>
 
 			<!-- Pagination -->
@@ -1520,13 +1565,22 @@
 				class="btn uppercase"
 				:disabled="
 					!selectedTechnician ||
+					isCurrentAssignee(selectedTechnician) ||
 					assignLoading ||
 					(assignComment.trim().length > 0 &&
 						(assignComment.trim().length < 5 || assignComment.trim().length > 500))
 				"
 				@click="handleAssign"
 			>
-				{{ assignLoading ? 'Asignando...' : 'Asignar' }}
+				{{
+					assignLoading
+						? isReassignMode
+							? 'Reasignando...'
+							: 'Asignando...'
+						: isReassignMode
+							? 'Reasignar'
+							: 'Asignar'
+				}}
 			</button>
 		</template>
 	</Modal>
