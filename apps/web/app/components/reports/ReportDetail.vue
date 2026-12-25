@@ -430,18 +430,25 @@
 		}, 500);
 	});
 
+	const isManager = computed(() => authStore.user?.role === Role.MANAGER);
+
 	const { data: techniciansResponse, pending: techniciansPending } = await useAsyncData<any>(
 		'technicians-list',
-		() =>
-			$api('/users/technician/list', {
+		() => {
+			if (!isManager.value) return Promise.resolve(null);
+			return $api('/users/technician/list', {
 				query: {
 					page: assignPage.value,
 					search: assignSearch.value || undefined,
 					specialty: assignSpecialty.value || undefined,
 					limit: 10,
 				},
-			}),
-		{ watch: [assignPage, assignSearch, assignSpecialty] },
+			});
+		},
+		{
+			immediate: isManager.value,
+			watch: [isManager, assignPage, assignSearch, assignSpecialty],
+		},
 	);
 
 	const technicians = computed(() => techniciansResponse.value?.data ?? []);

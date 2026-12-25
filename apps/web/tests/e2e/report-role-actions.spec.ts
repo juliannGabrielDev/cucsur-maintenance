@@ -1,0 +1,242 @@
+import http from 'node:http';
+import { expect, test } from '@playwright/test';
+
+const BASE_URL = 'http://127.0.0.1:3457';
+const MOCK_API_PORT = 3001;
+
+const users = {
+	member: {
+		id: 'user-member',
+		name: 'Miembro Demo',
+		email: 'miembro@cucsur.udg.mx',
+		role: 'MEMBER',
+		isActive: true,
+		department: { id: 'dept-1', name: 'Área Demo' },
+	},
+	head: {
+		id: 'user-head',
+		name: 'Jefatura Demo',
+		email: 'jefatura@cucsur.udg.mx',
+		role: 'DEPARTMENT_HEAD',
+		isActive: true,
+		department: { id: 'dept-1', name: 'Área Demo' },
+	},
+	technician: {
+		id: 'user-tech',
+		name: 'Técnico Demo',
+		email: 'tecnico@cucsur.udg.mx',
+		role: 'TECHNICIAN',
+		isActive: true,
+		specialties: ['GENERAL'],
+	},
+	manager: {
+		id: 'user-manager',
+		name: 'Gerencia Demo',
+		email: 'gerencia@cucsur.udg.mx',
+		role: 'MANAGER',
+		isActive: true,
+	},
+};
+
+function makeReport(overrides = {}) {
+	return {
+		id: 'report-ux-022',
+		type: 'FAULT',
+		category: 'GENERAL',
+		subject: 'Fuga de agua en pasillo',
+		description: 'Descripción de prueba para validación de acciones por rol.',
+		sede: 'CUCSUR_AUTLAN',
+		location: 'Edificio A, planta baja',
+		impact: 'MEDIUM',
+		priority: 'MEDIUM',
+		status: 'APPROVED',
+		createdAt: '2026-12-20T10:00:00.000Z',
+		updatedAt: '2026-12-20T10:00:00.000Z',
+		createdById: users.member.id,
+		createdBy: users.member,
+		departmentId: 'dept-1',
+		department: { id: 'dept-1', name: 'Área Demo' },
+		assignedToId: null,
+		assignedTo: null,
+		evidenceUrls: [],
+		statusHistory: [],
+		workLogs: [],
+		...overrides,
+	};
+}
+
+let mockServer;
+let currentUser = users.member;
+let currentReport = makeReport();
+let technicianListCalls = 0;
+let rejectPayload = null;
+
+function resetMockState(user, report) {
+	currentUser = user;
+	currentReport = report;
+	technicianListCalls = 0;
+	rejectPayload = null;
+}
+
+async function seedRoleCookies(context, user) {
+	await context.addCookies([
+		{ name: 'authToken', value: 'synthetic-token', url: BASE_URL },
+		{ name: 'authUser', value: encodeURIComponent(JSON.stringify(user)), url: BASE_URL },
+	]);
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
+	test.beforeAll(async () => {
+		mockServer = http.createServer((req, res) => {
+			res.setHeader('Access-Control-Allow-Origin', BASE_URL);
+			res.setHeader('Access-Control-Allow-Credentials', 'true');
+			res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+			res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+
+			if (req.method === 'OPTIONS') {
+				res.writeHead(204);
+				res.end();
+				return;
+			}
+
+			const url = new URL(req.url || '/', `http://127.0.0.1:${MOCK_API_PORT}`);
+			const sendJson = (data, status = 200) => {
+				res.writeHead(status, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify(data));
+			};
+
+			if (url.pathname.startsWith('/api/notifications')) {
+				sendJson([]);
+				return;
+			}
+			if (url.pathname === '/api/users/me') {
+				sendJson(currentUser);
+				return;
+			}
+			if (url.pathname === '/api/departments/my') {
+				sendJson([{ id: 'dept-1', name: 'Área Demo' }]);
+				return;
+			}
+			if (url.pathname === '/api/users/technician/list') {
+				technicianListCalls += 1;
+				sendJson({ data: [], meta: { total: 0, page: 1, lastPage: 1 } });
+				return;
+			}
+			if (url.pathname === `/api/reports/${currentReport.id}/view`) {
+				sendJson(currentReport);
+				return;
+			}
+			if (
+				req.method === 'PATCH' &&
+				url.pathname === `/api/reports/${currentReport.id}/reject`
+			) {
+				let body = '';
+				req.on('data', (chunk) => {
+					body += chunk;
+				});
+				req.on('end', () => {
+					rejectPayload = body ? JSON.parse(body) : null;
+					currentReport = { ...currentReport, status: 'REJECTED' };
+					sendJson({ success: true });
+				});
+				return;
+			}
+
+			sendJson({ message: `Unhandled mock path: ${url.pathname}` }, 404);
+		});
+
+		await new Promise((resolve) => mockServer.listen(MOCK_API_PORT, '127.0.0.1', resolve));
+	});
+
+	test.afterAll(async () => {
+		if (mockServer) {
+			await new Promise((resolve) => mockServer.close(resolve));
+		}
+	});
+
+	for (const roleCase of [
+		{ key: 'member', path: '/member/reports/report-ux-022', user: users.member },
+		{ key: 'head', path: '/head/reports/report-ux-022', user: users.head },
+		{ key: 'technician', path: '/technician/reports/report-ux-022', user: users.technician },
+	]) {
+		test(`does not fetch /users/technician/list for ${roleCase.key}`, async ({ browser }) => {
+			const report = makeReport();
+			resetMockState(roleCase.user, report);
+
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			await seedRoleCookies(context, roleCase.user);
+
+			await page.goto(roleCase.path);
+			await expect(page.getByRole('heading', { name: report.subject })).toBeVisible();
+			expect(technicianListCalls).toBe(0);
+
+			await context.close();
+		});
+	}
+
+	test('hides Head Rechazar on APPROVED fault and keeps it on PENDING_APPROVAL fault', async ({
+		browser,
+	}) => {
+		const approvedFault = makeReport({ type: 'FAULT', status: 'APPROVED' });
+		resetMockState(users.head, approvedFault);
+
+		const approvedContext = await browser.newContext();
+		const approvedPage = await approvedContext.newPage();
+		await seedRoleCookies(approvedContext, users.head);
+
+		await approvedPage.goto(`/head/reports/${approvedFault.id}`);
+		await expect(
+			approvedPage.getByRole('heading', { name: approvedFault.subject }),
+		).toBeVisible();
+		await expect(approvedPage.getByRole('button', { name: 'Rechazar' })).toHaveCount(0);
+		expect(technicianListCalls).toBe(0);
+		await approvedContext.close();
+
+		const pendingFault = makeReport({ type: 'FAULT', status: 'PENDING_APPROVAL' });
+		resetMockState(users.head, pendingFault);
+
+		const pendingContext = await browser.newContext();
+		const pendingPage = await pendingContext.newPage();
+		await seedRoleCookies(pendingContext, users.head);
+
+		await pendingPage.goto(`/head/reports/${pendingFault.id}`);
+		await expect(pendingPage.getByRole('button', { name: 'Aprobar' })).toBeVisible();
+		await expect(pendingPage.getByRole('button', { name: 'Rechazar' })).toBeVisible();
+		expect(technicianListCalls).toBe(0);
+		await pendingContext.close();
+	});
+
+	test('allows Manager to reject an APPROVED service and fetches technician list', async ({
+		browser,
+	}) => {
+		const service = makeReport({
+			type: 'SERVICE_REQUEST',
+			category: 'WATER_SERVICE',
+			subject: 'Garrafón para oficina administrativa',
+			status: 'APPROVED',
+		});
+		resetMockState(users.manager, service);
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto(`/manager/reports/${service.id}`);
+		await expect(page.getByRole('heading', { name: service.subject })).toBeVisible();
+		expect(technicianListCalls).toBeGreaterThan(0);
+
+		await page.getByRole('button', { name: 'Rechazar' }).click();
+		await page.locator('#commentReject').fill('Solicitud duplicada para esta área.');
+		await page.getByRole('button', { name: 'Confirmar' }).click();
+
+		await expect.poll(() => rejectPayload).toEqual({
+			comment: 'Solicitud duplicada para esta área.',
+		});
+		await expect(page.getByRole('button', { name: 'Rechazar' })).toHaveCount(0);
+
+		await context.close();
+	});
+});

@@ -146,7 +146,7 @@
 			<button
 				v-if="
 					report.status === ReportStatus.PENDING_APPROVAL ||
-					(report.status === ReportStatus.APPROVED && report.type === ReportType.FAULT)
+					report.status === ReportStatus.APPROVED
 				"
 				class="btn btn--danger uppercase"
 				@click="openRejectModal"

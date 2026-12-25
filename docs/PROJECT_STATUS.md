@@ -149,6 +149,17 @@ Verified on Windows with Node `v26.13.1`:
 - Android/iOS runtime checks and live API submission remain open. `UX-012` remains open until device checks pass.
 - Prepared successor brief [CUCSUR-UX-022](tasks/CUCSUR-UX-022.md) (`Ready`, not started).
 
+Mobile PR #30 subsequently merged into `origin/main` at `32db32b`. `UX-012` stays open pending Android/iOS device checks.
+
+## CUCSUR-UX-022 · Web role-based report actions
+
+Branch `fix/cucsur-ux-022-web-role-actions` from `82f59c3`. Gated `/users/technician/list` in `apps/web/app/components/reports/ReportDetail.vue` so only `Role.MANAGER` fetches it (`immediate: isManager.value` plus early return). Restricted Head `Rechazar` in `apps/web/app/pages/head/reports/[id].vue` to `ReportStatus.PENDING_APPROVAL` (removed `APPROVED` fault case that triggers API 403). Enabled Manager `Rechazar` in `apps/web/app/pages/manager/reports/[id].vue` for any `PENDING_APPROVAL` or `APPROVED` report (including services). Added `apps/web/tests/e2e/report-role-actions.spec.ts` using a local in-process mock API on port `3001` to exercise both SSR and client navigation.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test`: **17/17 passed (9.6s)** (7 auth smoke + 5 service description + 5 role/state actions).
+- Live API submission and mobile slice (`MOB-014`–`MOB-017`) were out of scope for this web slice. `UX-018` remains open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)
