@@ -4,6 +4,7 @@ import {
 	useAddWorkLog,
 	useAssignReport,
 	useReportTransition,
+	useUpdateReportPriority,
 } from '@/hooks/use-reports';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
@@ -19,6 +20,7 @@ import {
 	PRIORITY_LABELS,
 	STATUS_CONFIG,
 } from '@/utils/labels';
+import { getReportActionPermissions } from '@/utils/report-actions';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
@@ -37,6 +39,7 @@ import { Tag } from '../common/tag';
 import AddWorkLogSheet from './add-work-log-sheet';
 import AssignTechnicianSheet from './assign-technician-sheet';
 import { EvidencePreviewModal } from './evidence-preview';
+import PrioritySheet from './priority-sheet';
 import TransitionSheet, {
 	ReportTransitionAction,
 } from './report-transition-sheet';
@@ -208,51 +211,28 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	const transitionMutation = useReportTransition(report.id);
 	const assignMutation = useAssignReport(report.id);
 	const workLogMutation = useAddWorkLog(report.id);
-	const role = user?.role;
-	const isManager = role === Role.MANAGER;
-	const isHead = role === Role.DEPARTMENT_HEAD;
-	const isTechnician = role === Role.TECHNICIAN;
-	const isAssignedTechnician =
-		isTechnician && report.assignedToId === user?.id;
+	const priorityMutation = useUpdateReportPriority(report.id);
 
 	// conditional buttons
-	const canApprove =
-		report.status === ReportStatus.PENDING_APPROVAL &&
-		report.type === ReportType.FAULT &&
-		(isManager || isHead);
-	const canReject =
-		(report.status === ReportStatus.PENDING_APPROVAL ||
-			(report.status === ReportStatus.APPROVED &&
-				report.type === ReportType.FAULT)) &&
-		(isManager || isHead);
-	const canStart =
-		report.status === ReportStatus.ASSIGNED &&
-		(isManager || isAssignedTechnician);
-	const canResolve =
-		report.status === ReportStatus.IN_PROGRESS &&
-		(isManager || isAssignedTechnician);
-	const canClose = report.status === ReportStatus.RESOLVED && isManager;
-	const canReopen = report.status === ReportStatus.RESOLVED && isManager;
-	const canCancel = isManager
-		? report.status === ReportStatus.PENDING_APPROVAL ||
-			report.status === ReportStatus.APPROVED
-		: report.status === ReportStatus.PENDING_APPROVAL &&
-			report.createdById === user?.id;
+	const {
+		canApprove,
+		canReject,
+		canStart,
+		canResolve,
+		canClose,
+		canReopen,
+		canCancel,
+		canAssign,
+		canReassign,
+		canAddWorkLog,
+		canEditPriority,
+	} = getReportActionPermissions(report, user);
 
 	const [transitionAction, setTransitionAction] =
 		useState<ReportTransitionAction | null>(null);
 	const [isAssignSheetOpen, setIsAssignSheetOpen] = useState(false);
 	const [isWorkLogSheetOpen, setIsWorkLogSheetOpen] = useState(false);
-
-	const canAssign = report.assignedToId
-		? false
-		: isManager && report.status === ReportStatus.APPROVED;
-	const canReassign =
-		!!report.assignedToId &&
-		isManager &&
-		(report.status === ReportStatus.APPROVED ||
-			report.status === ReportStatus.ASSIGNED ||
-			report.status === ReportStatus.IN_PROGRESS);
+	const [isPrioritySheetOpen, setIsPrioritySheetOpen] = useState(false);
 
 	const handleConfirmTransition = (comment?: string) => {
 		if (!transitionAction) return;
@@ -282,6 +262,12 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	}) => {
 		workLogMutation.mutate(payload, {
 			onSuccess: () => setIsWorkLogSheetOpen(false),
+		});
+	};
+
+	const handleConfirmPriority = (priority: typeof report.priority) => {
+		priorityMutation.mutate(priority, {
+			onSuccess: () => setIsPrioritySheetOpen(false),
 		});
 	};
 
@@ -517,7 +503,27 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 
 				<View style={commonStyles.rowBetween}>
 					<StyledText variant="bodyBold">Prioridad</StyledText>
-					<StyledText>{PRIORITY_LABELS[report.priority]}</StyledText>
+					<View style={[commonStyles.rowCenter, { gap: spacing.sp2 }]}>
+						<StyledText>
+							{PRIORITY_LABELS[report.priority]}
+						</StyledText>
+						{canEditPriority && (
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel="Cambiar prioridad"
+								hitSlop={8}
+								disabled={priorityMutation.isPending}
+								onPress={() => setIsPrioritySheetOpen(true)}
+							>
+								<StyledText
+									variant="captionBold"
+									style={styles.managerLink}
+								>
+									Cambiar
+								</StyledText>
+							</Pressable>
+						)}
+					</View>
 				</View>
 
 				<View style={sharedStyles.divider} />
@@ -750,7 +756,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 
 			{!report.queuePreview &&
 				activeTab !== 'history' &&
-				user?.role === Role.TECHNICIAN && (
+				canAddWorkLog && (
 					<Button
 						style={{
 							alignSelf: 'flex-end',
@@ -929,12 +935,22 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				/>
 			)}
 
-			{!report.queuePreview && user?.role === Role.TECHNICIAN && (
+			{!report.queuePreview && canAddWorkLog && (
 				<AddWorkLogSheet
 					isOpen={isWorkLogSheetOpen}
 					isPending={workLogMutation.isPending}
 					onClose={() => setIsWorkLogSheetOpen(false)}
 					onConfirm={handleConfirmWorkLog}
+				/>
+			)}
+
+			{canEditPriority && (
+				<PrioritySheet
+					isOpen={isPrioritySheetOpen}
+					currentPriority={report.priority}
+					isPending={priorityMutation.isPending}
+					onClose={() => setIsPrioritySheetOpen(false)}
+					onConfirm={handleConfirmPriority}
 				/>
 			)}
 		</View>
