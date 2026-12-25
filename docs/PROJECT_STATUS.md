@@ -254,8 +254,16 @@ Branch `fix/cucsur-ux-028-web-error-recovery` from `3532e64`. Fixed broken `MEMB
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **10/10 passed**.
-- PR #39 subsequently merged into `origin/main` at `e0b3b3d` (`Pilot checks / verify`: SUCCESS). Follow-up branch `chore/cucsur-ux-028-web-toast-test` adds the dedicated `/manager/access-codes` `Toast.vue` ARIA and manual-dismiss Playwright test (`1/1 passed, 2.1s`).
-- Mobile slice (`+not-found.tsx`, `ErrorBoundary`, Android `destructive` alert styling, alert overwrite/retry handling) remains pending. `UX-035` stays open.
+- PR #39 subsequently merged into `origin/main` at `e0b3b3d` (`Pilot checks / verify`: SUCCESS). Follow-up PR #40 (`chore/cucsur-ux-028-web-toast-test`) merged into `origin/main` at `92bff8c` (`Pilot checks / verify`: SUCCESS), adding the dedicated `/manager/access-codes` `Toast.vue` ARIA and manual-dismiss Playwright test (`1/1 passed, 2.1s`).
+
+### CUCSUR-UX-028 · Mobile error recovery
+
+Branch `fix/cucsur-ux-028-mobile-error-recovery` from `92bff8c`. Added `apps/mobile/src/app/+not-found.tsx` with role-safe return navigation, exported `ErrorBoundary` in `apps/mobile/src/app/_layout.tsx` using `ErrorState` and `retry`, applied `brand.danger` to `destructive` confirm button text in `apps/mobile/src/components/ui/alert-component/index.android.tsx`, added `apps/mobile/src/utils/alert-queue.ts` wired into `AlertProvider` to queue concurrent alerts in FIFO order with duplicate suppression, installed `@react-native-community/netinfo@12.0.1` (Expo SDK 58 compatible), and mounted `apps/mobile/src/components/common/network-status-banner.tsx` (yellow offline pill and 3s green `"Conexión restablecida"` notice). Added `apps/mobile/tests/alert-queue.test.mjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/alert-queue.test.mjs tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **20/20 passed**.
+- Android/iOS device QA pending (note: native rebuild required for `@react-native-community/netinfo`). `UX-035` stays open.
 
 ## Release blockers
 
