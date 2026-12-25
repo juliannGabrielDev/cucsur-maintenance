@@ -73,6 +73,10 @@ let lastTechnicianListQuery = null;
 let techniciansFixture = [];
 let rejectPayload = null;
 let reassignPayload = null;
+let statsStatusCode = 200;
+let statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
+let departmentsStatusCode = 200;
+let listStatusCode = 200;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -82,6 +86,10 @@ function resetMockState(user, report, technicians = []) {
 	techniciansFixture = technicians;
 	rejectPayload = null;
 	reassignPayload = null;
+	statsStatusCode = 200;
+	statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
+	departmentsStatusCode = 200;
+	listStatusCode = 200;
 }
 
 async function seedRoleCookies(context, user) {
@@ -122,7 +130,33 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (url.pathname === '/api/departments/my') {
+				if (departmentsStatusCode >= 400) {
+					sendJson({ message: 'Departments unavailable' }, departmentsStatusCode);
+					return;
+				}
 				sendJson([{ id: 'dept-1', name: 'Área Demo' }]);
+				return;
+			}
+			if (
+				url.pathname === '/api/reports/faults/stats' ||
+				url.pathname === '/api/reports/services/stats'
+			) {
+				if (statsStatusCode >= 400) {
+					sendJson({ message: 'Stats unavailable' }, statsStatusCode);
+					return;
+				}
+				sendJson(statsPayload);
+				return;
+			}
+			if (url.pathname === '/api/reports/list') {
+				if (listStatusCode >= 400) {
+					sendJson({ message: 'List unavailable' }, listStatusCode);
+					return;
+				}
+				sendJson({
+					data: [],
+					meta: { total: 0, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+				});
 				return;
 			}
 			if (url.pathname === '/api/users/technician/list') {
@@ -342,5 +376,55 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		});
 
 		await context.close();
+	});
+
+	test('CUCSUR-UX-024: web home pages show error states instead of 0 KPIs and retry all failed queries', async ({
+		browser,
+	}) => {
+		for (const homeCase of [
+			{ role: 'member', path: '/member', user: users.member, failDepartments: false },
+			{ role: 'head', path: '/head', user: users.head, failDepartments: true },
+			{ role: 'technician', path: '/technician', user: users.technician, failDepartments: false },
+		]) {
+			resetMockState(homeCase.user, makeReport());
+			statsStatusCode = 500;
+			listStatusCode = 500;
+			if (homeCase.failDepartments) {
+				departmentsStatusCode = 500;
+			}
+
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			await seedRoleCookies(context, homeCase.user);
+
+			await page.goto(homeCase.path);
+			await expect(
+				page.getByText('No se pudieron cargar las estadísticas'),
+			).toBeVisible();
+			if (homeCase.failDepartments) {
+				await expect(
+					page.getByText('No se pudieron cargar tus departamentos'),
+				).toBeVisible();
+			}
+
+			// Recover all endpoints and click retry once
+			statsStatusCode = 200;
+			listStatusCode = 200;
+			departmentsStatusCode = 200;
+
+			await page.getByRole('button', { name: /Reintentar/i }).first().click();
+
+			await expect(
+				page.getByText('No se pudieron cargar las estadísticas'),
+			).toHaveCount(0);
+			if (homeCase.failDepartments) {
+				await expect(
+					page.getByText('No se pudieron cargar tus departamentos'),
+				).toHaveCount(0);
+			}
+			await expect(page.getByText('5', { exact: true }).first()).toBeVisible();
+
+			await context.close();
+		}
 	});
 });

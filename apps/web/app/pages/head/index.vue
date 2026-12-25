@@ -31,8 +31,13 @@
 	const { $api } = useNuxtApp();
 	const route = useRoute();
 	const router = useRouter();
-	const { headedDepartments, isMultiDepartmentHead, departmentFilterOptions } =
-		useHeadedDepartments();
+	const {
+		headedDepartments,
+		isMultiDepartmentHead,
+		departmentFilterOptions,
+		error: departmentsError,
+		refresh: refreshDepartments,
+	} = useHeadedDepartments();
 
 	const activeTab = ref<ReportType>(
 		route.query.type === ReportType.SERVICE_REQUEST
@@ -52,7 +57,12 @@
 	const endDateFilter = ref((route.query.endDate as string) || '');
 
 	// ponytail: fetch head stats directly from the api, scoped by active tab and department filter
-	const { data: stats, pending: statsPending } = await useAsyncData<ApiHeadReportStats>(
+	const {
+		data: stats,
+		pending: statsPending,
+		error: statsError,
+		refresh: refreshStats,
+	} = await useAsyncData<ApiHeadReportStats>(
 		'head-faults-stats',
 		() =>
 			$api(
@@ -219,6 +229,10 @@
 		endDateFilter.value = '';
 	}
 
+	function retryAll() {
+		return Promise.allSettled([refresh(), refreshStats(), refreshDepartments()]);
+	}
+
 	const {
 		data: reportsResponse,
 		pending,
@@ -319,7 +333,19 @@
 		</div>
 
 		<!-- stats -->
-		<section class="stats__grid">
+		<ErrorState
+			v-if="departmentsError"
+			title="No se pudieron cargar tus departamentos"
+			message="No pudimos obtener los departamentos asignados a tu jefatura. Intenta nuevamente."
+			@retry="retryAll"
+		/>
+		<ErrorState
+			v-if="statsError"
+			title="No se pudieron cargar las estadísticas"
+			message="No pudimos obtener los conteos actuales. Intenta nuevamente."
+			@retry="retryAll"
+		/>
+		<section v-else class="stats__grid">
 			<StatCard
 				label="Totales"
 				:value="stats?.total ?? 0"
@@ -541,7 +567,7 @@
 				<ErrorState
 					v-else-if="error"
 					message="Ocurrió un problema de conexión con el servidor."
-					@retry="refresh"
+					@retry="retryAll"
 				/>
 				<EmptyState
 					v-else-if="reports.length === 0 && !pending"
@@ -582,7 +608,7 @@
 				<ErrorState
 					v-else-if="error"
 					message="Ocurrió un problema de conexión con el servidor."
-					@retry="refresh"
+					@retry="retryAll"
 				/>
 				<EmptyState
 					v-else-if="reports.length === 0 && !pending"
@@ -712,7 +738,7 @@
 							<td :colspan="isMultiDepartmentHead ? 10 : 9">
 								<ErrorState
 									message="Ocurrió un problema de conexión con el servidor."
-									@retry="refresh"
+									@retry="retryAll"
 								/>
 							</td>
 						</tr>
@@ -899,7 +925,7 @@
 							<td :colspan="isMultiDepartmentHead ? 9 : 8">
 								<ErrorState
 									message="Ocurrió un problema de conexión con el servidor."
-									@retry="refresh"
+									@retry="retryAll"
 								/>
 							</td>
 						</tr>
