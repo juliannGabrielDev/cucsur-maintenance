@@ -35,7 +35,16 @@
 	const page = ref(Number(route.query.page) || 1);
 	const searchInput = ref((route.query.search as string) || '');
 	const search = ref(searchInput.value);
-	const statusFilter = ref((route.query.status as string) || 'all');
+	const HISTORICAL_STATUSES = [ReportStatus.CLOSED, ReportStatus.CANCELLED] as const;
+
+	function normalizeHistoryStatus(raw: unknown): string {
+		const value = typeof raw === 'string' ? raw : 'all';
+		return HISTORICAL_STATUSES.includes(value as (typeof HISTORICAL_STATUSES)[number])
+			? value
+			: 'all';
+	}
+
+	const statusFilter = ref(normalizeHistoryStatus(route.query.status));
 	const categoryFilter = ref((route.query.category as string) || 'all');
 	const sedeFilter = ref((route.query.sede as string) || 'all');
 	const impactFilter = ref((route.query.impact as string) || 'all');
@@ -130,7 +139,7 @@
 				searchInput.value = qSearch;
 			}
 
-			const qStatus = (newQuery.status as string) || 'all';
+			const qStatus = normalizeHistoryStatus(newQuery.status);
 			if (statusFilter.value !== qStatus) statusFilter.value = qStatus;
 
 			const qCategory = (newQuery.category as string) || 'all';
@@ -190,6 +199,10 @@
 	const meta = computed(() => reportsResponse.value?.meta);
 
 	const statusConfig = STATUS_CONFIG;
+	const historyStatusConfig = {
+		[ReportStatus.CLOSED]: STATUS_CONFIG[ReportStatus.CLOSED],
+		[ReportStatus.CANCELLED]: STATUS_CONFIG[ReportStatus.CANCELLED],
+	};
 	const faultCategoryConfig = FAULT_CATEGORY_CONFIG;
 	const serviceCategoryConfig = SERVICE_CATEGORY_CONFIG;
 	const activeCategoryFilterConfig = computed(() => getCategoryConfig(categoryFilter.value));
@@ -493,7 +506,7 @@
 								<TableColumnFilter
 									label="Estado"
 									v-model="statusFilter"
-									:options="statusConfig"
+									:options="historyStatusConfig"
 								>
 									<template #option="{ option }">
 										<span
@@ -656,7 +669,7 @@
 								<TableColumnFilter
 									label="Estado"
 									v-model="statusFilter"
-									:options="statusConfig"
+									:options="historyStatusConfig"
 								>
 									<template #option="{ option }">
 										<span
@@ -793,11 +806,12 @@
 				</table>
 			</div>
 
-			<BasePagination
+			<Pagination
+				v-if="meta && meta.lastPage > 1"
 				v-model="page"
-				:has-next-page="meta?.hasNextPage"
-				:has-previous-page="meta?.hasPreviousPage"
-				:last-page="meta?.lastPage"
+				:has-next-page="meta.hasNextPage"
+				:has-previous-page="meta.hasPreviousPage"
+				:last-page="meta.lastPage"
 				:pending="pending"
 			/>
 		</section>

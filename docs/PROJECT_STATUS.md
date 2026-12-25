@@ -219,6 +219,19 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **17/17 passed**.
 - Android/iOS device runtime checks and live API submission remain open. `UX-009` stays open until device checks pass.
 
+Mobile PR #36 subsequently merged into `origin/main` at `3b65b33`.
+
+## CUCSUR-WEB-025 · Technician history (web + mobile)
+
+Branch `fix/cucsur-web-025-technician-history` from `3b65b33`. Replaced unresolved `<BasePagination>` with `<Pagination>` in `apps/web/app/pages/technician/history.vue`, restricted the `Estado` filter to `CLOSED` and `CANCELLED`, and normalized non-historical `?status=` query params to `'CLOSED,CANCELLED'`. Updated `apps/mobile/src/app/(technician)/(tabs)/history.tsx` with `useDebounce(search, 500)`, historical-only `FilterDrawerBar` (`CLOSED`, `CANCELLED`), and filtered-zero empty copy (`"Sin resultados"` vs `"Sin historial"`). Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with `CUCSUR-WEB-025`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **8/8 passed (10.2s)**.
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **17/17 passed**.
+- Independent review (`cucsur-reviewer`): **Approved with notes** (non-blocking notes on stale `?status=` URL param and transient mobile refetch on search reset from page 2+). Android/iOS device QA pending. `UX-017` stays open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

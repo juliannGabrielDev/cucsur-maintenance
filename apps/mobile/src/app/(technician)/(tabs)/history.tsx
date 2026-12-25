@@ -1,5 +1,10 @@
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
+import { FilterChip, FilterChipGroup } from '@/components/common/filter-chip';
+import {
+	FilterDrawerBar,
+	type ActiveFilterItem,
+} from '@/components/common/filter-drawer-bar';
 import { Pagination } from '@/components/common/pagination';
 import { PullToRefresh } from '@/components/common/pull-to-refresh';
 import StyledText from '@/components/common/styled-text';
@@ -8,13 +13,22 @@ import { Input } from '@/components/forms/input';
 import ReportCard, {
 	ReportCardListSkeleton,
 } from '@/components/reports/report-card';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { createSharedStyles } from '@/styles/common';
-import { ReportType } from '@/types/domain.types';
-import { useState } from 'react';
+import { ReportStatus, ReportType } from '@/types/domain.types';
+import { STATUS_CONFIG } from '@/utils/labels';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const HISTORICAL_STATUSES = [
+	ReportStatus.CLOSED,
+	ReportStatus.CANCELLED,
+] as const;
+
+type HistoricalStatus = (typeof HISTORICAL_STATUSES)[number];
 
 export default function TechnicianHistory() {
 	// ==========================================
@@ -28,8 +42,11 @@ export default function TechnicianHistory() {
 	// fetch set up
 	// ==========================================
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebounce(search, 500);
 	const [page, setPage] = useState(1);
-
+	const [selectedStatus, setSelectedStatus] = useState<
+		HistoricalStatus | undefined
+	>(undefined);
 	const [selectedReportType, setSelectedReportType] = useState<ReportType>(
 		ReportType.FAULT,
 	);
@@ -42,11 +59,46 @@ export default function TechnicianHistory() {
 		setSearch(text);
 		setPage(1);
 	}
+
+	function handleStatusFilter(status: HistoricalStatus) {
+		setSelectedStatus(selectedStatus === status ? undefined : status);
+		setPage(1);
+	}
+
 	function handleReportTypeFilter(type: ReportType) {
 		if (type === selectedReportType) return;
 		setSelectedReportType(type);
+		setSelectedStatus(undefined);
 		setPage(1);
 	}
+
+	function handleClearFilters() {
+		setSearch('');
+		setSelectedStatus(undefined);
+		setPage(1);
+	}
+
+	const activeFilters = useMemo<ActiveFilterItem[]>(() => {
+		const items: ActiveFilterItem[] = [];
+		if (selectedStatus) {
+			const config = STATUS_CONFIG[selectedStatus];
+			items.push({
+				key: 'status',
+				label: config.label,
+				color: config.color,
+				textColor: config.textColor,
+				onRemove: () => {
+					setSelectedStatus(undefined);
+					setPage(1);
+				},
+			});
+		}
+		return items;
+	}, [selectedStatus]);
+
+	const hasActiveFilters = Boolean(
+		debouncedSearch.trim() || search.trim() || selectedStatus,
+	);
 
 	// ==========================================
 	// FETCH
@@ -60,9 +112,9 @@ export default function TechnicianHistory() {
 		isRefetching: isReportsRefetching,
 	} = useListReports({
 		page,
-		status: 'CLOSED,CANCELLED',
+		status: selectedStatus ?? 'CLOSED,CANCELLED',
 		type: selectedReportType,
-		search,
+		search: debouncedSearch || undefined,
 	});
 
 	const reports = data?.data ?? [];
@@ -132,6 +184,31 @@ export default function TechnicianHistory() {
 					</Input.Container>
 				</Input>
 
+				{/* Filter drawer (historical statuses only) */}
+				<FilterDrawerBar
+					activeFilters={activeFilters}
+					hasActiveFilters={hasActiveFilters}
+					onClearAll={handleClearFilters}
+					sheetTitle="Filtrar historial"
+					totalResults={meta?.total}
+				>
+					<FilterChipGroup label="Estado">
+						{HISTORICAL_STATUSES.map((status) => {
+							const config = STATUS_CONFIG[status];
+							return (
+								<FilterChip
+									key={status}
+									label={config.label}
+									color={config.color}
+									textColor={config.textColor}
+									isSelected={selectedStatus === status}
+									onPress={() => handleStatusFilter(status)}
+								/>
+							);
+						})}
+					</FilterChipGroup>
+				</FilterDrawerBar>
+
 				{/* Lista de reportes */}
 				{isReportsLoading ? (
 					<ReportCardListSkeleton count={4} />
@@ -144,8 +221,16 @@ export default function TechnicianHistory() {
 				) : reports.length === 0 ? (
 					<EmptyState
 						icon="document-text"
-						title="Sin historial"
-						description="No tienes reportes cerrados o cancelados."
+						title={
+							hasActiveFilters
+								? 'Sin resultados'
+								: 'Sin historial'
+						}
+						description={
+							hasActiveFilters
+								? 'Intenta ajustando la búsqueda o el filtro de estado.'
+								: 'No tienes reportes cerrados o cancelados.'
+						}
 					/>
 				) : (
 					<View style={styles.list}>
