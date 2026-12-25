@@ -57,6 +57,9 @@
 	const isAvatarModalOpen = ref(false);
 	const showPassword = ref(false);
 	const showConfirmPassword = ref(false);
+	const isSaving = ref(false);
+	const profileError = ref('');
+	const avatarError = ref('');
 
 	const { errors, handleSubmit, defineField, setValues } = useForm({
 		validationSchema: toTypedSchema(myProfileSchema),
@@ -68,6 +71,8 @@
 	const [confirmPasswordValue, confirmPasswordProps] = defineField('confirmPassword');
 
 	const startEditing = () => {
+		profileError.value = '';
+		avatarError.value = '';
 		setValues({
 			name: user.value?.name,
 			email: user.value?.email,
@@ -78,10 +83,12 @@
 	};
 
 	const cancelEditing = () => {
+		profileError.value = '';
 		isEditing.value = false;
 	};
 
 	const handleAvatarSave = async (newConfig: any) => {
+		avatarError.value = '';
 		try {
 			const updatedUser = await $api<ApiUser>('/users/me/avatar', {
 				method: 'PATCH',
@@ -96,18 +103,24 @@
 				const userCookie = useCookie<any>('authUser');
 				userCookie.value = authStore.user;
 			}
-		} catch (err) {
+		} catch (err: any) {
 			console.error(err);
+			avatarError.value =
+				err?.data?.message || 'No se pudo actualizar tu avatar. Intenta nuevamente.';
 		}
 	};
 
 	const saveProfile = handleSubmit(async (values) => {
+		if (isSaving.value) return;
+		profileError.value = '';
+
 		const payload: Record<string, any> = {};
 		if (values.name !== user.value?.name) payload.name = values.name;
 		if (values.email !== user.value?.email) payload.email = values.email;
 		if (values.password) payload.password = values.password;
 
 		if (Object.keys(payload).length > 0) {
+			isSaving.value = true;
 			try {
 				const updatedUser = await $api<ApiUser>('/users/me/edit', {
 					method: 'PATCH',
@@ -123,9 +136,16 @@
 					const userCookie = useCookie<any>('authUser');
 					userCookie.value = authStore.user;
 				}
-			} catch (err) {
+				isEditing.value = false;
+			} catch (err: any) {
 				console.error(err);
+				profileError.value =
+					err?.data?.message ||
+					'No se pudieron guardar los cambios de tu perfil. Intenta nuevamente.';
+			} finally {
+				isSaving.value = false;
 			}
+			return;
 		}
 		isEditing.value = false;
 	});
@@ -162,6 +182,7 @@
 							type="button"
 							class="btn btn--nothing btn--square absolute right-0 bottom-0 transition-transform hover:scale-105"
 							title="Cambiar avatar"
+							aria-label="Cambiar avatar"
 							@click="isAvatarModalOpen = true"
 						>
 							<Icon icon="ion:camera-outline" class="text-lg text-on-surface" />
@@ -268,11 +289,11 @@
 
 				<div v-if="!isEditing" class="grid grid-cols-1 gap-6 text-sm md:grid-cols-2">
 					<div class="flex flex-col gap-1">
-						<span class="text-on-surface-variantnt font-bold">Nombre Completo</span>
+						<span class="font-bold text-on-surface-variant">Nombre Completo</span>
 						<span class="text-base font-medium">{{ user?.name }}</span>
 					</div>
 					<div class="flex flex-col gap-1">
-						<span class="text-on-surface-variantnt font-bold">Correo Electrónico</span>
+						<span class="font-bold text-on-surface-variant">Correo Electrónico</span>
 						<span class="text-base font-medium">{{ user?.email }}</span>
 					</div>
 					<div class="flex flex-col gap-1">
@@ -286,6 +307,16 @@
 				</div>
 
 				<form v-else class="space-y-4" @submit.prevent="saveProfile">
+					<div
+						v-if="profileError"
+						role="alert"
+						class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+					>
+						<div class="flex items-center gap-2">
+							<Icon icon="ion:alert-circle-outline" width="20" height="20" />
+							<span>{{ profileError }}</span>
+						</div>
+					</div>
 					<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 						<!-- Name -->
 						<div class="input-group mb-0">
@@ -415,17 +446,33 @@
 						<button
 							type="button"
 							class="btn btn--nothing uppercase"
+							:disabled="isSaving"
 							@click="cancelEditing"
 						>
 							Cancelar
 						</button>
-						<button type="submit" class="btn btn--primary uppercase">
+						<button
+							type="submit"
+							class="btn btn--primary uppercase"
+							:disabled="isSaving"
+						>
 							<Icon icon="ion:save" width="24" />
-							Guardar
+							{{ isSaving ? 'Guardando...' : 'Guardar' }}
 						</button>
 					</div>
 				</form>
 			</section>
+
+			<div
+				v-if="avatarError"
+				role="alert"
+				class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+			>
+				<div class="flex items-center gap-2">
+					<Icon icon="ion:alert-circle-outline" width="20" height="20" />
+					<span>{{ avatarError }}</span>
+				</div>
+			</div>
 
 			<!-- Section 2: Push Notifications -->
 			<PushNotificationToggle />

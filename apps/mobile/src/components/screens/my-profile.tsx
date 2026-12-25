@@ -11,7 +11,7 @@ import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import TopAppBar from '@/components/ui/top-app-bar';
 import { AvatarConfig, DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
-import { useStyles } from '@/hooks/use-theme';
+import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { useUpdateMyAvatar, useUpdateMyProfile } from '@/hooks/use-users';
 import { formatJoinDate } from '@/lib/utils';
 import { MyProfileFormValues, myProfileSchema } from '@/schemas/users.zod';
@@ -35,6 +35,7 @@ export default function MyProfileScreen() {
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const screenStyles = useStyles(() => createScreenStyles(insets));
+	const { colors } = useThemeColors();
 
 	// ==========================================
 	// computed
@@ -69,6 +70,8 @@ export default function MyProfileScreen() {
 		user?.avatar || DEFAULT_AVATAR,
 	);
 	const [isEditorOpen, setIsEditorOpen] = useState(false);
+	const [saveError, setSaveError] = useState<string | null>(null);
+	const [avatarError, setAvatarError] = useState<string | null>(null);
 
 	// ==========================================
 	// form
@@ -92,6 +95,8 @@ export default function MyProfileScreen() {
 	// handlers
 	// ==========================================
 	const handleStartEditing = () => {
+		setSaveError(null);
+		setAvatarError(null);
 		reset({
 			name: user?.name ?? '',
 			email: user?.email ?? '',
@@ -102,14 +107,25 @@ export default function MyProfileScreen() {
 	};
 
 	const handleSaveAvatar = (newConfig: AvatarConfig) => {
-		setAvatarConfig(newConfig);
-		updateAvatarMutation.mutate(newConfig);
+		setAvatarError(null);
+		updateAvatarMutation.mutate(newConfig, {
+			onSuccess: () => {
+				setAvatarConfig(newConfig);
+			},
+			onError: () => {
+				setAvatarConfig(user?.avatar || DEFAULT_AVATAR);
+				setAvatarError(
+					'No se pudo actualizar tu avatar. Intenta nuevamente.',
+				);
+			},
+		});
 	};
 
 	// ==========================================
 	// onSubmit
 	// ==========================================
 	const onSubmit = (data: MyProfileFormValues) => {
+		setSaveError(null);
 		const payload: Partial<ApiUpdateProfileRequest> = {
 			name: data.name,
 			email: data.email,
@@ -122,6 +138,11 @@ export default function MyProfileScreen() {
 		updateProfileMutation.mutate(payload, {
 			onSuccess: () => {
 				setIsEditing(false);
+			},
+			onError: () => {
+				setSaveError(
+					'No se pudieron guardar los cambios de tu perfil. Intenta nuevamente.',
+				);
 			},
 		});
 	};
@@ -198,6 +219,7 @@ export default function MyProfileScreen() {
 									{specialtyConfigs.map((specialtyConfig) => (
 										<Tag
 											key={specialtyConfig.label}
+											label={specialtyConfig.label}
 											icon={specialtyConfig.icon}
 											backgroundColor={
 												specialtyConfig.color
@@ -217,7 +239,11 @@ export default function MyProfileScreen() {
 						<View style={styles.additionalInfo}>
 							{/* department */}
 							<View style={styles.additionalInfoItem}>
-								<Ionicons name="business-outline" size={24} />
+								<Ionicons
+									name="business-outline"
+									size={24}
+									color={colors.onSurfaceVariant}
+								/>
 								<StyledText variant="label">
 									{user?.department?.name ||
 										'Sin Departamento'}
@@ -225,7 +251,11 @@ export default function MyProfileScreen() {
 							</View>
 							{/* joined date */}
 							<View style={styles.additionalInfoItem}>
-								<Ionicons name="calendar-outline" size={24} />
+								<Ionicons
+									name="calendar-outline"
+									size={24}
+									color={colors.onSurfaceVariant}
+								/>
 								<StyledText variant="label">
 									{formatJoinDate(user?.createdAt)}
 								</StyledText>
@@ -237,11 +267,35 @@ export default function MyProfileScreen() {
 						{isEditing ? (
 							<>
 								<View style={styles.cardHeaderRow}>
-									<Ionicons name="person-outline" size={20} />
+									<Ionicons
+										name="person-outline"
+										size={20}
+										color={colors.onSurface}
+									/>
 									<StyledText variant="h3">
 										Información de la Cuenta
 									</StyledText>
 								</View>
+
+								{saveError ? (
+									<StyledText
+										variant="captionBold"
+										accessibilityRole="alert"
+										style={{ color: brand.danger }}
+									>
+										{saveError}
+									</StyledText>
+								) : null}
+
+								{avatarError ? (
+									<StyledText
+										variant="captionBold"
+										accessibilityRole="alert"
+										style={{ color: brand.danger }}
+									>
+										{avatarError}
+									</StyledText>
+								) : null}
 
 								<View style={styles.fieldsGap}>
 									{/* name field */}
@@ -419,7 +473,11 @@ export default function MyProfileScreen() {
 								</Button>
 
 								<View style={styles.cardHeaderRow}>
-									<Ionicons name="person-outline" size={20} />
+									<Ionicons
+										name="person-outline"
+										size={20}
+										color={colors.onSurface}
+									/>
 									<StyledText variant="h3">
 										Información de la Cuenta
 									</StyledText>
