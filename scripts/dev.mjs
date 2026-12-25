@@ -87,9 +87,9 @@ function startDatabase() {
   }
 
   console.log('\n[start:dev] Iniciando contenedor de PostgreSQL...');
-  const res = run('docker', ['compose', '-f', composeFile, 'up', '-d']);
+  const res = run('docker', ['compose', '-f', composeFile, 'up', '-d', '--wait', '--wait-timeout', '60']);
   if (res.status !== 0) {
-    console.error('\n[start:dev] No se pudo iniciar el contenedor de PostgreSQL.');
+    console.error('\n[start:dev] No se pudo iniciar o esperar a que PostgreSQL esté listo.');
     process.exit(res.status ?? 1);
   }
 
@@ -126,6 +126,10 @@ function startTurbo() {
     cwd: root,
     stdio: 'inherit',
     shell: process.platform === 'win32',
+    env: {
+      NUXT_TELEMETRY_DISABLED: '1',
+      ...process.env,
+    },
   });
 
   child.on('exit', (code) => {
