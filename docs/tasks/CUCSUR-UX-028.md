@@ -66,7 +66,7 @@ At `3532e64`:
 
 - [x] Given a `MEMBER` visits a nonexistent web route, when they click `"Reportar una falla"` or `"Solicitar un servicio"`, then the error clears and the browser lands on `/member/reports/new-fault` or `/member/reports/new-service` (not 404). (Web Playwright verified.)
 - [x] Given the web client loses connectivity (`offline` event / `navigator.onLine === false`), when viewing any page, then an accessible offline banner is visible and disappears when `online` fires. (Web Playwright verified.)
-- [x] Given `Toast.vue` is shown on web, when inspected by assistive tech or user, then it has `role="status"`, `aria-live="polite"`, and a working close button. (Implemented; build clean.)
+- [x] Given `Toast.vue` is shown on web, when inspected by assistive tech or user, then it has `role="status"`, `aria-live="polite"`, and a working close button. (Web Playwright verified on `/manager/access-codes`.)
 - [ ] Given an unmatched route or uncaught render error on mobile, when triggered, then `+not-found.tsx` / `ErrorBoundary` renders a Spanish recovery screen with a role-safe return action.
 - [ ] Given a `destructive: true` alert on Android, when rendered, then the confirm button uses the theme error color.
 
@@ -80,7 +80,8 @@ At `3532e64`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | `fix/cucsur-ux-028-web-error-recovery` from `3532e64` | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts` | Build exit 0; Playwright **10/10 passed** incl. `CUCSUR-UX-028` (404 member shortcuts + offline status and recovery). `Toast.vue` manual dismiss button + ARIA live region added (not yet exercised in a dedicated Toast Playwright test). | Pending maintainer push/PR/merge |
+| Web | `fix/cucsur-ux-028-web-error-recovery` from `3532e64` | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts` | Build exit 0; Playwright **10/10 passed** incl. `CUCSUR-UX-028` (404 member shortcuts + offline status and recovery). | PR #39 (`e0b3b3d`) |
+| Web (Toast E2E) | `chore/cucsur-ux-028-web-toast-test` from `e0b3b3d` | `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "Toast exposes"` | **1/1 passed (2.1s)** verifying `role="status"`, `aria-live="polite"`, `aria-atomic="true"`, manual dismiss button and `DELETE /api/access-codes/delete/code-1`. | Pending PR/merge |
 | Mobile | Pending | Mobile `tsc --noEmit` + unit tests + device QA | Pending | Pending |
 
 ## Follow-up tasks
