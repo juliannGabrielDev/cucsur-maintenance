@@ -1,4 +1,5 @@
 <script setup lang="ts">
+	import { Icon } from '@iconify/vue';
 	import { onUnmounted, ref, watch } from 'vue';
 
 	const props = withDefaults(
@@ -57,6 +58,12 @@
 		emit('action');
 	}
 
+	function handleClose() {
+		clearTimer();
+		isVisible.value = false;
+		emit('close');
+	}
+
 	onUnmounted(() => {
 		clearTimer();
 	});
@@ -67,7 +74,10 @@
 		<Transition name="toast">
 			<div
 				v-if="isVisible"
-				class="shadow-medium fixed right-4 bottom-4 z-50 flex items-center gap-4 rounded-xl bg-surface-container-high p-4"
+				role="status"
+				aria-live="polite"
+				aria-atomic="true"
+				class="shadow-medium fixed right-4 bottom-4 z-50 flex items-center gap-4 rounded-xl border-2 border-outline bg-surface-container-high p-4"
 			>
 				<p v-if="message" class="font-sans text-sm font-bold text-on-surface">
 					{{ message }}
@@ -87,10 +97,19 @@
 					</div>
 					<button
 						v-if="actionLabel"
+						type="button"
 						class="btn w-auto px-4 py-1 uppercase"
 						@click="handleAction"
 					>
 						{{ actionLabel }}
+					</button>
+					<button
+						type="button"
+						aria-label="Cerrar notificación"
+						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-outline-variant text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+						@click="handleClose"
+					>
+						<Icon icon="ion:close" class="h-4 w-4" aria-hidden="true" />
 					</button>
 				</div>
 			</div>
