@@ -185,6 +185,18 @@ Verified on Linux:
 - `pnpm --filter reportes-web exec playwright test`: **17/18 passed** (1 timeout in `service-description.spec.ts` on `context.close()` under 8-worker contention); rerun `tests/e2e/service-description.spec.ts` passed **5/5 (5.9s)**; new `CUCSUR-UX-023` reassign test passed (2.4s).
 - Live API run and mobile slice (`AssignTechnicianSheet`) remain pending. `UX-025` stays open.
 
+Web/API PR #33 subsequently merged into `origin/main` at `73bf850`.
+
+## CUCSUR-UX-023 · Mobile safe reassignment
+
+Branch `fix/cucsur-ux-023-mobile-safe-reassignment` from `73bf850`. Added `apps/mobile/src/utils/reassignment.ts` (`filterActiveTechnicians`, `isCurrentAssignee`, `validateAssignmentSelection`) and refactored `apps/mobile/src/components/reports/assign-technician-sheet.tsx` to filter `isActive: true`, defensively exclude inactive technicians, remount `AssignTechnicianForm` keyed by `reportId`/`currentAssigneeId`/`isReassign` on open/close, display `"Reasignar Técnico"`/`"Reasignar"`, and disable/badge the current assignee (`"Asignado actual"`). Updated `apps/mobile/src/components/reports/report-details.tsx` to pass `reportId`, `currentAssigneeId`, and `isReassign`, and to determine `isReassign` from `Boolean(report.assignedToId)`. Added `apps/mobile/tests/reassignment.test.mjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **17/17 passed** (4 reassignment incl. >500 char case + 4 role-actions + 3 service-description + 6 registration).
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- Independent review (`cucsur-reviewer`): **Approved with notes** (both non-blocking mobile notes addressed; noted API `ReportsService.reassign` does not yet reject same-technician reassignment server-side).
+- Android/iOS device runtime checks and live API submission remain open. `UX-025` stays open until device checks pass.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

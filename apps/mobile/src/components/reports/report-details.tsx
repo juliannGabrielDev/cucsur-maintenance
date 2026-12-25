@@ -245,9 +245,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	};
 
 	const handleConfirmAssign = (assignedToId: string, comment?: string) => {
-		const isReassign =
-			report.status === ReportStatus.ASSIGNED ||
-			report.status === ReportStatus.IN_PROGRESS;
+		const isReassign = Boolean(report.assignedToId);
 		assignMutation.mutate(
 			{ assignedToId, comment, isReassign },
 			{
@@ -930,6 +928,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				<AssignTechnicianSheet
 					isOpen={isAssignSheetOpen}
 					isPending={assignMutation.isPending}
+					reportId={report.id}
+					currentAssigneeId={report.assignedToId}
+					isReassign={Boolean(report.assignedToId)}
 					onClose={() => setIsAssignSheetOpen(false)}
 					onConfirm={handleConfirmAssign}
 				/>

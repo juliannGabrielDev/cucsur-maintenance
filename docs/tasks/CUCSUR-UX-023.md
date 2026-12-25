@@ -60,9 +60,9 @@ At `c58f362`:
 
 ## Acceptance criteria
 
-- [x] Given an inactive technician exists, when a Manager opens assign or reassign on web or mobile, then the inactive technician is not selectable. (Web verified; mobile pending.)
-- [x] Given a Manager switches from report A to report B, when opening assign/reassign on report B, then no previous technician selection, comment or search filter remains. (Web verified; mobile pending.)
-- [x] Given a report is already assigned to Tech A, when a Manager opens reassign, then the dialog title indicates reassignment and Tech A cannot be selected as the new assignee. (Web verified; mobile pending.)
+- [x] Given an inactive technician exists, when a Manager opens assign or reassign on web or mobile, then the inactive technician is not selectable. (Web Playwright + mobile helper test verified; Android/iOS device runtime pending.)
+- [x] Given a Manager switches from report A to report B, when opening assign/reassign on report B, then no previous technician selection, comment or search filter remains. (Web Playwright + mobile `AssignTechnicianForm` remount keyed by `reportId` verified; device runtime pending.)
+- [x] Given a report is already assigned to Tech A, when a Manager opens reassign, then the dialog title indicates reassignment and Tech A cannot be selected as the new assignee. (Web Playwright + mobile helper/sheet verified; API follow-up noted below.)
 - [x] Given a reassignment completes, when viewing the report history, then current and new assignees are identified by name rather than raw IDs. (API verified via Jest.)
 
 ## Regression tests
@@ -74,8 +74,8 @@ At `c58f362`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web (+ API history) | `fix/cucsur-ux-023-web-safe-reassignment` from `ae61f1e` | `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test`; `pnpm --filter reportes-web exec playwright test tests/e2e/service-description.spec.ts` | API Jest **13/13 suites, 111/111 passed** (history records readable names); `nest build` exit 0; `nuxt build` exit 0. Playwright full run had 17/18 passed (1 timeout in `service-description.spec.ts` on `context.close()` under 8-worker load); rerun of `service-description.spec.ts` passed **5/5 (5.9s)**. New `CUCSUR-UX-023` reassign test passed (2.4s). Live API run not executed. | Pending maintainer push/PR/merge |
-| Mobile | — | Pending | Pending | Pending |
+| Web (+ API history) | `fix/cucsur-ux-023-web-safe-reassignment` from `ae61f1e` | `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test`; `pnpm --filter reportes-web exec playwright test tests/e2e/service-description.spec.ts` | API Jest **13/13 suites, 111/111 passed** (history records readable names); `nest build` exit 0; `nuxt build` exit 0. Playwright full run had 17/18 passed (1 timeout in `service-description.spec.ts` on `context.close()` under 8-worker load); rerun of `service-description.spec.ts` passed **5/5 (5.9s)**. New `CUCSUR-UX-023` reassign test passed (2.4s). Live API run not executed. | PR #33 / `73bf850` |
+| Mobile | `fix/cucsur-ux-023-mobile-safe-reassignment` from `73bf850` | `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`; `pnpm --filter reportes-mobile exec tsc --noEmit`; `cucsur-reviewer` | Unit tests **17/17 passed** (4 reassignment incl. >500 char case + 4 role-actions + 3 service-description + 6 registration); `tsc --noEmit` **exit 0**. `cucsur-reviewer` verdict: **Approved with notes** (added `reportId` to remount key and >500 char test). Follow-up note: API `ReportsService.reassign` does not yet reject same-technician reassignment server-side. Android/iOS device QA pending. | Pending maintainer push/PR/merge |
 
 ## Follow-up tasks
 
