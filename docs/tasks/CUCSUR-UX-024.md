@@ -61,19 +61,19 @@ At `c58f362`:
 - [x] Given `/reports/faults/stats` (or `/reports/services/stats`) returns HTTP 500 on web `/member`, `/head`, or `/technician`, when the page loads, then no `0` KPI cards are rendered and an error state with retry is shown.
 - [x] Given `/departments/my` returns HTTP 500 on web `/head`, when the page loads, then an error state with retry is shown.
 - [x] Given stats and list (and departments for Head) fail initially, when the user clicks retry, then all failed queries are retried and recovered data renders.
-- [ ] Mobile home and queue screens show error + retry instead of empty state on failed requests. (Mobile slice pending.)
+- [x] Mobile home and queue screens show error + retry instead of empty state on failed requests. (Implemented and `tsc`-clean; Android/iOS device runtime pending.)
 
 ## Regression tests
 
-- From root: `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`, `pnpm --filter reportes-web exec playwright test`, `git -c core.whitespace=cr-at-eol diff --check`.
+- From root: `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`, `pnpm --filter reportes-web exec playwright test`, `pnpm --filter reportes-mobile exec tsc --noEmit`, `git -c core.whitespace=cr-at-eol diff --check`.
 - Manual Android/iOS checks when devices are attached.
 
 ## Verification evidence
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | `fix/cucsur-ux-024-web-home-load-integrity` from `fe9e272` | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **7/7 passed (7.6s)** including `CUCSUR-UX-024` across `/member`, `/head` (stats + `/departments/my` 500) and `/technician` recovering on single retry. Live API run not executed. | Pending maintainer push/PR/merge |
-| Mobile | — | Pending | Pending | Pending |
+| Web | `fix/cucsur-ux-024-web-home-load-integrity` from `fe9e272` | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **7/7 passed (7.6s)** including `CUCSUR-UX-024` across `/member`, `/head` (stats + `/departments/my` 500) and `/technician` recovering on single retry. Live API run not executed. | PR #35 / `6b0d2b4` |
+| Mobile | `fix/cucsur-ux-024-mobile-home-load-integrity` from `6b0d2b4` | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs` | `tsc --noEmit` **exit 0** (0 diagnostics); unit tests **17/17 passed**. Android/iOS device runtime checks and live API run not executed on this Linux host. | Pending maintainer push/PR/merge |
 
 ## Follow-up tasks
 

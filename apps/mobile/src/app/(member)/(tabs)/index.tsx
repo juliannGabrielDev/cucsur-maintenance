@@ -1,5 +1,6 @@
 import Avatar from '@/components/common/avatar';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { FilterChip, FilterChipGroup } from '@/components/common/filter-chip';
 import {
 	FilterDrawerBar,
@@ -148,6 +149,7 @@ export default function MemberHome() {
 	const {
 		data,
 		isLoading: isReportsLoading,
+		isError: isReportsError,
 		refetch: refetchReports,
 		isRefetching: isReportsRefetching,
 	} = useListReports({
@@ -165,11 +167,12 @@ export default function MemberHome() {
 	const {
 		data: stats,
 		isLoading: isStatsLoading,
+		isError: isStatsError,
 		refetch: refetchStats,
 	} = useFaultsStats<ApiMemberReportsStats>();
 
 	const handleRefresh = async () => {
-		await Promise.all([refetchReports(), refetchStats()]);
+		await Promise.allSettled([refetchReports(), refetchStats()]);
 	};
 
 	// ====================================================================================
@@ -207,6 +210,14 @@ export default function MemberHome() {
 					</View>
 
 					{/* Stats */}
+					{isStatsError ? (
+						<ErrorState
+							compact
+							title="No se pudieron cargar las estadísticas"
+							description="No pudimos obtener tus conteos actuales. Intenta nuevamente."
+							onRetry={handleRefresh}
+						/>
+					) : (
 					<View style={styles.statsGrid}>
 						<View style={styles.statsRow}>
 							<StatCard
@@ -245,6 +256,7 @@ export default function MemberHome() {
 							/>
 						</View>
 					</View>
+					)}
 
 					{/* Type switcher */}
 					<TabSwitcher
@@ -376,6 +388,12 @@ export default function MemberHome() {
 					{/* Reports List */}
 					{isReportsLoading ? (
 						<ReportCardListSkeleton count={4} />
+					) : isReportsError ? (
+						<ErrorState
+							title="No se pudieron cargar los reportes"
+							description="Ocurrió un problema de conexión con el servidor."
+							onRetry={handleRefresh}
+						/>
 					) : reports.length === 0 ? (
 						<EmptyState
 							icon="document-text"

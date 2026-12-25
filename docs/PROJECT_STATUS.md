@@ -208,6 +208,17 @@ Verified on Linux:
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **7/7 passed (7.6s)**.
 - Live API run and mobile slice remain pending. `UX-009` stays open.
 
+Web PR #35 subsequently merged into `origin/main` at `6b0d2b4`.
+
+## CUCSUR-UX-024 · Mobile home and queue load integrity
+
+Branch `fix/cucsur-ux-024-mobile-home-load-integrity` from `6b0d2b4`. Added reusable `apps/mobile/src/components/common/error-state.tsx` (`accessibilityRole="alert"`, optional `compact` mode and `onRetry`). Wired `isError` states for stats, reports and (on Head) `myDepartments` across all six mobile home/queue screens (`(member)/(tabs)/index.tsx`, `(head)/(tabs)/index.tsx`, `(technician)/(tabs)/index.tsx`, `(technician)/(tabs)/history.tsx`, `(manager)/(tabs)/faults.tsx`, `(manager)/(tabs)/services.tsx`), unifying pull-to-refresh and retry with `Promise.allSettled`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **17/17 passed**.
+- Android/iOS device runtime checks and live API submission remain open. `UX-009` stays open until device checks pass.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)
