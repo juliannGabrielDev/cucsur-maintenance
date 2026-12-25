@@ -80,6 +80,7 @@ let listStatusCode = 200;
 let lastListQuery = null;
 let listResponseOverride = null;
 let profileEditStatusCode = 200;
+let deletedAccessCodeId = null;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -96,6 +97,7 @@ function resetMockState(user, report, technicians = []) {
 	lastListQuery = null;
 	listResponseOverride = null;
 	profileEditStatusCode = 200;
+	deletedAccessCodeId = null;
 }
 
 async function seedRoleCookies(context, user) {
@@ -129,6 +131,49 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 			if (url.pathname.startsWith('/api/notifications')) {
 				sendJson([]);
+				return;
+			}
+			if (url.pathname === '/api/access-codes/stats') {
+				sendJson({
+					total: 1,
+					active: 1,
+					expired: 0,
+					exhausted: 0,
+					totalUses: 0,
+				});
+				return;
+			}
+			if (url.pathname === '/api/access-codes/list') {
+				sendJson({
+					data: deletedAccessCodeId
+						? []
+						: [
+								{
+									id: 'code-1',
+									code: 'DEMO-2026',
+									role: 'MEMBER',
+									maxUses: 5,
+									currentUses: 0,
+									expiresAt: '2027-01-01T00:00:00.000Z',
+									isActive: true,
+									departmentId: null,
+									department: null,
+									createdAt: '2026-12-20T10:00:00.000Z',
+								},
+							],
+					meta: {
+						total: deletedAccessCodeId ? 0 : 1,
+						page: 1,
+						lastPage: 1,
+						hasNextPage: false,
+						hasPreviousPage: false,
+					},
+				});
+				return;
+			}
+			if (req.method === 'DELETE' && url.pathname.startsWith('/api/access-codes/delete/')) {
+				deletedAccessCodeId = url.pathname.split('/').pop() || null;
+				sendJson({ success: true });
 				return;
 			}
 			if (url.pathname === '/api/users/me') {
@@ -581,6 +626,36 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		const restored = page.getByText('Conexión restablecida');
 		await expect(restored).toBeVisible();
 		await expect(restored).toBeHidden();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-028: Toast exposes polite live-region ARIA and dismisses manually', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/access-codes');
+		await expect(page.getByText('DEMO-2026').locator('visible=true')).toBeVisible();
+
+		await page.getByTitle('Eliminar clave de acceso').locator('visible=true').click();
+		await page.getByTitle('Confirmar eliminación').locator('visible=true').click();
+
+		const toast = page.getByRole('status').filter({ hasText: 'Clave eliminada' });
+		await expect(toast).toBeVisible();
+		await expect(toast).toHaveAttribute('aria-live', 'polite');
+		await expect(toast).toHaveAttribute('aria-atomic', 'true');
+
+		const closeButton = toast.getByRole('button', { name: 'Cerrar notificación' });
+		await expect(closeButton).toBeVisible();
+		await closeButton.click();
+
+		await expect(toast).toHaveCount(0);
+		await expect.poll(() => deletedAccessCodeId).toBe('code-1');
 
 		await context.close();
 	});

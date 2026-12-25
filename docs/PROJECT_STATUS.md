@@ -254,6 +254,7 @@ Branch `fix/cucsur-ux-028-web-error-recovery` from `3532e64`. Fixed broken `MEMB
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **10/10 passed**.
+- PR #39 subsequently merged into `origin/main` at `e0b3b3d` (`Pilot checks / verify`: SUCCESS). Follow-up branch `chore/cucsur-ux-028-web-toast-test` adds the dedicated `/manager/access-codes` `Toast.vue` ARIA and manual-dismiss Playwright test (`1/1 passed, 2.1s`).
 - Mobile slice (`+not-found.tsx`, `ErrorBoundary`, Android `destructive` alert styling, alert overwrite/retry handling) remains pending. `UX-035` stays open.
 
 ## Release blockers
