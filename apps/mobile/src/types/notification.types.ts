@@ -3,6 +3,13 @@ export interface NotificationListParams {
 	limit?: number;
 }
 
+export interface NotificationReportSummary {
+	id: string;
+	type?: string;
+	category?: string;
+	subject?: string;
+}
+
 export interface NotificationItem {
 	id: string;
 	message: string;
@@ -10,9 +17,7 @@ export interface NotificationItem {
 	createdAt: string;
 	userId: string;
 	reportId?: string | null;
-	report?: {
-		id: string;
-	} | null;
+	report?: NotificationReportSummary | null;
 }
 
 export interface ApiNotificationsListResponse {
@@ -25,4 +30,8 @@ export interface ApiNotificationsListResponse {
 		hasNextPage: boolean;
 		hasPreviousPage: boolean;
 	};
+}
+
+export interface ApiUnreadCountResponse {
+	count: number;
 }

@@ -286,6 +286,15 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec node --test tests/report-access-error.test.mjs tests/alert-queue.test.mjs tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **23/23 passed**.
 - Android/iOS device QA pending. `UX-038` remains open until device checks and integration complete.
 
+## CUCSUR-MOB-031 · Native notifications inbox for all roles
+
+Branch `feat/cucsur-mob-031-native-inbox` from `b191f87`. Verified live API routes in `apps/api/src/modules/notifications/notifications.controller.ts` (notably `DELETE /notifications/all`). Expanded `apps/mobile/src/hooks/use-notifications.ts` with `useUnreadNotificationsCount`, `useMarkNotificationAsRead`, `useMarkAllNotificationsAsRead`, `useDeleteNotification`, and `useClearAllNotifications` (invalidating `notificationKeys.all`). Added pure helpers in `apps/mobile/src/utils/notifications.ts` and unit tests in `apps/mobile/tests/notifications.test.mjs`. Aligned `apps/mobile/src/types/notification.types.ts` and redesigned `notification-card.tsx` (plus skeleton) after web `NotificationCard.vue`: soft rounded card, top date/time, bold message, light/dark blue report summary banner with category icon `Tag` and `report.subject`, underlined `"Ver detalles"` link when `reportId` is present (safe `"Aviso del sistema"` otherwise), right unread dot (`brand.primary`), mark-as-read on tap, and explicit accessible `Leída`/`Eliminar` actions. Built shared `NotificationsInboxScreen` (`apps/mobile/src/components/screens/notifications-inbox.tsx`) with `ErrorState` retry, unread count, bulk mark-all/clear-all confirmation via `useCustomAlert`, and role-safe empty-state navigation; wired it into all four role `notifications.tsx` routes.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/notifications.test.mjs tests/report-access-error.test.mjs tests/alert-queue.test.mjs tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **27/27 passed**.
+- Android/iOS device QA pending. `UX-032` stays open until device checks pass.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)
