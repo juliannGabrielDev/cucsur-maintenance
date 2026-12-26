@@ -1,128 +1,211 @@
-import { Box } from '@/components/common/box';
 import Skeleton from '@/components/common/skeleton';
 import StyledText from '@/components/common/styled-text';
 import { Tag } from '@/components/common/tag';
-import { spacing, ThemeColors } from '@/constants/theme';
-import { useStyles } from '@/hooks/use-theme';
+import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
-import { commonStyles, createSharedStyles } from '@/styles/common';
-import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import type { NotificationReportSummary } from '@/types/notification.types';
+import { getCategoryConfig } from '@/utils/labels';
+import {
+	getNotificationReportBannerColors,
+	getNotificationTarget,
+} from '@/utils/notifications';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, type Href } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-export interface NotificationItem {
+export interface NotificationCardItem {
 	id: string;
 	message: string;
 	createdAt: string;
 	read?: boolean;
 	reportId?: string | null;
+	report?: NotificationReportSummary | null;
 }
 
 interface NotificationCardProps {
-	notification: NotificationItem;
+	notification: NotificationCardItem;
+	onMarkAsRead?: (id: string) => void;
+	onDelete?: (id: string) => void;
+	disabled?: boolean;
 }
 
 export default function NotificationCard({
 	notification,
+	onMarkAsRead,
+	onDelete,
+	disabled = false,
 }: NotificationCardProps) {
 	const styles = useStyles(createStyles);
-	const sharedStyles = useStyles(createSharedStyles);
+	const { colors, isDark } = useThemeColors();
 	const router = useRouter();
 
+	const target = getNotificationTarget(
+		notification.reportId ?? notification.report?.id,
+	);
+	const categoryConfig = getCategoryConfig(notification.report?.category);
+	const showReportSummary = Boolean(categoryConfig || notification.report);
+
 	function handlePress() {
-		// Si la notificación pertenece a un reporte, redirige a él
-		if (notification.reportId) {
-			router.push(`/reports/${notification.reportId}`);
+		if (!notification.read && onMarkAsRead) {
+			onMarkAsRead(notification.id);
+		}
+		if (target.kind === 'report') {
+			router.push(target.href as Href);
 		}
 	}
 
 	return (
-		<Box
-			shadowOffset={0.5}
-			borderRadius={12}
-			contentStyle={styles.card}
+		<Pressable
+			accessibilityRole="button"
 			onPress={handlePress}
+			style={({ pressed }) => [
+				styles.card,
+				pressed && styles.cardPressed,
+			]}
 		>
-			{/* Header: Etiqueta y Estado (Leído/No leído) */}
-			<View style={styles.header}>
-				<View style={commonStyles.rowCenter}>
-					<Tag
-						label={notification.reportId ? 'REPORTE' : 'SISTEMA'}
-						icon={
-							notification.reportId
-								? 'document-text'
-								: 'notifications'
-						}
-						backgroundColor={
-							notification.reportId ? '#E0F2FE' : '#F3F4F6'
-						}
-						textColor={
-							notification.reportId ? '#0369A1' : '#4B5563'
-						}
-					/>
-				</View>
-
-				{/* Indicador de "Nueva" si no está leída */}
-				{!notification.read && (
-					<View style={styles.statusContainer}>
-						<View style={styles.unreadBadge} />
-						<StyledText variant="captionBold">Nueva</StyledText>
-					</View>
-				)}
-			</View>
-
-			<View style={sharedStyles.divider} />
-
-			{/* Mensaje principal */}
-			<StyledText
-				variant="body"
-				style={!notification.read && styles.unreadMessage}
-				numberOfLines={3}
-			>
-				{notification.message}
-			</StyledText>
-
-			<View style={sharedStyles.divider} />
-
-			{/* Footer: Fecha */}
-			<View className="flex-row items-center gap-1">
-				<StyledText variant="captionBold" uppercase>
-					Fecha
-				</StyledText>
-				<StyledText variant="caption" muted>
+			<View style={styles.content}>
+				<StyledText variant="caption" muted style={styles.date}>
 					{formatReportDate(notification.createdAt)}
 				</StyledText>
+
+				<StyledText variant="bodyBold" style={styles.message}>
+					{notification.message}
+				</StyledText>
+
+				{showReportSummary ? (
+					<View
+						style={[
+							styles.reportBanner,
+							getNotificationReportBannerColors(isDark),
+						]}
+					>
+						{categoryConfig ? (
+							<Tag
+								icon={categoryConfig.icon}
+								backgroundColor={categoryConfig.color}
+								textColor={categoryConfig.textColor}
+							/>
+						) : null}
+						{notification.report?.subject ? (
+							<StyledText
+								variant="label"
+								numberOfLines={2}
+								style={styles.reportSubject}
+							>
+								{notification.report.subject}
+							</StyledText>
+						) : null}
+					</View>
+				) : null}
+
+				<View style={styles.footer}>
+					{target.kind === 'report' ? (
+						<StyledText variant="label" style={styles.detailsLink}>
+							Ver detalles
+						</StyledText>
+					) : (
+						<StyledText variant="caption" muted>
+							Aviso del sistema
+						</StyledText>
+					)}
+
+					<View style={styles.actions}>
+						{!notification.read && onMarkAsRead ? (
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel="Marcar como leída"
+								disabled={disabled}
+								hitSlop={8}
+								onPress={() => onMarkAsRead(notification.id)}
+								style={[
+									styles.actionButton,
+									disabled && styles.actionDisabled,
+								]}
+							>
+								<Ionicons
+									name="checkmark-done-outline"
+									size={16}
+									color={colors.onSurfaceVariant}
+								/>
+								<StyledText variant="captionBold" muted>
+									Leída
+								</StyledText>
+							</Pressable>
+						) : null}
+
+						{onDelete ? (
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel="Eliminar notificación"
+								disabled={disabled}
+								hitSlop={8}
+								onPress={() => onDelete(notification.id)}
+								style={[
+									styles.actionButton,
+									disabled && styles.actionDisabled,
+								]}
+							>
+								<Ionicons
+									name="trash-outline"
+									size={16}
+									color={brand.danger}
+								/>
+								<StyledText
+									variant="captionBold"
+									style={styles.deleteText}
+								>
+									Eliminar
+								</StyledText>
+							</Pressable>
+						) : null}
+					</View>
+				</View>
 			</View>
-		</Box>
+
+			<View style={styles.indicatorColumn}>
+				<View
+					accessibilityLabel={
+						notification.read ? 'Leída' : 'Sin leer'
+					}
+					style={[
+						styles.unreadDot,
+						!notification.read && styles.unreadDotActive,
+					]}
+				/>
+			</View>
+		</Pressable>
 	);
 }
 
 export function NotificationCardSkeleton() {
 	const styles = useStyles(createStyles);
-	const sharedStyles = useStyles(createSharedStyles);
 
 	return (
-		<Box shadowOffset={0.5} borderRadius={12} contentStyle={styles.card}>
-			<View style={styles.header}>
-				<Skeleton width={90} height={24} borderRadius={6} />
-				<View style={styles.statusContainer}>
-					<Skeleton width={50} height={14} borderRadius={4} />
+		<View style={styles.card}>
+			<View style={styles.content}>
+				<Skeleton
+					width={110}
+					height={12}
+					borderRadius={4}
+					style={styles.date}
+				/>
+				<View style={styles.skeletonMessage}>
+					<Skeleton width={'95%'} height={16} borderRadius={4} />
+					<Skeleton width={'70%'} height={16} borderRadius={4} />
 				</View>
+				<Skeleton
+					width={'100%'}
+					height={40}
+					borderRadius={12}
+					style={styles.skeletonBanner}
+				/>
+				<Skeleton width={88} height={14} borderRadius={4} />
 			</View>
-
-			<View style={sharedStyles.divider} />
-
-			{/* Simulación del mensaje de 2 líneas */}
-			<View style={{ gap: spacing.sp1 }}>
-				<Skeleton width={'100%'} height={16} borderRadius={4} />
-				<Skeleton width={'80%'} height={16} borderRadius={4} />
+			<View style={styles.indicatorColumn}>
+				<Skeleton width={8} height={8} borderRadius={99} />
 			</View>
-
-			<View style={sharedStyles.divider} />
-
-			<View className="flex-row items-center gap-1">
-				<Skeleton width={120} height={14} borderRadius={4} />
-			</View>
-		</Box>
+		</View>
 	);
 }
 
@@ -141,34 +224,96 @@ export function NotificationCardListSkeleton({
 }
 
 // ==========================================
-// ESTILOS
+// ESTILOS (alineado con apps/web NotificationCard.vue)
 // ==========================================
 
 const createStyles = (colors: ThemeColors) =>
 	StyleSheet.create({
 		card: {
+			flexDirection: 'row',
 			gap: spacing.sp3,
-			backgroundColor: colors.surfaceContainerHigh,
+			borderRadius: 24,
+			backgroundColor: colors.surfaceContainer,
+			padding: spacing.sp5,
+			shadowColor: '#000',
+			shadowOffset: { width: 0, height: 1 },
+			shadowOpacity: 0.08,
+			shadowRadius: 3,
+			elevation: 2,
 		},
-		header: {
+		cardPressed: {
+			backgroundColor: colors.scHover,
+		},
+		content: {
+			flex: 1,
+			alignItems: 'flex-start',
+		},
+		date: {
+			marginBottom: spacing.sp2,
+		},
+		message: {
+			marginBottom: spacing.sp2,
+			color: colors.onSurface,
+		},
+		reportBanner: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: spacing.sp2,
+			borderRadius: 12,
+			padding: spacing.sp2,
+			marginBottom: spacing.sp3,
+			alignSelf: 'stretch',
+		},
+		reportSubject: {
+			flex: 1,
+			color: colors.onSurface,
+		},
+		footer: {
+			alignSelf: 'stretch',
 			flexDirection: 'row',
 			alignItems: 'center',
 			justifyContent: 'space-between',
+			flexWrap: 'wrap',
+			gap: spacing.sp2,
 		},
-		statusContainer: {
+		detailsLink: {
+			color: colors.onSurfaceVariant,
+			textDecorationLine: 'underline',
+		},
+		actions: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: spacing.sp3,
+		},
+		actionButton: {
 			flexDirection: 'row',
 			alignItems: 'center',
 			gap: spacing.sp1,
-			flexShrink: 0,
 		},
-		unreadBadge: {
-			width: spacing.sp2,
-			height: spacing.sp2,
-			borderRadius: spacing.sp6,
-			backgroundColor: colors.outline,
+		actionDisabled: {
+			opacity: 0.5,
 		},
-		unreadMessage: {
-			color: colors.onSurface,
-			fontWeight: '600',
+		deleteText: {
+			color: brand.danger,
+		},
+		indicatorColumn: {
+			paddingTop: 2,
+		},
+		unreadDot: {
+			width: 8,
+			height: 8,
+			borderRadius: 99,
+			backgroundColor: 'transparent',
+		},
+		unreadDotActive: {
+			backgroundColor: brand.primary,
+		},
+		skeletonMessage: {
+			alignSelf: 'stretch',
+			gap: spacing.sp1,
+			marginBottom: spacing.sp3,
+		},
+		skeletonBanner: {
+			marginBottom: spacing.sp3,
 		},
 	});
