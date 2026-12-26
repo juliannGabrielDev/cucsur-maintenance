@@ -21,6 +21,26 @@
 
 	const authStore = useAuthStore();
 	const { isOffline } = useNetworkStatus();
+	const { unreadCount, fetchUnreadCount } = useNotifications();
+
+	onMounted(() => {
+		if (authStore.token) {
+			fetchUnreadCount().catch(() => {});
+		}
+	});
+
+	watch(
+		() => authStore.token,
+		(token) => {
+			if (token) {
+				fetchUnreadCount().catch(() => {});
+			} else {
+				unreadCount.value = 0;
+			}
+		},
+	);
+
+	const unreadBadgeLabel = computed(() => (unreadCount.value > 99 ? '99+' : String(unreadCount.value)));
 
 	const restored = ref(false);
 	const networkMessage = ref<HTMLElement | null>(null);
@@ -129,9 +149,23 @@
 				</ul>
 			</nav>
 			<div class="navbar__buttons-group shadow-low">
-				<a :href="notificationsHref" class="btn btn--secondary btn--square">
+				<a :href="notificationsHref" class="btn btn--secondary btn--square relative">
 					<Icon icon="ion:notifications" />
-					<span class="sr-only">Notificaciones</span>
+					<span
+						v-if="unreadCount > 0"
+						aria-hidden="true"
+						data-testid="unread-notifications-badge"
+						class="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full border-2 border-outline bg-danger px-1 text-[10px] leading-4 font-extrabold text-zinc-950"
+					>
+						{{ unreadBadgeLabel }}
+					</span>
+					<span class="sr-only">
+						{{
+							unreadCount > 0
+								? `Notificaciones (${unreadCount} sin leer)`
+								: 'Notificaciones'
+						}}
+					</span>
 				</a>
 				<div ref="settingsRef" class="relative">
 					<button class="btn btn--square" @click="toggleSettings">

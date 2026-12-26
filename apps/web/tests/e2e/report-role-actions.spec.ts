@@ -82,6 +82,9 @@ let listResponseOverride = null;
 let profileEditStatusCode = 200;
 let deletedAccessCodeId = null;
 let reportViewStatusCode = 200;
+let notificationsListStatusCode = 200;
+let notificationMutateStatusCode = 200;
+let notificationsFixture = [];
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -100,6 +103,9 @@ function resetMockState(user, report, technicians = []) {
 	profileEditStatusCode = 200;
 	deletedAccessCodeId = null;
 	reportViewStatusCode = 200;
+	notificationsListStatusCode = 200;
+	notificationMutateStatusCode = 200;
+	notificationsFixture = [];
 }
 
 async function seedRoleCookies(context, user) {
@@ -131,6 +137,55 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				res.end(JSON.stringify(data));
 			};
 
+			if (url.pathname === '/api/notifications/unread-count') {
+				sendJson({
+					count: notificationsFixture.filter((n) => !n.read).length,
+				});
+				return;
+			}
+			if (
+				req.method === 'PATCH' &&
+				url.pathname.startsWith('/api/notifications/') &&
+				url.pathname.endsWith('/read')
+			) {
+				if (notificationMutateStatusCode !== 200) {
+					sendJson({ message: 'Error al actualizar notificación' }, notificationMutateStatusCode);
+					return;
+				}
+				const notifId = url.pathname.split('/')[3];
+				const found = notificationsFixture.find((n) => n.id === notifId);
+				if (found) found.read = true;
+				sendJson(found || { id: notifId, read: true });
+				return;
+			}
+			if (req.method === 'DELETE' && url.pathname.startsWith('/api/notifications/')) {
+				if (notificationMutateStatusCode !== 200) {
+					sendJson({ message: 'Error al eliminar notificación' }, notificationMutateStatusCode);
+					return;
+				}
+				const notifId = url.pathname.split('/')[3];
+				notificationsFixture = notificationsFixture.filter((n) => n.id !== notifId);
+				sendJson({ id: notifId });
+				return;
+			}
+			if (url.pathname === '/api/notifications') {
+				if (notificationsListStatusCode !== 200) {
+					sendJson({ message: 'Fallo temporal del servidor' }, notificationsListStatusCode);
+					return;
+				}
+				sendJson({
+					data: notificationsFixture,
+					meta: {
+						total: notificationsFixture.length,
+						page: 1,
+						limit: 10,
+						lastPage: 1,
+						hasNextPage: false,
+						hasPreviousPage: false,
+					},
+				});
+				return;
+			}
 			if (url.pathname.startsWith('/api/notifications')) {
 				sendJson([]);
 				return;
@@ -693,6 +748,79 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await expect(backLink).toHaveAttribute('href', '/technician');
 		await backLink.click();
 		await expect(page).toHaveURL(/\/technician$/);
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-041: web inbox shows ErrorState on HTTP 500, retries, exposes card actions, toasts failures and renders unread badge', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+		notificationsFixture = [
+			{
+				id: 'notif-1',
+				message: 'Tu reporte fue aprobado.',
+				read: false,
+				createdAt: '2026-12-25T10:00:00.000Z',
+				userId: users.member.id,
+				reportId: 'rep-1',
+				report: {
+					id: 'rep-1',
+					type: 'FAULT',
+					category: 'PLUMBING',
+					subject: 'Fuga en baño',
+				},
+			},
+			{
+				id: 'notif-2',
+				message: 'Reporte reasignado a otro técnico (#ABC12345).',
+				read: false,
+				createdAt: '2026-12-25T11:00:00.000Z',
+				userId: users.member.id,
+				reportId: null,
+				report: null,
+			},
+		];
+		notificationsListStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		await page.goto('/member/notifications');
+
+		const alert = page.getByRole('alert');
+		await expect(alert).toBeVisible();
+		await expect(alert).toContainText('No se pudieron cargar las notificaciones');
+		await expect(page.getByText('Todo bajo control.')).toHaveCount(0);
+
+		// Retry recovers cleanly
+		notificationsListStatusCode = 200;
+		await alert.getByRole('button', { name: 'Reintentar' }).click();
+
+		await expect(page.getByText('Tu reporte fue aprobado.')).toBeVisible();
+		await expect(page.getByText('Aviso del sistema')).toBeVisible();
+		await expect(page.getByTestId('unread-notifications-badge')).toHaveText('2');
+
+		// Failed mutation shows toast and keeps unread button visible
+		notificationMutateStatusCode = 500;
+		const firstCard = page.locator('article.notification-item').first();
+		await firstCard.getByRole('button', { name: 'Marcar como leída' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'No se pudo marcar la notificación como leída.' }),
+		).toBeVisible();
+		await expect(firstCard.getByRole('button', { name: 'Marcar como leída' })).toBeVisible();
+
+		// Succeeding mutations update UI without right-click
+		notificationMutateStatusCode = 200;
+		await firstCard.getByRole('button', { name: 'Marcar como leída' }).click();
+		await expect(firstCard.getByRole('button', { name: 'Marcar como leída' })).toHaveCount(0);
+		await expect(page.getByTestId('unread-notifications-badge')).toHaveText('1');
+
+		const secondCard = page.locator('article.notification-item').nth(1);
+		await secondCard.getByRole('button', { name: 'Eliminar notificación' }).click();
+		await expect(page.getByText('Reporte reasignado a otro técnico (#ABC12345).')).toHaveCount(0);
+		await expect(page.getByTestId('unread-notifications-badge')).toHaveCount(0);
 
 		await context.close();
 	});

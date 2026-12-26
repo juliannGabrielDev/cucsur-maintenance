@@ -293,7 +293,16 @@ Branch `feat/cucsur-mob-031-native-inbox` from `b191f87`. Verified live API rout
 Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/notifications.test.mjs tests/report-access-error.test.mjs tests/alert-queue.test.mjs tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **27/27 passed**.
-- Android/iOS device QA pending. `UX-032` stays open until device checks pass.
+- Android/iOS device QA pending. `UX-032` stays open until device checks pass. Merged into `origin/main` at `3305c73` (PR #44).
+
+## CUCSUR-WEB-041 · Web notifications inbox error recovery and accessible actions
+
+Branch `feat/cucsur-web-041-web-inbox` from `3305c73`. Updated `apps/web/app/components/notifications/NotificationsView.vue` to render `ErrorState` (`role="alert"` + `Reintentar`) on failed loads instead of `NotificationsEmptyState`, handle visible per-card `@mark-read`/`@delete` actions (keeping desktop `@contextmenu`), refresh unread count after mutations, and surface failed mutations via global `useToast()`. Updated `NotificationCard.vue` to use `<article>` without nested interactive elements, show `"Aviso del sistema"` when `reportId` is null, and expose keyboard/touch-accessible `Marcar como leída` and `Eliminar` buttons (using `border-outline-variant`). Updated `AppNavbar.vue` to fetch `unreadCount` when authenticated and render an accessible unread badge (`99+` cap). Added the `CUCSUR-WEB-041` Playwright E2E regression test in `apps/web/tests/e2e/report-role-actions.spec.ts`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **13/13 passed (16.4s)**.
+- `sw.ts` role-aware push URL cleanup remains deferred as a follow-up (requires backend push payload alignment). `UX-034` stays open pending PR/merge and live Socket.IO/Push checks.
 
 ## Release blockers
 
