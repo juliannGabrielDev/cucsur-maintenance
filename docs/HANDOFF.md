@@ -1,12 +1,10 @@
 # Next session
 
-CUCSUR-MOB-031 · [Native notifications inbox for all roles](tasks/CUCSUR-MOB-031.md) (`Ready`, unblocked by `CUCSUR-API-030`) from `main` at `b191f87`. `CUCSUR-API-030` PR #42 (`557f1dc`) and PR #43 (`b191f87`) are merged on `origin/main`. `CUCSUR-DS-029` remains deferred.
+CUCSUR-WEB-041 · [Web notifications inbox error recovery and accessible actions](tasks/CUCSUR-WEB-041.md) implemented locally on `feat/cucsur-web-041-web-inbox` (from `3305c73`, awaiting PR/merge). `CUCSUR-MOB-031` PR #44 (`3305c73`) is merged on `origin/main`. `CUCSUR-DS-029` remains deferred.
 
-The [board](tasks/UX_REMEDIATION.md) tracks 27 tasks and 39 open findings (`Ready`: 2, `Review`: 8, `Planned`: 17).
+The [board](tasks/UX_REMEDIATION.md) tracks 27 tasks and 39 open findings (`Ready`: 1, `Active`: 1, `Review`: 9, `Planned`: 16).
 
 ## Fresh chat prompt
 
-    Read AGENTS.md and check Git on main (b191f87+). Start CUCSUR-MOB-031 on feat/cucsur-mob-031-native-inbox following docs/tasks/CUCSUR-MOB-031.md:
-    verify the exact notification endpoints in apps/api/src/modules/notifications/notifications.controller.ts, expand apps/mobile/src/hooks/use-notifications.ts with unread count and read/delete/clear-all mutations,
-    build a shared NotificationsInboxScreen wired into all four role routes with ErrorState retry and role-safe navigation, and add unit tests.
+    Read AGENTS.md and check Git on main (3305c73+). After CUCSUR-WEB-041 merges, review the UX remediation board (docs/tasks/UX_REMEDIATION.md) to pick the next ready task (e.g. CUCSUR-PROD-016 or preparing the next P1/P2 brief).
     Do not touch unrelated edits (apps/mobile/src/uniwind-types.d.ts).

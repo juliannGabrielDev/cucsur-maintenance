@@ -2,12 +2,11 @@
 	import { Icon } from '@iconify/vue';
 	import { onClickOutside } from '@vueuse/core';
 	import type { ContextMenuItem } from '~/components/ContextMenu.vue';
-	import { useAuthStore } from '~/stores/auth';
 	import type { NotificationItem, NotificationsMeta } from '~/types/notifications.types';
 
-	const authStore = useAuthStore();
 	const {
 		fetchNotifications,
+		fetchUnreadCount,
 		markAsRead,
 		markAllAsRead,
 		deleteNotification,
@@ -15,6 +14,7 @@
 		latestNotification,
 		unreadCount,
 	} = useNotifications();
+	const { showToast } = useToast();
 
 	// Pagination & Loading
 	const page = ref(1);
@@ -29,6 +29,7 @@
 	// Actions state
 	const markingAll = ref(false);
 	const deletingAll = ref(false);
+	const mutatingId = ref<string | null>(null);
 
 	// Options menu
 	const menuOpen = ref(false);
@@ -43,25 +44,38 @@
 	// Clear all confirmation
 	const confirmClearModalOpen = ref(false);
 
-	async function handleMarkAsRead(item: NotificationItem) {
-		if (item.read) return;
+	async function handleMarkAsRead(id: string) {
+		const item = notificationsList.value.find((n) => n.id === id);
+		if (!item || item.read) return;
+		mutatingId.value = id;
 		try {
 			await markAsRead(item.id);
 			item.read = true;
+			fetchUnreadCount().catch(() => {});
 		} catch (err: any) {
 			console.error('Error marking notification as read:', err);
+			showToast('No se pudo marcar la notificación como leída.');
+		} finally {
+			mutatingId.value = null;
 		}
 	}
 
-	async function handleDeleteNotification(item: NotificationItem) {
+	async function handleDeleteNotification(id: string) {
+		const item = notificationsList.value.find((n) => n.id === id);
+		if (!item) return;
+		mutatingId.value = id;
 		try {
 			await deleteNotification(item.id);
 			notificationsList.value = notificationsList.value.filter((n) => n.id !== item.id);
 			if (meta.value && meta.value.total > 0) {
 				meta.value.total--;
 			}
+			fetchUnreadCount().catch(() => {});
 		} catch (err: any) {
 			console.error('Error deleting notification:', err);
+			showToast('No se pudo eliminar la notificación.');
+		} finally {
+			mutatingId.value = null;
 		}
 	}
 
@@ -71,13 +85,13 @@
 				label: 'Marcar como leída',
 				icon: 'ion:checkmark',
 				disabled: item.read,
-				action: () => handleMarkAsRead(item),
+				action: () => handleMarkAsRead(item.id),
 			},
 			{
 				label: 'Eliminar',
 				icon: 'ion:trash-outline',
 				danger: true,
-				action: () => handleDeleteNotification(item),
+				action: () => handleDeleteNotification(item.id),
 			},
 		]);
 	}
@@ -93,6 +107,7 @@
 			});
 		} catch (err: any) {
 			console.error('Error marking all as read:', err);
+			showToast('No se pudieron marcar las notificaciones como leídas.');
 		} finally {
 			markingAll.value = false;
 		}
@@ -118,6 +133,7 @@
 			confirmClearModalOpen.value = false;
 		} catch (err: any) {
 			console.error('Error clearing notifications:', err);
+			showToast('No se pudieron eliminar las notificaciones.');
 		} finally {
 			deletingAll.value = false;
 		}
@@ -130,9 +146,12 @@
 			const res = await fetchNotifications(page.value, limit.value);
 			notificationsList.value = res.data ?? [];
 			meta.value = res.meta ?? null;
+			fetchUnreadCount().catch(() => {});
 		} catch (err: any) {
 			error.value =
-				err?.data?.message || err?.message || 'Error al cargar las notificaciones';
+				err?.data?.message ||
+				err?.message ||
+				'No se pudieron cargar las notificaciones. Por favor intenta de nuevo.';
 		} finally {
 			loading.value = false;
 		}
@@ -141,9 +160,7 @@
 	// Live socket notification listener
 	watch(latestNotification, (newNotif) => {
 		if (!newNotif) return;
-		// If on first page, prepend
 		if (page.value === 1) {
-			// Check if already in list
 			if (!notificationsList.value.some((n) => n.id === newNotif.id)) {
 				notificationsList.value.unshift(newNotif);
 				if (meta.value) {
@@ -163,7 +180,18 @@
 </script>
 
 <template>
-	<NotificationsEmptyState v-if="!loading && notificationsList.length === 0" />
+	<div v-if="!loading && error" class="flex w-full flex-col gap-4">
+		<h1 class="text-h1--super text-4xl md:text-5xl lg:text-7xl">Notificaciones</h1>
+		<section class="mx-auto w-full max-w-2xl rounded-3xl bg-surface-container p-6 shadow-sm">
+			<ErrorState
+				title="No se pudieron cargar las notificaciones"
+				:message="error"
+				@retry="loadNotifications"
+			/>
+		</section>
+	</div>
+
+	<NotificationsEmptyState v-else-if="!loading && notificationsList.length === 0" />
 
 	<div v-else class="flex w-full flex-col gap-4">
 		<h1 class="text-h1--super text-4xl md:text-5xl lg:text-7xl">Notificaciones</h1>
@@ -228,6 +256,9 @@
 					:key="n.id"
 					v-bind="n"
 					:createAt="n.createdAt"
+					:busy="mutatingId === n.id || markingAll || deletingAll"
+					@mark-read="handleMarkAsRead"
+					@delete="handleDeleteNotification"
 					@contextmenu="openCardMenu($event, n)"
 				/>
 			</template>
