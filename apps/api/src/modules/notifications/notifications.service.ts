@@ -88,14 +88,48 @@ export class NotificationsService implements OnModuleInit {
 		return this.create({ userId, message, reportId });
 	}
 
-	async createAndSendToRole(role: Role, message: string, reportId?: string) {
+	async createAndSendToRole(
+		role: Role,
+		message: string,
+		reportId?: string,
+		excludeUserIds: string[] = [],
+	) {
 		const users = await this.prisma.user.findMany({
-			where: { role, isActive: true },
+			where: {
+				role,
+				isActive: true,
+				...(excludeUserIds.length > 0
+					? { id: { notIn: excludeUserIds } }
+					: {}),
+			},
 			select: { id: true },
 		});
 
 		return Promise.allSettled(
 			users.map((user) => this.createAndSend(user.id, message, reportId)),
+		);
+	}
+
+	async createAndSendToDepartmentHead(
+		departmentId: string,
+		message: string,
+		reportId?: string,
+		excludeUserIds: string[] = [],
+	) {
+		const heads = await this.prisma.user.findMany({
+			where: {
+				role: Role.DEPARTMENT_HEAD,
+				isActive: true,
+				headedDepartments: { some: { id: departmentId } },
+				...(excludeUserIds.length > 0
+					? { id: { notIn: excludeUserIds } }
+					: {}),
+			},
+			select: { id: true },
+		});
+
+		return Promise.allSettled(
+			heads.map((head) => this.createAndSend(head.id, message, reportId)),
 		);
 	}
 

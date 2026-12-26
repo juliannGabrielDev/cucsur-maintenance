@@ -1580,4 +1580,226 @@ test('campus pilot', async (t) => {
 			}
 		},
 	);
+
+	await t.test(
+		'CUCSUR-API-030 persists lifecycle handoff notifications without self-notification or broken displaced links',
+		async () => {
+			const suffix = randomUUID();
+			const nDept = await db.department.create({
+				data: { name: 'NotifDept ' + suffix, requiresApproval: true },
+			});
+			const nOtherDept = await db.department.create({
+				data: { name: 'OtherNotifDept ' + suffix, requiresApproval: true },
+			});
+			const { SignJWT } = require(
+				require.resolve('jose', {
+					paths: [path.join(__dirname, '..')],
+				}),
+			);
+			const secretKey = new TextEncoder().encode(process.env.JWT_SECRET);
+			const makeActive = async (role, departmentId = null) => {
+				const email = `${role.toLowerCase()}-${suffix}-${randomUUID().slice(0, 6)}@cucsur.udg.mx`;
+				const name = `${role} ${suffix.slice(0, 4)}`;
+				const user = await db.user.create({
+					data: {
+						name,
+						email,
+						password: 'synthetic-hash-unused',
+						role,
+						departmentId,
+						isActive: true,
+						emailVerifiedAt: new Date(),
+					},
+				});
+				const token = await new SignJWT({
+					id: user.id,
+					email,
+					role,
+					departmentId,
+					fullName: name,
+				})
+					.setProtectedHeader({ alg: 'HS256' })
+					.setIssuedAt()
+					.setExpirationTime('10m')
+					.sign(secretKey);
+				return { id: user.id, token };
+			};
+			const creator = await makeActive('MEMBER', nDept.id);
+			const nHead = await makeActive('DEPARTMENT_HEAD', nDept.id);
+			const nOtherHead = await makeActive('DEPARTMENT_HEAD', nOtherDept.id);
+			await db.department.update({
+				where: { id: nDept.id },
+				data: { headUserId: nHead.id },
+			});
+			await db.department.update({
+				where: { id: nOtherDept.id },
+				data: { headUserId: nOtherHead.id },
+			});
+			const nManager = await makeActive('MANAGER');
+			const techA = await makeActive('TECHNICIAN');
+			const techB = await makeActive('TECHNICIAN');
+
+			// 1. Create PENDING_APPROVAL fault -> owning head notified, unrelated head and manager NOT notified
+			const { body: fault } = await api
+				.post('/api/reports/create')
+				.auth(creator.token, { type: 'bearer' })
+				.send({
+					type: 'FAULT',
+					category: 'PLUMBING',
+					subject: 'Notif fault ' + suffix.slice(0, 6),
+					location: 'Lab N1',
+					sede: 'CUCSUR_AUTLAN',
+					description: 'Synthetic notification test',
+				})
+				.expect(201);
+			const headCreateNotifs = await db.notification.findMany({
+				where: { userId: nHead.id, reportId: fault.id },
+			});
+			assert.equal(headCreateNotifs.length, 1);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nOtherHead.id, reportId: fault.id },
+				}),
+				0,
+			);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nManager.id, reportId: fault.id },
+				}),
+				0,
+			);
+
+			// 2. Approve -> creator and manager notified, head not self-notified
+			await api
+				.patch(`/api/reports/${fault.id}/approve`)
+				.auth(nHead.token, { type: 'bearer' })
+				.send({ comment: 'Aprobado para atención' })
+				.expect(200);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: creator.id, reportId: fault.id },
+				}),
+				1,
+			);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nManager.id, reportId: fault.id },
+				}),
+				1,
+			);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nHead.id, reportId: fault.id },
+				}),
+				1,
+			);
+
+			// 3. Assign to techA -> techA and creator notified
+			await api
+				.patch(`/api/reports/${fault.id}/assign`)
+				.auth(nManager.token, { type: 'bearer' })
+				.send({ assignedToId: techA.id })
+				.expect(200);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: techA.id, reportId: fault.id },
+				}),
+				1,
+			);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: creator.id, reportId: fault.id },
+				}),
+				2,
+			);
+
+			// 4. Reassign from techA to techB -> techB gets reportId, displaced techA gets notification with reportId=null
+			await api
+				.patch(`/api/reports/${fault.id}/reassign`)
+				.auth(nManager.token, { type: 'bearer' })
+				.send({ assignedToId: techB.id })
+				.expect(200);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: techB.id, reportId: fault.id },
+				}),
+				1,
+			);
+			const displacedNotifs = await db.notification.findMany({
+				where: { userId: techA.id, reportId: null },
+			});
+			assert.equal(displacedNotifs.length, 1);
+			assert.ok(
+				displacedNotifs[0].message.includes(
+					'Reporte reasignado a otro técnico',
+				),
+			);
+
+			// 5. Resolve -> creator and manager notified; Close -> creator notified
+			await api
+				.patch(`/api/reports/${fault.id}/start`)
+				.auth(techB.token, { type: 'bearer' })
+				.send({})
+				.expect(200);
+			await api
+				.patch(`/api/reports/${fault.id}/resolve`)
+				.auth(techB.token, { type: 'bearer' })
+				.send({ comment: 'Reparado' })
+				.expect(200);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nManager.id, reportId: fault.id },
+				}),
+				2,
+			);
+			await api
+				.patch(`/api/reports/${fault.id}/close`)
+				.auth(nManager.token, { type: 'bearer' })
+				.send({ comment: 'Verificado' })
+				.expect(200);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: creator.id, reportId: fault.id },
+				}),
+				4,
+			);
+
+			// 6. Cancel PENDING_APPROVAL by creator -> head notified, creator not self-notified, manager NOT notified
+			const { body: toCancel } = await api
+				.post('/api/reports/create')
+				.auth(creator.token, { type: 'bearer' })
+				.send({
+					type: 'FAULT',
+					category: 'PLUMBING',
+					subject: 'Cancel notif ' + suffix.slice(0, 6),
+					location: 'Lab N2',
+					sede: 'CUCSUR_AUTLAN',
+					description: 'To be cancelled',
+				})
+				.expect(201);
+			await api
+				.patch(`/api/reports/${toCancel.id}/cancel`)
+				.auth(creator.token, { type: 'bearer' })
+				.send({ comment: 'Ya no aplica' })
+				.expect(200);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: creator.id, reportId: toCancel.id },
+				}),
+				0,
+			);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nHead.id, reportId: toCancel.id },
+				}),
+				2,
+			);
+			assert.equal(
+				await db.notification.count({
+					where: { userId: nManager.id, reportId: toCancel.id },
+				}),
+				0,
+			);
+		},
+	);
 });
