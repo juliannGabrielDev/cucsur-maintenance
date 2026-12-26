@@ -83,8 +83,8 @@ Every notification follows three invariants:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| API | `feat/cucsur-api-030-handoff-notifications` (from `cc3be80`) | `pnpm --filter reportes-backend test`, `pnpm --filter reportes-backend build`, `prisma migrate deploy` + `pnpm --filter reportes-backend test:e2e` on disposable `postgres:16-alpine` | **14/14 unit suites (127/127 passed)**, `nest build` exit 0, **19/19 migrations**, **17/17 E2E passed (0 failed)**. Slice 2 (web + mobile 403 recovery) pending merge. | Pending PR |
-| Web + Mobile | Pending | Build + Playwright + mobile `tsc`/tests | Pending | Pending |
+| API | `feat/cucsur-api-030-handoff-notifications` | `pnpm --filter reportes-backend test`, `pnpm --filter reportes-backend build`, `prisma migrate deploy` + `pnpm --filter reportes-backend test:e2e` on disposable `postgres:16-alpine` | **14/14 unit suites (127/127 passed)**, `nest build` exit 0, **19/19 migrations**, **17/17 E2E passed (0 failed)**. | PR #42 (`557f1dc`) |
+| Web + Mobile | `fix/cucsur-api-030-reassigned-403-recovery` (from `557f1dc`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`, `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`, `pnpm --filter reportes-mobile exec tsc --noEmit`, `pnpm --filter reportes-mobile exec node --test tests/report-access-error.test.mjs ...` | Web build exit 0, Playwright **12/12 passed (14.6s)**, mobile `tsc --noEmit` exit 0, mobile units **23/23 passed**. Android/iOS device QA pending. | Pending PR |
 
 ## Follow-up tasks
 

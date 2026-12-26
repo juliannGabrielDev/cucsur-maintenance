@@ -73,6 +73,16 @@
 		return { label: 'Mis Reportes', path: '/member' };
 	});
 
+	const isForbiddenError = computed(() => {
+		const err = error.value as {
+			statusCode?: number;
+			status?: number;
+			response?: { status?: number };
+		} | null;
+		const status = err?.statusCode ?? err?.status ?? err?.response?.status;
+		return status === 403;
+	});
+
 	function handleBack() {
 		if (typeof window !== 'undefined' && window.history.state?.back) {
 			router.back();
@@ -623,6 +633,26 @@
 		</div>
 
 		<ReportDetailSkeleton v-if="pending" />
+
+		<section
+			v-else-if="isForbiddenError"
+			role="alert"
+			class="mx-auto flex max-w-xl flex-col items-center gap-4 p-8 text-center"
+		>
+			<img src="~/assets/images/emojis/hole_3d.png" alt="Sin acceso" class="h-24 w-24" />
+			<span class="chispas">Acceso restringido</span>
+			<h2>No tienes acceso a este reporte.</h2>
+			<p class="error-description">
+				Este reporte fue reasignado o ya no tienes acceso.
+			</p>
+			<NuxtLink
+				:to="parentRoute.path"
+				class="btn btn--primary mt-4 cursor-pointer uppercase"
+			>
+				<Icon icon="ion:arrow-back" />
+				Volver a {{ parentRoute.label }}
+			</NuxtLink>
+		</section>
 
 		<section
 			v-else-if="error"
