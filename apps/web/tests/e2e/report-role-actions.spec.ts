@@ -81,6 +81,7 @@ let lastListQuery = null;
 let listResponseOverride = null;
 let profileEditStatusCode = 200;
 let deletedAccessCodeId = null;
+let reportViewStatusCode = 200;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -98,6 +99,7 @@ function resetMockState(user, report, technicians = []) {
 	listResponseOverride = null;
 	profileEditStatusCode = 200;
 	deletedAccessCodeId = null;
+	reportViewStatusCode = 200;
 }
 
 async function seedRoleCookies(context, user) {
@@ -258,6 +260,13 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (url.pathname === `/api/reports/${currentReport.id}/view`) {
+				if (reportViewStatusCode !== 200) {
+					sendJson(
+						{ message: 'No tiene permisos para ver este reporte.' },
+						reportViewStatusCode,
+					);
+					return;
+				}
 				sendJson(currentReport);
 				return;
 			}
@@ -656,6 +665,34 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 		await expect(toast).toHaveCount(0);
 		await expect.poll(() => deletedAccessCodeId).toBe('code-1');
+
+		await context.close();
+	});
+
+	test('CUCSUR-API-030: displaced technician sees reassigned 403 recovery with role-safe link', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.technician }, makeReport());
+		reportViewStatusCode = 403;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.technician);
+
+		await page.goto(`/technician/reports/${currentReport.id}`);
+
+		const alert = page.getByRole('alert');
+		await expect(alert).toBeVisible();
+		await expect(alert).toContainText('Acceso restringido');
+		await expect(alert).toContainText(
+			'Este reporte fue reasignado o ya no tienes acceso.',
+		);
+		await expect(page.getByText('¡Chispas!')).toHaveCount(0);
+
+		const backLink = alert.getByRole('link', { name: 'Volver a Tareas' });
+		await expect(backLink).toHaveAttribute('href', '/technician');
+		await backLink.click();
+		await expect(page).toHaveURL(/\/technician$/);
 
 		await context.close();
 	});

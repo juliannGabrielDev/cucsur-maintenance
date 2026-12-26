@@ -273,7 +273,18 @@ Verified on Linux:
 - `pnpm --filter reportes-backend test`: **14/14 suites, 127/127 passed**.
 - `pnpm --filter reportes-backend build`: **exit 0**.
 - Disposable `postgres:16-alpine` (19/19 migrations applied) + `pnpm --filter reportes-backend test:e2e`: **17/17 passed (0 failed)**.
-- Slice 2 (web + mobile HTTP `403` recovery for displaced technicians) remains pending after this API slice merges. `UX-038` stays open.
+- API PR #42 merged into `origin/main` at `557f1dc`.
+
+### CUCSUR-API-030 · Web and mobile 403 recovery
+
+Branch `fix/cucsur-api-030-reassigned-403-recovery` from `557f1dc`. Added a dedicated HTTP `403` `role="alert"` recovery view in `apps/web/app/components/reports/ReportDetail.vue` (`"Este reporte fue reasignado o ya no tienes acceso."`) with a role-safe `<NuxtLink>` back to `parentRoute.path`. Added `apps/mobile/src/utils/report-access-error.ts` and wired `isError`/`error` into `apps/mobile/src/components/reports/report-details.screen.tsx` to render the same `403` recovery copy with a role-safe return action (plus distinct `404` vs retryable error states). Confirmed both clients safely handle `reportId: null` notifications (`NotificationCard.vue` routes to `/${prefix}/notifications`, `notification-card.tsx` labels them `SISTEMA` without navigating). Added `apps/mobile/tests/report-access-error.test.mjs` and extended `apps/web/tests/e2e/report-role-actions.spec.ts`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **12/12 passed (14.6s)**.
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/report-access-error.test.mjs tests/alert-queue.test.mjs tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **23/23 passed**.
+- Android/iOS device QA pending. `UX-038` remains open until device checks and integration complete.
 
 ## Release blockers
 
