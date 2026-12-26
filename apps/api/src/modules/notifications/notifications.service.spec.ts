@@ -168,6 +168,58 @@ describe('NotificationsService (Web Push)', () => {
 		});
 	});
 
+	it('should exclude specified user IDs when notifying by role', async () => {
+		mockPrisma.user.findMany.mockResolvedValue([{ id: 'manager-2' }]);
+		mockPrisma.notification.create.mockResolvedValue({ id: 'notif-2' });
+
+		await service.createAndSendToRole(
+			Role.MANAGER,
+			'Alerta filtrada',
+			'report-123',
+			['manager-1'],
+		);
+
+		expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+			where: {
+				role: Role.MANAGER,
+				isActive: true,
+				id: { notIn: ['manager-1'] },
+			},
+			select: { id: true },
+		});
+		expect(mockGateway.notifyUser).toHaveBeenCalledTimes(1);
+	});
+
+	it('should notify only active department heads for the target department excluding actor', async () => {
+		mockPrisma.user.findMany.mockResolvedValue([{ id: 'head-1' }]);
+		mockPrisma.notification.create.mockResolvedValue({ id: 'notif-3' });
+
+		await service.createAndSendToDepartmentHead(
+			'dept-1',
+			'Nueva falla pendiente',
+			'report-456',
+			['creator-1'],
+		);
+
+		expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+			where: {
+				role: Role.DEPARTMENT_HEAD,
+				isActive: true,
+				headedDepartments: { some: { id: 'dept-1' } },
+				id: { notIn: ['creator-1'] },
+			},
+			select: { id: true },
+		});
+		expect(mockPrisma.notification.create).toHaveBeenCalledWith({
+			data: {
+				userId: 'head-1',
+				message: 'Nueva falla pendiente',
+				reportId: 'report-456',
+			},
+			include: { report: true },
+		});
+	});
+
 	it('should reject non-HTTPS and private Web Push endpoints on subscribe', async () => {
 		const baseKeys = { p256dh: 'p256dh-key', auth: 'auth-key' };
 

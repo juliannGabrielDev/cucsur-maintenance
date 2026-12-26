@@ -265,6 +265,16 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec node --test tests/alert-queue.test.mjs tests/reassignment.test.mjs tests/report-actions.test.mjs tests/service-description.test.mjs tests/registration.test.mjs`: **20/20 passed**.
 - Android/iOS device QA pending (note: native rebuild required for `@react-native-community/netinfo`). `UX-035` stays open.
 
+## CUCSUR-API-030 · Lifecycle handoff notifications (API slice)
+
+Branch `feat/cucsur-api-030-handoff-notifications` from `cc3be80`. Extended `NotificationsService.createAndSendToRole` with optional `excludeUserIds` and added `createAndSendToDepartmentHead` (active `DEPARTMENT_HEAD` users heading the target department, excluding specified IDs). Wired the approved recipient matrix in `ReportsService` (`create`, `approve`, `reject`, `assign`, `reassign`, `resolve`, `close`, `reopen`, `cancel`, `addWorkLog`) using post-transaction best-effort `notifySafely` (`try/catch` + `logger.warn`), self-notification suppression, per-event deduplication, and omitting `reportId` on displaced-technician reassignment notifications (`"Reporte reasignado a otro técnico"`). Added `apps/api/src/modules/reports/reports.notifications.spec.ts`, extended `notifications.service.spec.ts`, and added the `CUCSUR-API-030` PostgreSQL E2E scenario to `apps/api/test/pilot.e2e.cjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-backend test`: **14/14 suites, 127/127 passed**.
+- `pnpm --filter reportes-backend build`: **exit 0**.
+- Disposable `postgres:16-alpine` (19/19 migrations applied) + `pnpm --filter reportes-backend test:e2e`: **17/17 passed (0 failed)**.
+- Slice 2 (web + mobile HTTP `403` recovery for displaced technicians) remains pending after this API slice merges. `UX-038` stays open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

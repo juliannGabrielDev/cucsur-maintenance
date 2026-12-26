@@ -24,6 +24,7 @@ describe('ReportsService Transitions', () => {
 		create: jest.fn(),
 		createAndSend: jest.fn(),
 		createAndSendToRole: jest.fn(),
+		createAndSendToDepartmentHead: jest.fn(),
 		notifyRole: jest.fn(),
 		notifyDepartment: jest.fn(),
 	};
