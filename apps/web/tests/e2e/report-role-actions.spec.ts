@@ -74,6 +74,8 @@ let techniciansFixture = [];
 let rejectPayload = null;
 let reassignPayload = null;
 let statsStatusCode = 200;
+let faultsStatsStatusCode = null;
+let servicesStatsStatusCode = null;
 let statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
 let faultsStatsOverride = null;
 let servicesStatsOverride = null;
@@ -107,6 +109,8 @@ function resetMockState(user, report, technicians = []) {
 	rejectPayload = null;
 	reassignPayload = null;
 	statsStatusCode = 200;
+	faultsStatsStatusCode = null;
+	servicesStatsStatusCode = null;
 	statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
 	faultsStatsOverride = null;
 	servicesStatsOverride = null;
@@ -379,8 +383,9 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			}
 			if (url.pathname === '/api/reports/faults/stats') {
 				lastFaultsStatsQuery = url.searchParams.toString();
-				if (statsStatusCode >= 400) {
-					sendJson({ message: 'Stats unavailable' }, statsStatusCode);
+				const code = faultsStatsStatusCode ?? statsStatusCode;
+				if (code >= 400) {
+					sendJson({ message: 'Stats unavailable' }, code);
 					return;
 				}
 				sendJson(faultsStatsOverride ?? statsPayload);
@@ -388,8 +393,9 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			}
 			if (url.pathname === '/api/reports/services/stats') {
 				lastServicesStatsQuery = url.searchParams.toString();
-				if (statsStatusCode >= 400) {
-					sendJson({ message: 'Stats unavailable' }, statsStatusCode);
+				const code = servicesStatsStatusCode ?? statsStatusCode;
+				if (code >= 400) {
+					sendJson({ message: 'Stats unavailable' }, code);
 					return;
 				}
 				sendJson(servicesStatsOverride ?? statsPayload);
@@ -1366,5 +1372,208 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await expect(toggle).toBeFocused();
 
 		await context.close();
+	});
+
+	test('CUCSUR-UX-033: member KPIs switch to /reports/services/stats on Servicios tab with independent error/retry', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+		faultsStatsOverride = { total: 12, pending: 4, inProgress: 3, resolved: 5 };
+		servicesStatsOverride = { total: 7, pending: 2, inProgress: 1, resolved: 4 };
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		await page.goto('/member');
+		await expect(page.getByRole('heading', { name: 'Estadísticas de fallas' })).toBeVisible();
+		await expect(page.getByText('12', { exact: true }).first()).toBeVisible();
+
+		// Switch to Servicios -> updates KPIs to /reports/services/stats
+		await page.getByRole('button', { name: 'Servicios' }).click();
+		await expect(page.getByRole('heading', { name: 'Estadísticas de servicios' })).toBeVisible();
+		await expect(page.getByText('7', { exact: true }).first()).toBeVisible();
+
+		// Client-side switch to Servicios with independent HTTP 500 (faults stays 200)
+		await page.getByRole('button', { name: 'Fallas' }).click();
+		await expect(page.getByText('12', { exact: true }).first()).toBeVisible();
+		servicesStatsStatusCode = 500;
+		await page.getByRole('button', { name: 'Servicios' }).click();
+		await expect(page.getByRole('heading', { name: 'Estadísticas de servicios' })).toBeVisible();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toBeVisible();
+
+		// Retry recovers service KPIs
+		servicesStatsStatusCode = 200;
+		await page.getByRole('button', { name: /Reintentar/i }).first().click();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toHaveCount(0);
+		await expect(page.getByText('7', { exact: true }).first()).toBeVisible();
+
+		// SSR direct load on ?type=SERVICE_REQUEST fetches service KPIs immediately
+		servicesStatsStatusCode = 500;
+		await page.goto('/member?type=SERVICE_REQUEST');
+		await expect(page.getByRole('heading', { name: 'Estadísticas de servicios' })).toBeVisible();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-033: technician KPIs switch on Servicios and specialty previews are badged on desktop and mobile', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.technician }, makeReport());
+		faultsStatsOverride = { total: 9, assigned: 3, inProgress: 2, resolved: 4 };
+		servicesStatsOverride = { total: 6, assigned: 1, inProgress: 2, resolved: 3 };
+		listResponseOverride = (params) => {
+			const type = params.get('type') || 'FAULT';
+			if (type === 'SERVICE_REQUEST') {
+				return {
+					data: [
+						makeReport({
+							id: 'svc-assigned',
+							type: 'SERVICE_REQUEST',
+							category: 'FURNITURE',
+							subject: 'Servicio asignado al técnico',
+							status: 'ASSIGNED',
+							assignedToId: users.technician.id,
+							assignedTo: users.technician,
+							impact: undefined,
+						}),
+						makeReport({
+							id: 'svc-self-created',
+							type: 'SERVICE_REQUEST',
+							category: 'FURNITURE',
+							subject: 'Servicio propio sin asignar',
+							status: 'APPROVED',
+							createdById: users.technician.id,
+							createdBy: users.technician,
+							assignedToId: null,
+							assignedTo: null,
+							impact: undefined,
+						}),
+						makeReport({
+							id: 'svc-preview',
+							type: 'SERVICE_REQUEST',
+							category: 'FURNITURE',
+							subject: 'Servicio en vista previa',
+							status: 'APPROVED',
+							queuePreview: true,
+							createdById: null,
+							createdBy: null,
+							assignedToId: null,
+							assignedTo: null,
+							impact: undefined,
+						}),
+					],
+					meta: { total: 3, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+				};
+			}
+			return {
+				data: [
+					makeReport({
+						id: 'flt-assigned',
+						type: 'FAULT',
+						subject: 'Falla asignada al técnico',
+						status: 'ASSIGNED',
+						assignedToId: users.technician.id,
+						assignedTo: users.technician,
+					}),
+					makeReport({
+						id: 'flt-self-created',
+						type: 'FAULT',
+						subject: 'Falla propia sin asignar',
+						status: 'APPROVED',
+						createdById: users.technician.id,
+						createdBy: users.technician,
+						assignedToId: null,
+						assignedTo: null,
+					}),
+					makeReport({
+						id: 'flt-preview',
+						type: 'FAULT',
+						subject: 'Falla en vista previa',
+						status: 'APPROVED',
+						queuePreview: true,
+						createdById: null,
+						createdBy: null,
+						assignedToId: null,
+						assignedTo: null,
+					}),
+				],
+				meta: { total: 3, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+			};
+		};
+
+		// Desktop verification
+		const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+		const page = await desktopCtx.newPage();
+		await seedRoleCookies(desktopCtx, users.technician);
+
+		await page.goto('/technician');
+		await expect(page.getByRole('heading', { name: 'Estadísticas de fallas' })).toBeVisible();
+		await expect(page.getByText('9', { exact: true }).first()).toBeVisible();
+
+		const assignedFaultRow = page.locator('tbody tr', { hasText: 'Falla asignada al técnico' });
+		const selfFaultRow = page.locator('tbody tr', { hasText: 'Falla propia sin asignar' });
+		const previewFaultRow = page.locator('tbody tr', { hasText: 'Falla en vista previa' });
+		await expect(assignedFaultRow.getByText('Vista previa · Sin asignar')).toHaveCount(0);
+		await expect(selfFaultRow.getByText('Vista previa · Sin asignar')).toHaveCount(0);
+		await expect(previewFaultRow.getByText('Vista previa · Sin asignar')).toBeVisible();
+
+		// Switch to Servicios tab -> independent HTTP 500 + Retry recovery
+		servicesStatsStatusCode = 500;
+		await page.getByRole('button', { name: 'Servicios' }).click();
+		await expect(page.getByRole('heading', { name: 'Estadísticas de servicios' })).toBeVisible();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toBeVisible();
+		servicesStatsStatusCode = 200;
+		await page.getByRole('button', { name: /Reintentar/i }).first().click();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toHaveCount(0);
+		await expect(page.getByText('6', { exact: true }).first()).toBeVisible();
+
+		const assignedSvcRow = page.locator('tbody tr', { hasText: 'Servicio asignado al técnico' });
+		const selfSvcRow = page.locator('tbody tr', { hasText: 'Servicio propio sin asignar' });
+		const previewSvcRow = page.locator('tbody tr', { hasText: 'Servicio en vista previa' });
+		await expect(assignedSvcRow.getByText('Vista previa · Sin asignar')).toHaveCount(0);
+		await expect(selfSvcRow.getByText('Vista previa · Sin asignar')).toHaveCount(0);
+		await expect(previewSvcRow.getByText('Vista previa · Sin asignar')).toBeVisible();
+		await desktopCtx.close();
+
+		// Mobile ReportCard verification on both Fallas and Servicios
+		const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const mPage = await mobileCtx.newPage();
+		await seedRoleCookies(mobileCtx, users.technician);
+
+		await mPage.goto('/technician');
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Falla asignada al técnico' }).getByText('Vista previa · Sin asignar'),
+		).toHaveCount(0);
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Falla propia sin asignar' }).getByText('Vista previa · Sin asignar'),
+		).toHaveCount(0);
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Falla en vista previa' }).getByText('Vista previa · Sin asignar'),
+		).toBeVisible();
+
+		await mPage.getByRole('button', { name: 'Servicios' }).click();
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Servicio asignado al técnico' }).getByText('Vista previa · Sin asignar'),
+		).toHaveCount(0);
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Servicio propio sin asignar' }).getByText('Vista previa · Sin asignar'),
+		).toHaveCount(0);
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Servicio en vista previa' }).getByText('Vista previa · Sin asignar'),
+		).toBeVisible();
+		await mobileCtx.close();
+
+		// Member must NOT see Technician preview badge on approved unassigned report cards
+		const memberMobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const mmPage = await memberMobileCtx.newPage();
+		await seedRoleCookies(memberMobileCtx, users.member);
+		await mmPage.goto('/member');
+		const memberCard = mmPage.locator('article.report-card', {
+			hasText: 'Falla en vista previa',
+		});
+		await expect(memberCard.getByText('Vista previa · Sin asignar')).toHaveCount(0);
+		await memberMobileCtx.close();
 	});
 });

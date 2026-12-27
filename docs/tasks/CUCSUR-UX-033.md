@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Ready`, unblocked by `CUCSUR-UX-024` merged on `origin/main`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web Slice 1 verified locally on `fix/cucsur-ux-033-web-queue-meaning`; Mobile Slice 2 pending).
 - Priority and reason — P2 (`UX-010`, `UX-011`). Member and Technician KPI cards stay fault-only when switching to the `Servicios` tab on both clients, and Technician home mixes unassigned `APPROVED` specialty previews into assigned tasks without distinguishing them.
 
 ## Related audit findings
@@ -13,7 +13,7 @@
 
 ## Current behavior
 
-At `4d0ff06`:
+At `fbd4019`:
 - Switching to `Servicios` on `/member`, `/technician`, `(member)/(tabs)/index.tsx`, and `(technician)/(tabs)/index.tsx` updates the list but never switches KPI stats to `/reports/services/stats`.
 - Technician lists display unassigned `APPROVED` specialty previews under assigned tasks with no visual distinction (`"Vista previa"`).
 - Mobile Technician `MOB-006` also exposes `Impacto` chips on `Servicios`, and Member `MOB-004` has a missing accent (`"Aquí esta tu resumen."`).
@@ -58,9 +58,9 @@ At `4d0ff06`:
 
 ## Acceptance criteria
 
-- [ ] Given Member or Technician switches to `Servicios` on web or mobile, then KPI cards reflect `/reports/services/stats` instead of fault totals, and error/retry handles the active stats endpoint.
-- [ ] Given a Technician sees an unassigned `APPROVED` specialty preview on web or mobile, then it displays a clear `"Vista previa"` badge distinguishing it from assigned work.
-- [ ] Given mobile Technician switches to `Servicios`, then `Impacto` filter chips are hidden.
+- [ ] Given Member or Technician switches to `Servicios` on web or mobile, then KPI cards reflect `/reports/services/stats` instead of fault totals, and error/retry handles the active stats endpoint. (Web verified locally; mobile pending.)
+- [ ] Given a Technician sees an unassigned `APPROVED` specialty preview on web or mobile, then it displays a clear `"Vista previa"` badge distinguishing it from assigned work. (Web verified locally; mobile pending.)
+- [ ] Given mobile Technician switches to `Servicios`, then `Impacto` filter chips are hidden. (Mobile pending.)
 
 ## Regression tests
 
@@ -71,7 +71,7 @@ At `4d0ff06`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| Web | `fbd4019` (`fix/cucsur-ux-033-web-queue-meaning`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test --workers=1` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Playwright **35/35 passed (32.2s)** after addressing `cucsur-reviewer` findings: excluded self-created unassigned `APPROVED` reports (`createdById !== authStore.user?.id`), added `dedupe: 'cancel'` to tab-scoped stats `useAsyncData`, removed non-reactive Pinia destructuring in `ReportCard.vue`, restored hover tint (`hover:bg-brutalist-yellow/20`) and consistent `.tag` `Chip` sizing, and expanded E2E coverage (client-side 500/retry for both roles, SSR `?type=SERVICE_REQUEST`, self-created negative assertions, mobile `Servicios` cards). Live API check pending. | Pending PR |
 | Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
 
 ## Follow-up tasks

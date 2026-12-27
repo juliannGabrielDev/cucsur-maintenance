@@ -30,21 +30,27 @@
 	const route = useRoute();
 	const router = useRouter();
 
-	// ponytail: fetch technician stats directly from the api
+	const activeTab = ref<ReportType>(
+		route.query.type === ReportType.SERVICE_REQUEST
+			? ReportType.SERVICE_REQUEST
+			: ReportType.FAULT,
+	);
+
+	// ponytail: fetch technician stats directly from the api, scoped by active tab
 	const {
 		data: stats,
 		pending: statsPending,
 		error: statsError,
 		refresh: refreshStats,
 	} = await useAsyncData<ApiTechnicianReportStats>(
-		'technician-faults-stats',
-		() => $api('/reports/faults/stats'),
-	);
-
-	const activeTab = ref<ReportType>(
-		route.query.type === ReportType.SERVICE_REQUEST
-			? ReportType.SERVICE_REQUEST
-			: ReportType.FAULT,
+		'technician-stats',
+		() =>
+			$api(
+				activeTab.value === ReportType.SERVICE_REQUEST
+					? '/reports/services/stats'
+					: '/reports/faults/stats',
+			),
+		{ watch: [activeTab], dedupe: 'cancel' },
 	);
 	const page = ref(Number(route.query.page) || 1);
 	const searchInput = ref((route.query.search as string) || '');
@@ -212,6 +218,20 @@
 		return Promise.allSettled([refresh(), refreshStats()]);
 	}
 
+	function isSpecialtyPreview(reporte: {
+		queuePreview?: boolean;
+		status?: ReportStatus;
+		assignedToId?: string | null;
+		createdById?: string | null;
+	}) {
+		return (
+			Boolean(reporte.queuePreview) ||
+			(reporte.status === ReportStatus.APPROVED &&
+				!reporte.assignedToId &&
+				reporte.createdById !== authStore.user?.id)
+		);
+	}
+
 	const statusConfig = STATUS_CONFIG;
 	const faultCategoryConfig = FAULT_CATEGORY_CONFIG;
 	const serviceCategoryConfig = SERVICE_CATEGORY_CONFIG;
@@ -247,12 +267,20 @@
 		<header class="page__header">
 			<UserAvatar :avatar="authStore.user?.avatar" size="lg" class="mx-auto" />
 			<h1 class="page__title">Hola, {{ authStore.user?.name.split(' ')[0] || 'Usuario' }}</h1>
-			<p class="page__subtitle text-label-bold">Aquí están tus tareas asignadas.</p>
+			<p class="page__subtitle text-label-bold">
+				Aquí están tus tareas asignadas y vistas previas por especialidad.
+			</p>
 		</header>
 
 		<!-- stats -->
 		<section class="stats">
-			<h2 class="stats__title">Estadísticas</h2>
+			<h2 class="stats__title">
+				{{
+					activeTab === ReportType.SERVICE_REQUEST
+						? 'Estadísticas de servicios'
+						: 'Estadísticas de fallas'
+				}}
+			</h2>
 			<ErrorState
 				v-if="statsError"
 				title="No se pudieron cargar las estadísticas"
@@ -643,6 +671,10 @@
 							v-for="reporte in reports"
 							:key="reporte.id"
 							class="cursor-pointer"
+							:class="{
+								'bg-brutalist-yellow/10 hover:bg-brutalist-yellow/20':
+									isSpecialtyPreview(reporte),
+							}"
 							@click="navigateTo(`/technician/reports/${reporte.id}`)"
 						>
 							<td>
@@ -664,7 +696,18 @@
 								/>
 								<span v-else>—</span>
 							</td>
-							<td class="font-bold">{{ reporte.subject }}</td>
+							<td class="font-bold">
+								<div class="flex flex-wrap items-center gap-2">
+									<span>{{ reporte.subject }}</span>
+									<Chip
+										v-if="isSpecialtyPreview(reporte)"
+										icon="ion:eye-outline"
+										label="Vista previa · Sin asignar"
+										bg-color="bg-brutalist-yellow"
+										text-color="text-zinc-900"
+									/>
+								</div>
+							</td>
 							<td>{{ CAMPUS_LABELS[reporte.sede] || reporte.sede }}</td>
 							<td>{{ reporte.location }}</td>
 							<td>
@@ -799,9 +842,24 @@
 							v-for="reporte in reports"
 							:key="reporte.id"
 							class="cursor-pointer"
+							:class="{
+								'bg-brutalist-yellow/10 hover:bg-brutalist-yellow/20':
+									isSpecialtyPreview(reporte),
+							}"
 							@click="navigateTo(`/technician/reports/${reporte.id}`)"
 						>
-							<td>{{ reporte.subject }}</td>
+							<td>
+								<div class="flex flex-wrap items-center gap-2">
+									<span class="font-bold">{{ reporte.subject }}</span>
+									<Chip
+										v-if="isSpecialtyPreview(reporte)"
+										icon="ion:eye-outline"
+										label="Vista previa · Sin asignar"
+										bg-color="bg-brutalist-yellow"
+										text-color="text-zinc-900"
+									/>
+								</div>
+							</td>
 							<td>{{ CAMPUS_LABELS[reporte.sede] || reporte.sede }}</td>
 							<td>{{ reporte.location }}</td>
 							<td>

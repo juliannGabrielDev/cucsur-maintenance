@@ -360,6 +360,16 @@ Branch `fix/cucsur-ux-032-web-navigation` from `4d0ff06`. Updated `apps/web/app/
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **21/21 passed (24.9s)**.
+- Merged into `origin/main` at `fbd4019` (PR #53).
+
+## CUCSUR-UX-033 · Web queue meaning: service KPIs and specialty previews (Slice 1)
+
+Branch `fix/cucsur-ux-033-web-queue-meaning` from `fbd4019`. Moved `activeTab` above stats fetching in `apps/web/app/pages/member/index.vue` and `apps/web/app/pages/technician/index.vue` so `useAsyncData` switches between `/reports/faults/stats` and `/reports/services/stats` with `dedupe: 'cancel'`, independent error/retry handling, and tab-scoped headings (`Estadísticas de fallas` / `Estadísticas de servicios`). Updated the Technician home subtitle and added `"Vista previa · Sin asignar"` badges (`bg-brutalist-yellow text-zinc-900`) for `queuePreview` or unassigned `APPROVED` reports not created by the current technician (`createdById !== authStore.user?.id`) on both Technician desktop tables (with `hover:bg-brutalist-yellow/20` and standard `.tag` `Chip` sizing) and `apps/web/app/components/reports/ReportCard.vue` (gated to `authStore.userRole === Role.TECHNICIAN`). Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 2 `CUCSUR-UX-033` regression tests covering client-side and SSR switching, independent HTTP 500/retry for both roles, self-created negative assertions, and desktop/mobile `Fallas` + `Servicios` cards.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test --workers=1`: **35/35 passed (32.2s)** after fixing `cucsur-reviewer` findings (initial `reuseExistingServer` hit lingering `node .output/server/index.mjs` processes on `127.0.0.1:3457`; stopped before rerun).
+- Live API check and Mobile Slice 2 remain open. `UX-010` and `UX-011` stay open.
 
 ## Release blockers
 

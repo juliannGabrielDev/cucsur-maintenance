@@ -30,21 +30,27 @@
 	const route = useRoute();
 	const router = useRouter();
 
-	// ponytail: fetch member stats directly from the api
+	const activeTab = ref<ReportType>(
+		route.query.type === ReportType.SERVICE_REQUEST
+			? ReportType.SERVICE_REQUEST
+			: ReportType.FAULT,
+	);
+
+	// ponytail: fetch member stats directly from the api, scoped by active tab
 	const {
 		data: stats,
 		pending: statsPending,
 		error: statsError,
 		refresh: refreshStats,
 	} = await useAsyncData<ApiMemberReportStats>(
-		'member-faults-stats',
-		() => $api('/reports/faults/stats'),
-	);
-
-	const activeTab = ref<ReportType>(
-		route.query.type === ReportType.SERVICE_REQUEST
-			? ReportType.SERVICE_REQUEST
-			: ReportType.FAULT,
+		'member-stats',
+		() =>
+			$api(
+				activeTab.value === ReportType.SERVICE_REQUEST
+					? '/reports/services/stats'
+					: '/reports/faults/stats',
+			),
+		{ watch: [activeTab], dedupe: 'cancel' },
 	);
 	const page = ref(Number(route.query.page) || 1);
 	const searchInput = ref((route.query.search as string) || '');
@@ -247,7 +253,13 @@
 
 		<!-- stats -->
 		<section class="stats">
-			<h2 class="stats__title">Estadísticas</h2>
+			<h2 class="stats__title">
+				{{
+					activeTab === ReportType.SERVICE_REQUEST
+						? 'Estadísticas de servicios'
+						: 'Estadísticas de fallas'
+				}}
+			</h2>
 			<ErrorState
 				v-if="statsError"
 				title="No se pudieron cargar las estadísticas"
