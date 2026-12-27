@@ -306,7 +306,16 @@ Verified on Linux:
 
 ## CUCSUR-PROD-016 · Manager home definition
 
-Completed via `/grill-me` in `docs/tasks/CUCSUR-PROD-016.md` (no application code changes). Defined the combined `Todos / Fallas / Servicios` default scope, 4 clickable primary KPIs (`Por asignar`, `En atención`, `Por verificar`, `Pendientes de jefe`), 2 secondary metrics (`Escalados por SLA`, `Tiempo promedio de resolución`), extending `GET /reports/{faults,services}/stats` with optional `sede` and `period`, the compact `"Requiere tu atención"` list (top 5), quick actions on web, matching mobile scope for `CUCSUR-MOB-018`, and keeping `MOB-020`–`MOB-022` unchanged/read-only for the pilot. Prepared successor brief `docs/tasks/CUCSUR-WEB-017.md` (`Ready`, not started).
+Completed via `/grill-me` in `docs/tasks/CUCSUR-PROD-016.md` (merged in PR #46 at `93d15e6`; web Soft Neo-Brutalism design guide subsequently refreshed in PR #47 at `7c9a4f0`). Defined the combined `Todos / Fallas / Servicios` default scope, 4 clickable primary KPIs (`Por asignar`, `En atención`, `Por verificar`, `Pendientes de jefe`), 2 secondary metrics (`Escalados por SLA`, `Tiempo promedio de resolución`), extending `GET /reports/{faults,services}/stats` with optional `sede` and `period`, the compact `"Requiere tu atención"` list (top 5), quick actions on web, matching mobile scope for `CUCSUR-MOB-018`, and keeping `MOB-020`–`MOB-022` unchanged/read-only for the pilot. Prepared successor brief `docs/tasks/CUCSUR-WEB-017.md`.
+
+## CUCSUR-WEB-017 · API stats filters (Slice 1)
+
+Branch `feat/cucsur-web-017-stats-filters` from `7c9a4f0`. Added `apps/api/src/modules/reports/dto/report-stats-filters.dto.ts` validating optional `departmentId`, `sede` (`CAMPUSES`), and `period` (`7d`, `1m`, `6m`, `1y`). Updated `ReportsController` (`GET /reports/faults/stats`, `GET /reports/services/stats`) and `ReportsService` to reuse `resolvePeriod` and shared `buildReportScopeAndWhere` so stats counts strictly match `GET /reports/list` filtering across all roles, and scoped Manager `avgResolutionTime` to the selected `period` (preserving the 30-day `updatedAt` window when `period` is omitted). Added `apps/api/src/modules/reports/reports.stats.spec.ts`.
+
+Verified on Linux:
+- `pnpm --filter reportes-backend test`: **15/15 suites, 142/142 passed** (including 15 new tests in `reports.stats.spec.ts`).
+- `pnpm --filter reportes-backend build`: **exit 0**.
+- Live PostgreSQL E2E and web `/manager` dashboard (Slice 2) remain pending. `UX-003` stays open.
 
 ## Release blockers
 

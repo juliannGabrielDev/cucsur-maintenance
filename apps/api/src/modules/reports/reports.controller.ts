@@ -22,6 +22,7 @@ import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { ReportFiltersDto } from './dto/report-filters.dto';
+import { ReportStatsFiltersDto } from './dto/report-stats-filters.dto';
 import { GetUser } from '@/common/decorators/get-user.decorator';
 import type { ActiveUser } from '@/interface/active-user.interface';
 import { CreateWorkLogDto } from './dto/create-work-log.dto';
@@ -83,9 +84,9 @@ export class ReportsController {
 	})
 	getFaultsStats(
 		@GetUser() user: ActiveUser,
-		@Query('departmentId') departmentId?: string,
+		@Query() filters: ReportStatsFiltersDto,
 	) {
-		return this.reportsService.getFaultsStats(user, departmentId);
+		return this.reportsService.getFaultsStats(user, filters);
 	}
 
 	@Get('services/stats')
@@ -94,9 +95,9 @@ export class ReportsController {
 	})
 	getServicesStats(
 		@GetUser() user: ActiveUser,
-		@Query('departmentId') departmentId?: string,
+		@Query() filters: ReportStatsFiltersDto,
 	) {
-		return this.reportsService.getServicesStats(user, departmentId);
+		return this.reportsService.getServicesStats(user, filters);
 	}
 
 	@Get(':id/view')

@@ -21,6 +21,7 @@ import {
 } from '@prisma/client';
 import { getMatchingCategories } from '@/common/constants/domain.constants';
 import { ReportFiltersDto } from './dto/report-filters.dto';
+import { ReportStatsFiltersDto } from './dto/report-stats-filters.dto';
 import { ActiveUser } from '@/interface/active-user.interface';
 import { CreateWorkLogDto } from './dto/create-work-log.dto';
 import { AssignReportDto } from './dto/assign-report.dto';
@@ -235,16 +236,18 @@ export class ReportsService {
 		return result;
 	}
 
-	async getFaultsStats(user: ActiveUser, departmentId?: string) {
-		return this.getReportStats(ReportType.FAULT, user, departmentId);
+	async getFaultsStats(
+		user: ActiveUser,
+		filters: ReportStatsFiltersDto = {},
+	) {
+		return this.getReportStats(ReportType.FAULT, user, filters);
 	}
 
-	async getServicesStats(user: ActiveUser, departmentId?: string) {
-		return this.getReportStats(
-			ReportType.SERVICE_REQUEST,
-			user,
-			departmentId,
-		);
+	async getServicesStats(
+		user: ActiveUser,
+		filters: ReportStatsFiltersDto = {},
+	) {
+		return this.getReportStats(ReportType.SERVICE_REQUEST, user, filters);
 	}
 
 	private async reportReadScope(user: ActiveUser, departmentId?: string) {
@@ -284,10 +287,18 @@ export class ReportsService {
 	private async getReportStats(
 		type: ReportType,
 		user: ActiveUser,
-		departmentId?: string,
+		filters: ReportStatsFiltersDto = {},
 	) {
-		const { where, queue } = await this.reportReadScope(user, departmentId);
-		const scopeWhere = { type, ...where };
+		const now = new Date();
+		const listFilters: ReportFiltersDto = {
+			type,
+			departmentId: filters.departmentId,
+			sede: filters.sede,
+			period: filters.period,
+		};
+		this.resolvePeriod(listFilters, now);
+		const { where: scopeWhere, queue } =
+			await this.buildReportScopeAndWhere(listFilters, user);
 
 		if (user.role === Role.MEMBER || user.role === Role.DEPARTMENT_HEAD) {
 			const [total, inProgress, pending, resolved] = await Promise.all([
@@ -347,9 +358,17 @@ export class ReportsService {
 			return { total, assigned, inProgress, resolved };
 		}
 
-		// Manager statistics within the requested department, when supplied.
-		const now = new Date();
-		const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+		// Manager statistics within the requested filters, when supplied.
+		const thirtyDaysAgo = new Date(
+			now.getTime() - 30 * 24 * 60 * 60 * 1000,
+		);
+		const resolvedReportsWhere: Prisma.ReportWhereInput = {
+			...scopeWhere,
+			status: {
+				in: [ReportStatus.RESOLVED, ReportStatus.CLOSED],
+			},
+			...(filters.period ? {} : { updatedAt: { gte: thirtyDaysAgo } }),
+		};
 
 		// ponytail: Perform db-level aggregations and groupBy to avoid loading all reports into memory.
 		const [
@@ -415,15 +434,9 @@ export class ReportsService {
 				where: scopeWhere,
 				_count: { id: true },
 			}),
-			// Fetch only resolved/closed reports from the last 30 days to calculate average resolution time
+			// Fetch resolved/closed reports scoped to the active period, or last 30 days when omitted
 			this.prisma.report.findMany({
-				where: {
-					...scopeWhere,
-					status: {
-						in: [ReportStatus.RESOLVED, ReportStatus.CLOSED],
-					},
-					updatedAt: { gte: thirtyDaysAgo },
-				},
+				where: resolvedReportsWhere,
 				select: {
 					createdAt: true,
 					updatedAt: true,
@@ -612,6 +625,14 @@ export class ReportsService {
 		filters: ReportFiltersDto,
 		user: ActiveUser,
 	) {
+		const { where } = await this.buildReportScopeAndWhere(filters, user);
+		return where;
+	}
+
+	private async buildReportScopeAndWhere(
+		filters: ReportFiltersDto,
+		user: ActiveUser,
+	) {
 		const {
 			search,
 			type,
@@ -627,7 +648,10 @@ export class ReportsService {
 			endDate,
 		} = filters;
 
-		const { full, where } = await this.reportReadScope(user, departmentId);
+		const { full, queue, where } = await this.reportReadScope(
+			user,
+			departmentId,
+		);
 		const conditions: Prisma.ReportWhereInput[] = [where];
 
 		if (search) {
@@ -690,13 +714,12 @@ export class ReportsService {
 			conditions.push({ createdAt: dateFilter });
 		}
 
-		return { AND: conditions };
+		return { where: { AND: conditions }, queue };
 	}
 
-	private resolvePeriod(filters: ReportFiltersDto): void {
+	private resolvePeriod(filters: ReportFiltersDto, now = new Date()): void {
 		if (!filters.period) return;
 
-		const now = new Date();
 		let start: Date;
 
 		switch (filters.period) {
