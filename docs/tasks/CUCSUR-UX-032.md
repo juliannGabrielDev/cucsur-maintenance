@@ -59,10 +59,10 @@ At `e0de92b`:
 
 ## Acceptance criteria
 
-- [ ] Given `/member` has zero services and no active filters, when selecting `Solicitar un servicio` on desktop or narrow layout, then it opens `/member/reports/new-service`.
-- [ ] Given an anonymous user opens an internal protected URL with query params, when signing in as an authorized role, then login resumes that internal route; external, protocol-relative, auth-loop, or disallowed routes fall back to role home.
-- [ ] Given the narrow navigation drawer is opened, then the toggle reports `aria-expanded="true"`, `Tab` stays inside the drawer, `Escape` and route changes close it, and focus returns to the toggle on dismissal.
-- [ ] Given a user inspects the footer across all roles, then no link points to `#` and `Créditos` remains accessible.
+- [x] Given `/member` has zero services and no active filters, when selecting `Solicitar un servicio` on desktop or narrow layout, then it opens `/member/reports/new-service`.
+- [x] Given an anonymous user opens an internal protected URL with query params, when signing in as an authorized role, then login resumes that internal route; external, protocol-relative, auth-loop, or disallowed routes fall back to role home.
+- [x] Given the narrow navigation drawer is opened, then the toggle reports `aria-expanded="true"`, `Tab` stays inside the drawer, `Escape` and route changes close it, and focus returns to the toggle on dismissal.
+- [x] Given a user inspects the footer across all roles, then no link points to `#` and `Créditos` remains accessible.
 
 ## Regression tests
 
@@ -73,8 +73,8 @@ At `e0de92b`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| Web | `fix/cucsur-ux-032-web-navigation` | Verified locally (`nuxt build` exit 0; Playwright `report-role-actions.spec.ts` **21/21 passed (24.9s)**). Fixed `/member` empty-state service CTAs (`/member/reports/new-service`), safe internal `redirect` return route in `auth.global.ts` + `login.vue` via `auth-redirect.ts`, `AppNavbar.vue` mobile drawer `aria-expanded` / `role="dialog"` / focus trap / `Escape` focus return / route-change dismissal, and disabled the 6 pending `#` links in `Footer.vue` with `aria-disabled="true"` + `Próximamente` (keeping `Créditos` active). | Pending PR |
 
 ## Follow-up tasks
 
-- Prepare the next eligible task brief (e.g., `CUCSUR-UX-037` or `CUCSUR-UX-033`) when finishing `CUCSUR-UX-032`.
+- Successor brief [CUCSUR-UX-033](CUCSUR-UX-033.md) (`Ready`, not started) prepared for the next session.

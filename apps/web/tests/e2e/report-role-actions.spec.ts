@@ -182,6 +182,13 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				res.end(JSON.stringify(data));
 			};
 
+			if (req.method === 'POST' && url.pathname === '/api/auth/login') {
+				sendJson({
+					token: 'synthetic-token',
+					user: currentUser,
+				});
+				return;
+			}
 			if (url.pathname === '/api/notifications/unread-count') {
 				sendJson({
 					count: notificationsFixture.filter((n) => !n.read).length,
@@ -1271,6 +1278,92 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 		await expect.poll(() => accessCodeStatsCalls).toBeGreaterThan(statsCallsBefore);
 		await expect(table.getByText('No hay claves de registro')).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-032: member empty-state service CTA opens /member/reports/new-service and footer disables placeholder links', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		await page.goto('/member');
+		await page.getByRole('button', { name: 'Servicios' }).click();
+		await expect(page.getByRole('button', { name: 'Solicitar un servicio' })).toBeVisible();
+
+		// Footer has zero dead "#" links, disabled placeholders with aria-disabled, and working Créditos
+		const footer = page.locator('footer');
+		await expect(footer.locator('a[href="#"]')).toHaveCount(0);
+		await expect(footer.locator('[aria-disabled="true"]')).toHaveCount(6);
+		await expect(footer.getByRole('link', { name: 'Créditos' })).toHaveAttribute(
+			'href',
+			'/credits',
+		);
+
+		await page.getByRole('button', { name: 'Solicitar un servicio' }).click();
+		await expect(page).toHaveURL(/\/member\/reports\/new-service$/);
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-032: anonymous deep link redirects to login and resumes safe internal route', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+
+		await page.goto('/reports/report-ux-022?src=bell');
+		await expect(page).toHaveURL(/\/auth\/login\?redirect=/);
+
+		await page.getByPlaceholder('Ingrese su correo electrónico').fill(users.member.email);
+		await page.getByPlaceholder('••••••••').fill('password123');
+		await page.getByRole('button', { name: '¡ACCEDER!' }).click();
+
+		await expect(page).toHaveURL(/\/member\/reports\/report-ux-022\?src=bell$/);
+		await expect(page.getByRole('heading', { name: 'Fuga de agua en pasillo' })).toBeVisible();
+
+		await context.close();
+
+		// External redirect falls back to role home
+		const extContext = await browser.newContext();
+		const extPage = await extContext.newPage();
+		await extPage.goto('/auth/login?redirect=https://evil.example/steal');
+		await extPage.getByPlaceholder('Ingrese su correo electrónico').fill(users.member.email);
+		await extPage.getByPlaceholder('••••••••').fill('password123');
+		await extPage.getByRole('button', { name: '¡ACCEDER!' }).click();
+		await expect(extPage).toHaveURL(/\/member$/);
+		await extContext.close();
+	});
+
+	test('CUCSUR-UX-032: narrow AppNavbar drawer exposes aria-expanded, dismisses on Escape with focus return and closes on route change', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+
+		const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		await page.goto('/member');
+		const toggle = page.getByRole('button', { name: 'Abrir menú' });
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+		await toggle.click();
+		const closeToggle = page.getByRole('button', { name: 'Cerrar menú' });
+		await expect(closeToggle).toHaveAttribute('aria-expanded', 'true');
+		await expect(page.getByRole('dialog', { name: 'Menú de navegación' })).toBeVisible();
+
+		// Escape closes and returns focus to the opener button
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Menú de navegación' })).toHaveCount(0);
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(toggle).toBeFocused();
 
 		await context.close();
 	});

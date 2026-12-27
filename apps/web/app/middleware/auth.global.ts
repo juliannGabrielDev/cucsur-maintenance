@@ -13,7 +13,13 @@ export default defineNuxtRouteMiddleware((to, from) => {
 	const authStore = useAuthStore();
 
 	if (!authStore.isAuthenticated) {
-		return navigateTo('/auth/login');
+		if (to.path === '/') {
+			return navigateTo('/auth/login');
+		}
+		return navigateTo({
+			path: '/auth/login',
+			query: { redirect: to.fullPath },
+		});
 	}
 
 	const expectedRolePrefix = ROLE_ROUTE_MAP[authStore.userRole as Role] || 'member';
