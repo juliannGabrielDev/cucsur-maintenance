@@ -342,7 +342,16 @@ Branch `fix/cucsur-ux-026-web-admin-writes` from `35a4731`. Updated `apps/web/ap
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **18/18 passed (23.1s)**.
-- Live API run and mobile slice (`MOB-020`–`MOB-022`) remain pending. `UX-022` and `UX-030` stay open.
+- Merged into `origin/main` at `e0de92b` (PR #51). Live API run remains pending.
+
+### CUCSUR-UX-026 · Mobile admin recovery and dark-mode polish (Slice 2)
+
+Branch `fix/cucsur-ux-026-mobile-admin-recovery` from `e0de92b`. Added `ErrorState` + retry (`Promise.allSettled`) across `(manager)/(tabs)/users.tsx`, `(manager)/(tabs)/departments.tsx`, `user-details.screen.tsx`, and `department-details.screen.tsx` so load failures never render false `"0"` KPIs or empty/not-found states. Updated `user-details.tsx` and `department-details.tsx` to theme dark-mode icons via `useThemeColors()` (`colors.onSurface` / `colors.onSurfaceVariant`), show `accessibilityRole="alert"` error messages on mutation failure (cleared via `.reset()` on start/cancel), and require destructive `useCustomAlert` confirmation before deactivating a user in `user-details.tsx`. Prepared successor brief `docs/tasks/CUCSUR-UX-032.md` (`Ready`, not started).
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **32/32 passed**.
+- Android/iOS physical device/emulator dark-mode QA remains open before closing `UX-022` and `UX-030`.
 
 ## Release blockers
 

@@ -9,7 +9,8 @@ import { PasswordInput } from '@/components/forms/password-input';
 import { Select, SelectOption } from '@/components/forms/select';
 import { DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
-import { useStyles } from '@/hooks/use-theme';
+import { useCustomAlert } from '@/context/alert-context';
+import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { useUpdateUserAccount } from '@/hooks/use-users';
 import { formatJoinDate } from '@/lib/utils';
 import { UserAccountFormValues, userAccountSchema } from '@/schemas/users.zod';
@@ -36,6 +37,8 @@ export function UserDetails({ user }: UserDetailsProps) {
 	// ==========================================
 	// styles
 	// ==========================================
+	const { colors } = useThemeColors();
+	const { showAlert } = useCustomAlert();
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 
@@ -72,6 +75,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 	});
 
 	const handleStartEditing = () => {
+		updateAccountMutation.reset();
 		reset({
 			name: user.name ?? '',
 			email: user.email ?? '',
@@ -93,11 +97,27 @@ export function UserDetails({ user }: UserDetailsProps) {
 			payload.password = data.password;
 		}
 
-		updateAccountMutation.mutate(payload, {
-			onSuccess: () => {
-				setIsEditing(false);
-			},
-		});
+		const submitMutation = () => {
+			updateAccountMutation.mutate(payload, {
+				onSuccess: () => {
+					setIsEditing(false);
+				},
+			});
+		};
+
+		if (user.isActive && !data.isActive) {
+			showAlert('Desactivar usuario', {
+				message:
+					'¿Estás seguro de que deseas desactivar esta cuenta? El usuario dejará de poder acceder al sistema hasta que sea reactivado.',
+				confirmText: 'Desactivar',
+				cancelText: 'Cancelar',
+				destructive: true,
+				onConfirm: submitMutation,
+			});
+			return;
+		}
+
+		submitMutation();
 	};
 
 	// ====================================================================================
@@ -172,7 +192,11 @@ export function UserDetails({ user }: UserDetailsProps) {
 				<View style={styles.additionalInfo}>
 					{/* department */}
 					<View style={styles.additionalInfoItem}>
-						<Ionicons name="business-outline" size={24} />
+						<Ionicons
+							name="business-outline"
+							size={24}
+							color={colors.onSurfaceVariant}
+						/>
 						<StyledText variant="label">
 							{user.department?.name || 'Sin Departamento'}
 						</StyledText>
@@ -184,6 +208,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 								<Ionicons
 									name="shield-checkmark-outline"
 									size={24}
+									color={colors.onSurfaceVariant}
 								/>
 								<StyledText
 									variant="label"
@@ -198,7 +223,11 @@ export function UserDetails({ user }: UserDetailsProps) {
 						)}
 					{/* join date */}
 					<View style={styles.additionalInfoItem}>
-						<Ionicons name="calendar-outline" size={24} />
+						<Ionicons
+							name="calendar-outline"
+							size={24}
+							color={colors.onSurfaceVariant}
+						/>
 						<StyledText variant="label">
 							{formatJoinDate(user.createdAt)}
 						</StyledText>
@@ -210,7 +239,11 @@ export function UserDetails({ user }: UserDetailsProps) {
 				{isEditing ? (
 					<>
 						<View style={styles.cardHeaderRow}>
-							<Ionicons name="person-outline" size={20} />
+							<Ionicons
+								name="person-outline"
+								size={20}
+								color={colors.onSurface}
+							/>
 							<StyledText variant="h3">
 								Información de la Cuenta
 							</StyledText>
@@ -325,11 +358,25 @@ export function UserDetails({ user }: UserDetailsProps) {
 							/>
 						</View>
 
+						{updateAccountMutation.isError && (
+							<StyledText
+								variant="captionBold"
+								accessibilityRole="alert"
+								style={{ color: brand.danger }}
+							>
+								No se pudo actualizar la información de la
+								cuenta. Inténtalo de nuevo.
+							</StyledText>
+						)}
+
 						{/* buttons group */}
 						<View style={styles.buttonGroup}>
 							<Button
 								variant="nothing"
-								onPress={() => setIsEditing(false)}
+								onPress={() => {
+									updateAccountMutation.reset();
+									setIsEditing(false);
+								}}
 								disabled={updateAccountMutation.isPending}
 							>
 								<Button.Text className="uppercase">
@@ -379,7 +426,11 @@ export function UserDetails({ user }: UserDetailsProps) {
 						</Button>
 
 						<View style={styles.cardHeaderRow}>
-							<Ionicons name="person-outline" size={20} />
+							<Ionicons
+								name="person-outline"
+								size={20}
+								color={colors.onSurface}
+							/>
 							<StyledText variant="h3">
 								Información de la Cuenta
 							</StyledText>
@@ -436,6 +487,8 @@ export function UserDetails({ user }: UserDetailsProps) {
 }
 
 export function UserDetailsSkeleton() {
+	const { colors } = useThemeColors();
+	const { showAlert } = useCustomAlert();
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 

@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import {
 	DepartmentDetails,
 	DepartmentDetailsSkeleton,
@@ -26,7 +27,12 @@ export default function DepartmentDetailsScreen() {
 	// fetch
 	// ==========================================
 	const { id } = useLocalSearchParams<{ id: string }>();
-	const { data: department, isLoading } = useViewDepartment(String(id));
+	const {
+		data: department,
+		isLoading,
+		isError,
+		refetch,
+	} = useViewDepartment(String(id));
 
 	// ====================================================================================
 	// RENDER
@@ -42,6 +48,11 @@ export default function DepartmentDetailsScreen() {
 				>
 					{isLoading ? (
 						<DepartmentDetailsSkeleton />
+					) : isError ? (
+						<ErrorState
+							title="No se pudo cargar el área"
+							onRetry={refetch}
+						/>
 					) : department ? (
 						<DepartmentDetails department={department} />
 					) : (
