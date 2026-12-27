@@ -39,7 +39,7 @@ const TRANSITION_CONFIG: Record<
 	APPROVED: {
 		title: 'Aprobar Reporte',
 		description:
-			'El reporte pasará a la cola del Servicios Generales para su asignación.',
+			'El reporte pasará a la cola de Servicios Generales para su asignación.',
 		confirmLabel: 'Aprobar',
 		commentLabel: 'Comentario (opcional)',
 		placeholder: 'Escribe un comentario (5 a 500 caracteres)...',
@@ -121,6 +121,7 @@ function TransitionForm({
 	const [error, setError] = useState<string | undefined>(undefined);
 
 	const config = TRANSITION_CONFIG[action];
+	const maxLength = config.commentMaxLength ?? 500;
 
 	const handleConfirm = () => {
 		const trimmed = comment.trim();
@@ -131,12 +132,11 @@ function TransitionForm({
 		}
 
 		if (trimmed) {
-			const max = config.commentMaxLength ?? 500;
-			if (trimmed.length < 5 || trimmed.length > max) {
+			if (trimmed.length < 5 || trimmed.length > maxLength) {
 				setError(
 					config.commentRequired
-						? `El motivo debe tener entre 5 y ${max} caracteres.`
-						: `El comentario debe tener entre 5 y ${max} caracteres.`,
+						? `El motivo debe tener entre 5 y ${maxLength} caracteres.`
+						: `El comentario debe tener entre 5 y ${maxLength} caracteres.`,
 				);
 				return;
 			}
@@ -152,12 +152,21 @@ function TransitionForm({
 			</StyledText>
 
 			<Input hasError={!!error}>
-				<Input.Label>{config.commentLabel}</Input.Label>
+				<View style={styles.labelRow}>
+					<Input.Label className="mb-0">{config.commentLabel}</Input.Label>
+					<StyledText variant="caption" muted>
+						{comment.length}/{maxLength}
+					</StyledText>
+				</View>
 				<Input.Container>
 					<Input.Icon name="chatbox-ellipses-outline" />
 					<Input.Field
 						value={comment}
-						onChangeText={setComment}
+						onChangeText={(text) => {
+							setComment(text);
+							if (error) setError(undefined);
+						}}
+						maxLength={maxLength}
 						multiline
 						placeholder={config.placeholder}
 						editable={!isPending}
@@ -202,7 +211,7 @@ export default function TransitionSheet({
 			title={TRANSITION_CONFIG[action].title}
 		>
 			<TransitionForm
-				key={action}
+				key={`${action}-${isOpen}`}
 				action={action}
 				isPending={isPending}
 				onClose={onClose}
@@ -216,6 +225,13 @@ const createStyles = (colors: ThemeColors) =>
 	StyleSheet.create({
 		container: {
 			gap: spacing.sp4,
+		},
+		labelRow: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			justifyContent: 'space-between',
+			gap: spacing.sp2,
+			marginBottom: spacing.sp2,
 		},
 		buttonGroup: {
 			flexDirection: 'row',

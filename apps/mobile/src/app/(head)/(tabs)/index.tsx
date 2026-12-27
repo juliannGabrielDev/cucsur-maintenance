@@ -21,6 +21,7 @@ import ReportCard, {
 } from '@/components/reports/report-card';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import type { ThemeColors } from '@/constants/theme';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useMyDepartments } from '@/hooks/use-departments';
 import { useListReports } from '@/hooks/use-reports';
 import { useFaultsStats, useServicesStats } from '@/hooks/use-stats';
@@ -63,6 +64,7 @@ export default function HeadHome() {
 	// ==========================================
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebounce(search, 500);
 	const [selectedReportType, setSelectedReportType] = useState<ReportType>(
 		ReportType.FAULT,
 	);
@@ -185,7 +187,7 @@ export default function HeadHome() {
 		isRefetching: isReportsRefetching,
 	} = useListReports({
 		page,
-		search: search || undefined,
+		search: debouncedSearch || undefined,
 		type: selectedReportType,
 		departmentId: selectedDepartmentId,
 		status: selectedStatus,
@@ -249,7 +251,7 @@ export default function HeadHome() {
 							variant="bodySemiBold"
 							muted
 						>
-							Aquí esta tu resumen.
+							Aquí está tu resumen.
 						</StyledText>
 					</View>
 
@@ -262,7 +264,10 @@ export default function HeadHome() {
 									isSelected={
 										selectedDepartmentId === undefined
 									}
-									onPress={() => setSelectedDepartmentId(undefined)}
+									onPress={() => {
+										setSelectedDepartmentId(undefined);
+										setPage(1);
+									}}
 								/>
 								{myDepartments.map((dept) => (
 									<FilterChip
