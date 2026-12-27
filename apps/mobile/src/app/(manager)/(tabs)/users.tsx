@@ -1,5 +1,6 @@
 import { Button } from '@/components/common/button';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { FilterChip, FilterChipRow } from '@/components/common/filter-chip';
 import { Pagination } from '@/components/common/pagination';
 import { PullToRefresh } from '@/components/common/pull-to-refresh';
@@ -101,6 +102,7 @@ export default function ManagerUsers() {
 	const {
 		data,
 		isLoading: isUsersLoading,
+		isError: isUsersError,
 		refetch: refetchUsers,
 		isRefetching: isUsersRefetching,
 	} = useListUsers({
@@ -117,11 +119,12 @@ export default function ManagerUsers() {
 	const {
 		data: stats,
 		isLoading: isStatsLoading,
+		isError: isStatsError,
 		refetch: refetchStats,
 	} = useUsersStats<ApiManagerUserStats>();
 
 	const handleRefresh = async () => {
-		await Promise.all([refetchUsers(), refetchStats()]);
+		await Promise.allSettled([refetchUsers(), refetchStats()]);
 	};
 
 	// ====================================================================================
@@ -155,63 +158,71 @@ export default function ManagerUsers() {
 					</View>
 
 					{/* Stats */}
-					<ScrollView
-						horizontal
-						showsHorizontalScrollIndicator={false}
-						contentContainerStyle={{
-							gap: spacing.sp2,
-						}}
-						style={{ borderRadius: rounded.rnd3xl }}
-					>
-						<StatCard
-							label="En total"
-							value={stats?.total ?? 0}
-							iconName="people"
-							boxClassName="bg-brutalist-blue"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
+					{isStatsError ? (
+						<ErrorState
+							compact
+							title="No se pudieron cargar las estadísticas"
+							onRetry={handleRefresh}
 						/>
-						<StatCard
-							label="Jefes"
-							value={stats?.departmentHeads ?? 0}
-							iconName="briefcase"
-							boxClassName="bg-brutalist-purple"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-						<StatCard
-							label="Técnicos"
-							value={stats?.technicians ?? 0}
-							iconName="build"
-							boxClassName="bg-brutalist-orange"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-						<StatCard
-							label="Miembros"
-							value={stats?.members ?? 0}
-							iconName="person"
-							boxClassName="bg-brutalist-cyan"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-						<StatCard
-							label="Activos"
-							value={stats?.actives ?? 0}
-							iconName="checkmark-circle"
-							boxClassName="bg-brutalist-green"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-						<StatCard
-							label="Inactivos"
-							value={stats?.inactives ?? 0}
-							iconName="close-circle"
-							boxClassName="bg-brutalist-red"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-					</ScrollView>
+					) : (
+						<ScrollView
+							horizontal
+							showsHorizontalScrollIndicator={false}
+							contentContainerStyle={{
+								gap: spacing.sp2,
+							}}
+							style={{ borderRadius: rounded.rnd3xl }}
+						>
+							<StatCard
+								label="En total"
+								value={stats?.total ?? 0}
+								iconName="people"
+								boxClassName="bg-brutalist-blue"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Jefes"
+								value={stats?.departmentHeads ?? 0}
+								iconName="briefcase"
+								boxClassName="bg-brutalist-purple"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Técnicos"
+								value={stats?.technicians ?? 0}
+								iconName="build"
+								boxClassName="bg-brutalist-orange"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Miembros"
+								value={stats?.members ?? 0}
+								iconName="person"
+								boxClassName="bg-brutalist-cyan"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Activos"
+								value={stats?.actives ?? 0}
+								iconName="checkmark-circle"
+								boxClassName="bg-brutalist-green"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Inactivos"
+								value={stats?.inactives ?? 0}
+								iconName="close-circle"
+								boxClassName="bg-brutalist-red"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+						</ScrollView>
+					)}
 
 					<Input>
 						<Input.Container>
@@ -325,6 +336,11 @@ export default function ManagerUsers() {
 					{/* Users List */}
 					{isUsersLoading ? (
 						<UserCardListSkeleton count={4} />
+					) : isUsersError ? (
+						<ErrorState
+							title="No se pudieron cargar los usuarios"
+							onRetry={handleRefresh}
+						/>
 					) : users.length === 0 ? (
 						<EmptyState
 							icon="people"

@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { DotBackground } from '@/components/ui/dot-background';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import TopAppBar from '@/components/ui/top-app-bar';
@@ -26,7 +27,12 @@ export default function UserDetailsScreen() {
 	// fetch
 	// ==========================================
 	const { id } = useLocalSearchParams<{ id: string }>();
-	const { data: user, isLoading } = useViewUser(String(id));
+	const {
+		data: user,
+		isLoading,
+		isError,
+		refetch,
+	} = useViewUser(String(id));
 
 	// ====================================================================================
 	// RENDER
@@ -42,6 +48,11 @@ export default function UserDetailsScreen() {
 				>
 					{isLoading ? (
 						<UserDetailsSkeleton />
+					) : isError ? (
+						<ErrorState
+							title="No se pudo cargar el usuario"
+							onRetry={refetch}
+						/>
 					) : user ? (
 						<UserDetails user={user} />
 					) : (

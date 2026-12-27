@@ -1,5 +1,6 @@
 import { Button } from '@/components/common/button';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { FilterChip, FilterChipRow } from '@/components/common/filter-chip';
 import { Pagination } from '@/components/common/pagination';
 import { PullToRefresh } from '@/components/common/pull-to-refresh';
@@ -68,6 +69,7 @@ export default function ManagerDepartments() {
 	const {
 		data,
 		isLoading: isDepartsLoading,
+		isError: isDepartsError,
 		refetch: refetchDeparts,
 		isRefetching: isDepartsRefetching,
 	} = useListDepartments({
@@ -82,11 +84,12 @@ export default function ManagerDepartments() {
 	const {
 		data: stats,
 		isLoading: isStatsLoading,
+		isError: isStatsError,
 		refetch: refetchStats,
 	} = useDepartmentsStats();
 
 	const handleRefresh = async () => {
-		await Promise.all([refetchDeparts(), refetchStats()]);
+		await Promise.allSettled([refetchDeparts(), refetchStats()]);
 	};
 
 	// ====================================================================================
@@ -119,49 +122,57 @@ export default function ManagerDepartments() {
 						</StyledText>
 					</View>
 
-					<ScrollView
-						horizontal
-						showsHorizontalScrollIndicator={false}
-						contentContainerStyle={{
-							gap: spacing.sp2,
-						}}
-						style={{
-							borderRadius: rounded.rnd3xl,
-						}}
-					>
-						<StatCard
-							label="En total"
-							value={stats?.total ?? 0}
-							iconName="business"
-							boxClassName="bg-primary"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
+					{isStatsError ? (
+						<ErrorState
+							compact
+							title="No se pudieron cargar las estadísticas"
+							onRetry={handleRefresh}
 						/>
-						<StatCard
-							label="Públicos"
-							value={stats?.public ?? 0}
-							iconName="earth"
-							boxClassName="bg-brutalist-green"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-						<StatCard
-							label="Privados"
-							value={stats?.private ?? 0}
-							iconName="lock-closed"
-							boxClassName="bg-brutalist-purple"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-						<StatCard
-							label="Sin Jefe"
-							value={stats?.withoutHead ?? 0}
-							iconName="sad"
-							boxClassName="bg-brutalist-orange"
-							style={{ minWidth: 140 }}
-							isLoading={isStatsLoading}
-						/>
-					</ScrollView>
+					) : (
+						<ScrollView
+							horizontal
+							showsHorizontalScrollIndicator={false}
+							contentContainerStyle={{
+								gap: spacing.sp2,
+							}}
+							style={{
+								borderRadius: rounded.rnd3xl,
+							}}
+						>
+							<StatCard
+								label="En total"
+								value={stats?.total ?? 0}
+								iconName="business"
+								boxClassName="bg-primary"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Públicos"
+								value={stats?.public ?? 0}
+								iconName="earth"
+								boxClassName="bg-brutalist-green"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Privados"
+								value={stats?.private ?? 0}
+								iconName="lock-closed"
+								boxClassName="bg-brutalist-purple"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+							<StatCard
+								label="Sin Jefe"
+								value={stats?.withoutHead ?? 0}
+								iconName="sad"
+								boxClassName="bg-brutalist-orange"
+								style={{ minWidth: 140 }}
+								isLoading={isStatsLoading}
+							/>
+						</ScrollView>
+					)}
 
 					{/* Search */}
 					<Input>
@@ -231,6 +242,11 @@ export default function ManagerDepartments() {
 					{/* department list */}
 					{isDepartsLoading ? (
 						<DepartmentCardListSkeleton count={4} />
+					) : isDepartsError ? (
+						<ErrorState
+							title="No se pudieron cargar las áreas"
+							onRetry={handleRefresh}
+						/>
 					) : departments.length === 0 ? (
 						<EmptyState
 							icon="business"

@@ -8,7 +8,7 @@ import { Input } from '@/components/forms/input';
 import { Select, SelectOption } from '@/components/forms/select';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
 import { useUpdateDepartment } from '@/hooks/use-departments';
-import { useStyles } from '@/hooks/use-theme';
+import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatCreatedDate } from '@/lib/utils';
 import {
 	DepartmentEditFormValues,
@@ -41,6 +41,7 @@ const APPROVAL_OPTIONS: SelectOption[] = [
 ];
 
 export function DepartmentDetails({ department }: DepartmentDetailsProps) {
+	const { colors } = useThemeColors();
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const [isEditing, setIsEditing] = useState(false);
@@ -68,6 +69,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 	const isPublic = useWatch({ control, name: 'isPublic' });
 
 	const handleStartEditing = () => {
+		updateDepartmentMutation.reset();
 		reset({
 			name: department.name ?? '',
 			isPublic: department.isPublic ?? true,
@@ -141,7 +143,11 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 				<View style={styles.additionalInfo}>
 					{/* members count */}
 					<View style={styles.additionalInfoItem}>
-						<Ionicons name="people-outline" size={24} />
+						<Ionicons
+							name="people-outline"
+							size={24}
+							color={colors.onSurfaceVariant}
+						/>
 						<StyledText variant="label">
 							{department._count?.members || 0} miembros
 						</StyledText>
@@ -149,7 +155,11 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 
 					{/* reports count */}
 					<View style={styles.additionalInfoItem}>
-						<Ionicons name="clipboard-outline" size={24} />
+						<Ionicons
+							name="clipboard-outline"
+							size={24}
+							color={colors.onSurfaceVariant}
+						/>
 						<StyledText variant="label">
 							{department._count?.reports || 0} reportes
 						</StyledText>
@@ -157,7 +167,11 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 
 					{/* created at */}
 					<View style={styles.additionalInfoItem}>
-						<Ionicons name="calendar-outline" size={24} />
+						<Ionicons
+							name="calendar-outline"
+							size={24}
+							color={colors.onSurfaceVariant}
+						/>
 						<StyledText variant="label">
 							{formatCreatedDate(department.createdAt)}
 						</StyledText>
@@ -169,7 +183,11 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 				{isEditing ? (
 					<>
 						<View style={styles.cardHeaderRow}>
-							<Ionicons name="business-outline" size={20} />
+							<Ionicons
+								name="business-outline"
+								size={20}
+								color={colors.onSurface}
+							/>
 							<StyledText variant="h3">
 								Información del Área
 							</StyledText>
@@ -278,11 +296,25 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							/>
 						</View>
 
+						{updateDepartmentMutation.isError && (
+							<StyledText
+								variant="captionBold"
+								accessibilityRole="alert"
+								style={{ color: brand.danger }}
+							>
+								No se pudo actualizar la información del área.
+								Inténtalo de nuevo.
+							</StyledText>
+						)}
+
 						{/* buttons group */}
 						<View style={styles.buttonGroup}>
 							<Button
 								variant="nothing"
-								onPress={() => setIsEditing(false)}
+								onPress={() => {
+									updateDepartmentMutation.reset();
+									setIsEditing(false);
+								}}
 								disabled={updateDepartmentMutation.isPending}
 							>
 								<Button.Text className="uppercase">
@@ -332,7 +364,11 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 						</Button>
 
 						<View style={styles.cardHeaderRow}>
-							<Ionicons name="business-outline" size={20} />
+							<Ionicons
+								name="business-outline"
+								size={20}
+								color={colors.onSurface}
+							/>
 							<StyledText variant="h3">
 								Información del Área
 							</StyledText>
@@ -389,6 +425,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 }
 
 export function DepartmentDetailsSkeleton() {
+	const { colors } = useThemeColors();
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 
