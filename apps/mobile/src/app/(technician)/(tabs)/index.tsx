@@ -17,7 +17,7 @@ import ReportCard, {
 } from '@/components/reports/report-card';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import { useListReports } from '@/hooks/use-reports';
-import { useFaultsStats } from '@/hooks/use-stats';
+import { useFaultsStats, useServicesStats } from '@/hooks/use-stats';
 import { spacing, ThemeColors, useStyles } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
@@ -129,13 +129,14 @@ export default function TechnicianHome() {
 					textColor: selectedCategoryConfig.textColor,
 					onRemove: () => handleCategoryFilter(selectedCategory),
 				},
-			selectedImpact !== undefined && {
-				key: 'impact',
-				label: IMPACT_CONFIG[selectedImpact].label,
-				color: IMPACT_CONFIG[selectedImpact].color,
-				textColor: IMPACT_CONFIG[selectedImpact].textColor,
-				onRemove: () => handleImpactFilter(selectedImpact),
-			},
+			selectedReportType === ReportType.FAULT &&
+				selectedImpact !== undefined && {
+					key: 'impact',
+					label: IMPACT_CONFIG[selectedImpact].label,
+					color: IMPACT_CONFIG[selectedImpact].color,
+					textColor: IMPACT_CONFIG[selectedImpact].textColor,
+					onRemove: () => handleImpactFilter(selectedImpact),
+				},
 		] as (ActiveFilterItem | false)[]
 	).filter((item): item is ActiveFilterItem => Boolean(item));
 
@@ -162,12 +163,20 @@ export default function TechnicianHome() {
 	const reports = data?.data ?? [];
 	const meta = data?.meta;
 
-	const {
-		data: stats,
-		isLoading: isStatsLoading,
-		isError: isStatsError,
-		refetch: refetchStats,
-	} = useFaultsStats<ApiTechnicianReportsStats>();
+	const faultsStatsQuery = useFaultsStats<ApiTechnicianReportsStats>({
+		enabled: selectedReportType === ReportType.FAULT,
+	});
+	const servicesStatsQuery = useServicesStats<ApiTechnicianReportsStats>({
+		enabled: selectedReportType === ReportType.SERVICE_REQUEST,
+	});
+	const activeStatsQuery =
+		selectedReportType === ReportType.SERVICE_REQUEST
+			? servicesStatsQuery
+			: faultsStatsQuery;
+	const stats = activeStatsQuery.data;
+	const isStatsLoading = activeStatsQuery.isLoading;
+	const isStatsError = activeStatsQuery.isError;
+	const refetchStats = activeStatsQuery.refetch;
 
 	const handleRefresh = async () => {
 		await Promise.allSettled([refetchReports(), refetchStats()]);
@@ -203,7 +212,7 @@ export default function TechnicianHome() {
 							variant="labelBold"
 							muted
 						>
-							Aquí están tus tareas asignadas.
+							Aquí están tus tareas asignadas y vistas previas por especialidad.
 						</StyledText>
 					</View>
 
@@ -362,20 +371,22 @@ export default function TechnicianHome() {
 									))}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Impacto:">
-							{(Object.keys(IMPACT_CONFIG) as ImpactLevel[]).map(
-								(i) => (
-									<FilterChip
-										key={i}
-										label={IMPACT_CONFIG[i].label}
-										color={IMPACT_CONFIG[i].color}
-										textColor={IMPACT_CONFIG[i].textColor}
-										isSelected={selectedImpact === i}
-										onPress={() => handleImpactFilter(i)}
-									/>
-								),
-							)}
-						</FilterChipGroup>
+						{selectedReportType === ReportType.FAULT && (
+							<FilterChipGroup label="Impacto:">
+								{(Object.keys(IMPACT_CONFIG) as ImpactLevel[]).map(
+									(i) => (
+										<FilterChip
+											key={i}
+											label={IMPACT_CONFIG[i].label}
+											color={IMPACT_CONFIG[i].color}
+											textColor={IMPACT_CONFIG[i].textColor}
+											isSelected={selectedImpact === i}
+											onPress={() => handleImpactFilter(i)}
+										/>
+									),
+								)}
+							</FilterChipGroup>
+						)}
 					</FilterDrawerBar>
 
 					{/* Reports List */}
@@ -416,6 +427,9 @@ export default function TechnicianHome() {
 									createdAt={report.createdAt}
 									sede={report.sede}
 									type={report.type}
+									queuePreview={report.queuePreview}
+									assignedToId={report.assignedToId}
+									createdById={report.createdById}
 								/>
 							))}
 						</View>

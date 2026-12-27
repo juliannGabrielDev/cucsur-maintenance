@@ -369,7 +369,16 @@ Branch `fix/cucsur-ux-033-web-queue-meaning` from `fbd4019`. Moved `activeTab` a
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test --workers=1`: **35/35 passed (32.2s)** after fixing `cucsur-reviewer` findings (initial `reuseExistingServer` hit lingering `node .output/server/index.mjs` processes on `127.0.0.1:3457`; stopped before rerun).
-- Live API check and Mobile Slice 2 remain open. `UX-010` and `UX-011` stay open.
+- Merged into `origin/main` at `a065ecd` (PR #54). Live API check remains open.
+
+### CUCSUR-UX-033 · Mobile queue meaning: service KPIs and specialty previews (Slice 2)
+
+Branch `fix/cucsur-ux-033-mobile-queue-meaning` from `a065ecd`. Switched `apps/mobile/src/app/(member)/(tabs)/index.tsx` and `apps/mobile/src/app/(technician)/(tabs)/index.tsx` between `useFaultsStats` and `useServicesStats` with `enabled` gating per active tab (`refetchStats` tracks active tab). Added `apps/mobile/src/utils/queue-meaning.ts` (`SPECIALTY_PREVIEW_LABEL`, `isTechnicianSpecialtyPreview`) and rendered the yellow `Vista previa · Sin asignar` `Tag` in `apps/mobile/src/components/reports/report-card.tsx` for `Role.TECHNICIAN` specialty previews (excluding self-created unassigned `APPROVED` reports). Hid `Impacto` filter chips and active filter pill on Technician `Servicios`, updated Technician subtitle, and fixed Member `"Aquí está tu resumen."`. Added `apps/mobile/tests/queue-meaning.test.mjs`. Prepared successor brief `docs/tasks/CUCSUR-UX-037.md` (`Ready`, not started).
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **35/35 passed** (incl. 3 new tests in `tests/queue-meaning.test.mjs`).
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-010` and `UX-011`.
 
 ## Release blockers
 

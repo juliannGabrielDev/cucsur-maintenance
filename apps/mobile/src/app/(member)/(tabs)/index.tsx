@@ -18,7 +18,7 @@ import ReportCard, {
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import type { ThemeColors } from '@/constants/theme';
 import { useListReports } from '@/hooks/use-reports';
-import { useFaultsStats } from '@/hooks/use-stats';
+import { useFaultsStats, useServicesStats } from '@/hooks/use-stats';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
@@ -131,13 +131,14 @@ export default function MemberHome() {
 					textColor: selectedCategoryConfig.textColor,
 					onRemove: () => handleCategoryFilter(selectedCategory),
 				},
-			selectedImpact !== undefined && {
-				key: 'impact',
-				label: IMPACT_CONFIG[selectedImpact].label,
-				color: IMPACT_CONFIG[selectedImpact].color,
-				textColor: IMPACT_CONFIG[selectedImpact].textColor,
-				onRemove: () => handleImpactFilter(selectedImpact),
-			},
+			selectedReportType === ReportType.FAULT &&
+				selectedImpact !== undefined && {
+					key: 'impact',
+					label: IMPACT_CONFIG[selectedImpact].label,
+					color: IMPACT_CONFIG[selectedImpact].color,
+					textColor: IMPACT_CONFIG[selectedImpact].textColor,
+					onRemove: () => handleImpactFilter(selectedImpact),
+				},
 		] as (ActiveFilterItem | false)[]
 	).filter((item): item is ActiveFilterItem => Boolean(item));
 
@@ -164,12 +165,20 @@ export default function MemberHome() {
 	const reports = data?.data ?? [];
 	const meta = data?.meta;
 
-	const {
-		data: stats,
-		isLoading: isStatsLoading,
-		isError: isStatsError,
-		refetch: refetchStats,
-	} = useFaultsStats<ApiMemberReportsStats>();
+	const faultsStatsQuery = useFaultsStats<ApiMemberReportsStats>({
+		enabled: selectedReportType === ReportType.FAULT,
+	});
+	const servicesStatsQuery = useServicesStats<ApiMemberReportsStats>({
+		enabled: selectedReportType === ReportType.SERVICE_REQUEST,
+	});
+	const activeStatsQuery =
+		selectedReportType === ReportType.SERVICE_REQUEST
+			? servicesStatsQuery
+			: faultsStatsQuery;
+	const stats = activeStatsQuery.data;
+	const isStatsLoading = activeStatsQuery.isLoading;
+	const isStatsError = activeStatsQuery.isError;
+	const refetchStats = activeStatsQuery.refetch;
 
 	const handleRefresh = async () => {
 		await Promise.allSettled([refetchReports(), refetchStats()]);
@@ -205,7 +214,7 @@ export default function MemberHome() {
 							variant="bodySemiBold"
 							muted
 						>
-							Aquí esta tu resumen.
+							Aquí está tu resumen.
 						</StyledText>
 					</View>
 

@@ -1,8 +1,9 @@
 import Skeleton from '@/components/common/skeleton';
 import { Tag } from '@/components/common/tag';
-import { spacing, ThemeColors } from '@/constants/theme';
+import { brand, spacing, ThemeColors } from '@/constants/theme';
 import { useStyles } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
+import { useAuthStore } from '@/stores/use-auth-store';
 import { commonStyles, createSharedStyles } from '@/styles/common';
 import {
 	Campus,
@@ -17,6 +18,10 @@ import {
 	IMPACT_CONFIG,
 	STATUS_CONFIG,
 } from '@/utils/labels';
+import {
+	isTechnicianSpecialtyPreview,
+	SPECIALTY_PREVIEW_LABEL,
+} from '@/utils/queue-meaning';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Box } from '../common/box';
@@ -33,6 +38,9 @@ interface ReportCardProps {
 	createdAt: string;
 	type: ReportType;
 	status: ReportStatus;
+	queuePreview?: boolean;
+	assignedToId?: string | null;
+	createdById?: string | null;
 }
 
 export default function ReportCard({
@@ -46,9 +54,13 @@ export default function ReportCard({
 	impact,
 	createdAt,
 	status,
+	queuePreview,
+	assignedToId,
+	createdById,
 }: ReportCardProps) {
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles(createSharedStyles);
+	const user = useAuthStore((state) => state.user);
 
 	const router = useRouter();
 
@@ -60,6 +72,10 @@ export default function ReportCard({
 
 	const statusConfig = STATUS_CONFIG[status];
 	const impactConfig = IMPACT_CONFIG[impact];
+	const isPreview = isTechnicianSpecialtyPreview(
+		{ status, queuePreview, assignedToId, createdById },
+		user,
+	);
 
 	return (
 		<Box
@@ -107,6 +123,17 @@ export default function ReportCard({
 					</View>
 				)}
 			</View>
+
+			{isPreview && (
+				<View style={styles.previewRow}>
+					<Tag
+						label={SPECIALTY_PREVIEW_LABEL}
+						icon="eye-outline"
+						backgroundColor={brand.brutalistYellow}
+						textColor="#18181b"
+					/>
+				</View>
+			)}
 
 			<View style={sharedStyles.divider}></View>
 
@@ -224,5 +251,10 @@ const createStyles = (colors: ThemeColors) =>
 			height: spacing.sp1,
 			backgroundColor: colors.outlineVariant,
 			borderRadius: spacing.sp6,
+		},
+		previewRow: {
+			flexDirection: 'row',
+			flexWrap: 'wrap',
+			alignItems: 'center',
 		},
 	});
