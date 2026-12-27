@@ -302,7 +302,11 @@ Branch `feat/cucsur-web-041-web-inbox` from `3305c73`. Updated `apps/web/app/com
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **13/13 passed (16.4s)**.
-- `sw.ts` role-aware push URL cleanup remains deferred as a follow-up (requires backend push payload alignment). `UX-034` stays open pending PR/merge and live Socket.IO/Push checks.
+- `sw.ts` role-aware push URL cleanup remains deferred as a follow-up (requires backend push payload alignment). `UX-034` stays open pending live Socket.IO/Push checks. Merged into `origin/main` at `38f68aa` (PR #45).
+
+## CUCSUR-PROD-016 · Manager home definition
+
+Completed via `/grill-me` in `docs/tasks/CUCSUR-PROD-016.md` (no application code changes). Defined the combined `Todos / Fallas / Servicios` default scope, 4 clickable primary KPIs (`Por asignar`, `En atención`, `Por verificar`, `Pendientes de jefe`), 2 secondary metrics (`Escalados por SLA`, `Tiempo promedio de resolución`), extending `GET /reports/{faults,services}/stats` with optional `sede` and `period`, the compact `"Requiere tu atención"` list (top 5), quick actions on web, matching mobile scope for `CUCSUR-MOB-018`, and keeping `MOB-020`–`MOB-022` unchanged/read-only for the pilot. Prepared successor brief `docs/tasks/CUCSUR-WEB-017.md` (`Ready`, not started).
 
 ## Release blockers
 
