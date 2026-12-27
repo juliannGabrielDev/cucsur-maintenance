@@ -149,14 +149,21 @@
 
 	// Copy to clipboard helper
 	const copiedId = ref<string | null>(null);
-	function copyCode(code: ApiAccessCode) {
-		navigator.clipboard.writeText(code.code);
-		copiedId.value = code.id;
-		setTimeout(() => {
-			if (copiedId.value === code.id) {
-				copiedId.value = null;
-			}
-		}, 2000);
+	const actionErrorMsg = ref('');
+	async function copyCode(code: ApiAccessCode) {
+		actionErrorMsg.value = '';
+		try {
+			await navigator.clipboard.writeText(code.code);
+			copiedId.value = code.id;
+			setTimeout(() => {
+				if (copiedId.value === code.id) {
+					copiedId.value = null;
+				}
+			}, 2000);
+		} catch {
+			actionErrorMsg.value =
+				'No se pudo copiar la clave al portapapeles. Inténtalo de nuevo o cópiala manualmente.';
+		}
 	}
 
 	const confirmingId = ref<string | null>(null);
@@ -169,6 +176,7 @@
 
 	function handleDeleteClick(code: ApiAccessCode) {
 		if (deletingCode.value) return;
+		actionErrorMsg.value = '';
 		if (confirmingId.value === code.id) {
 			confirmingId.value = null;
 			deletingCode.value = code;
@@ -186,20 +194,28 @@
 	async function executeDelete() {
 		const code = deletingCode.value;
 		if (!code) return;
+		actionErrorMsg.value = '';
 		try {
 			await $api(`/access-codes/delete/${code.id}`, { method: 'DELETE' });
-		} catch (e) {
-			console.error(e);
-		} finally {
 			deletingCode.value = null;
 			confirmingId.value = null;
-			await refresh();
+			await Promise.allSettled([refresh(), refreshStats()]);
+		} catch (err: any) {
+			deletingCode.value = null;
+			confirmingId.value = null;
+			actionErrorMsg.value =
+				err?.data?.message ||
+				err?.message ||
+				'No se pudo eliminar la clave de registro. Inténtalo de nuevo.';
 		}
 	}
 
-	const { data: stats, pending: statsPending } = await useAsyncData<ApiAccessCodeStats>(
-		'manager-access-codes-stats',
-		() => $api('/access-codes/stats'),
+	const {
+		data: stats,
+		pending: statsPending,
+		refresh: refreshStats,
+	} = await useAsyncData<ApiAccessCodeStats>('manager-access-codes-stats', () =>
+		$api('/access-codes/stats'),
 	);
 
 	onUnmounted(() => {
@@ -260,6 +276,22 @@
 				/>
 			</div>
 		</section>
+
+		<div
+			v-if="actionErrorMsg"
+			role="alert"
+			class="flex items-center justify-between gap-3 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+		>
+			<span>{{ actionErrorMsg }}</span>
+			<button
+				type="button"
+				aria-label="Cerrar error"
+				class="btn btn--nothing btn--square h-7 w-7 p-1"
+				@click="actionErrorMsg = ''"
+			>
+				<Icon icon="ion:close" class="h-4 w-4" aria-hidden="true" />
+			</button>
+		</div>
 
 		<section class="rounded-3xl bg-surface-container p-4 shadow-sm">
 			<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
