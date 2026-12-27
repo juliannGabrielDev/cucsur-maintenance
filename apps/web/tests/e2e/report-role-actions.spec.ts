@@ -82,6 +82,9 @@ let servicesStatsOverride = null;
 let lastFaultsStatsQuery = null;
 let lastServicesStatsQuery = null;
 let departmentsStatusCode = 200;
+let myDepartmentsCalls = 0;
+let myDepartmentsFixture = null;
+let approveStatusCode = 200;
 let listStatusCode = 200;
 let lastListQuery = null;
 let listResponseOverride = null;
@@ -117,6 +120,9 @@ function resetMockState(user, report, technicians = []) {
 	lastFaultsStatsQuery = null;
 	lastServicesStatsQuery = null;
 	departmentsStatusCode = 200;
+	myDepartmentsCalls = 0;
+	myDepartmentsFixture = null;
+	approveStatusCode = 200;
 	listStatusCode = 200;
 	lastListQuery = null;
 	listResponseOverride = null;
@@ -374,11 +380,12 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (url.pathname === '/api/departments/my') {
+				myDepartmentsCalls += 1;
 				if (departmentsStatusCode >= 400) {
 					sendJson({ message: 'Departments unavailable' }, departmentsStatusCode);
 					return;
 				}
-				sendJson([{ id: 'dept-1', name: 'Área Demo' }]);
+				sendJson(myDepartmentsFixture ?? [{ id: 'dept-1', name: 'Área Demo' }]);
 				return;
 			}
 			if (url.pathname === '/api/reports/faults/stats') {
@@ -452,6 +459,18 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 					return;
 				}
 				sendJson(currentReport);
+				return;
+			}
+			if (
+				req.method === 'PATCH' &&
+				url.pathname === `/api/reports/${currentReport.id}/approve`
+			) {
+				if (approveStatusCode >= 400) {
+					sendJson({ message: 'Error al aprobar en servidor.' }, approveStatusCode);
+					return;
+				}
+				currentReport = { ...currentReport, status: 'APPROVED' };
+				sendJson({ success: true });
 				return;
 			}
 			if (
@@ -679,6 +698,9 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			statsStatusCode = 200;
 			listStatusCode = 200;
 			departmentsStatusCode = 200;
+	myDepartmentsCalls = 0;
+	myDepartmentsFixture = null;
+	approveStatusCode = 200;
 
 			await page.getByRole('button', { name: /Reintentar/i }).first().click();
 
@@ -1575,5 +1597,120 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		});
 		await expect(memberCard.getByText('Vista previa · Sin asignar')).toHaveCount(0);
 		await memberMobileCtx.close();
+	});
+
+	test('CUCSUR-UX-037: head decision modals isolate errors on Escape, validate on blur/submit, refresh headed depts and show toast', async ({
+		browser,
+	}) => {
+		resetMockState(
+			{ ...users.head },
+			makeReport({
+				status: 'PENDING_APPROVAL',
+				type: 'FAULT',
+			}),
+		);
+		approveStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.head);
+
+		await page.goto('/head/reports/report-ux-022');
+		const deptCallsBefore = myDepartmentsCalls;
+
+		// Open Approve modal -> dialog ARIA, no error on 1st char
+		await page.getByRole('button', { name: 'Aprobar' }).click();
+		const approveDialog = page.getByRole('dialog', { name: 'Aprobar' });
+		await expect(approveDialog).toBeVisible();
+		await expect(approveDialog).toHaveAttribute('aria-modal', 'true');
+
+		const approveComment = approveDialog.getByLabel('Comentario (OPCIONAL)');
+		await approveComment.fill('o');
+		await expect(approveDialog.getByText('El comentario debe tener al menos 5 caracteres.')).toHaveCount(0);
+
+		// Clear and submit -> triggers HTTP 500 error banner
+		await approveComment.fill('');
+		await approveDialog.getByRole('button', { name: 'Confirmar' }).click();
+		await expect(approveDialog.getByRole('alert')).toContainText('Error al aprobar en servidor.');
+
+		// Dismiss via Escape -> open Reject modal -> no leaked Approve error!
+		await page.keyboard.press('Escape');
+		await expect(approveDialog).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'Rechazar' }).click();
+		const rejectDialog = page.getByRole('dialog', { name: 'Rechazar' });
+		await expect(rejectDialog).toBeVisible();
+		await expect(rejectDialog.getByText('Error al aprobar en servidor.')).toHaveCount(0);
+		await expect(rejectDialog.getByText('0/250')).toBeVisible();
+
+		const rejectInput = rejectDialog.getByLabel(/Motivo/);
+		await expect(rejectInput).toHaveAttribute('maxlength', '250');
+		await rejectInput.fill('Duplicado con reporte anterior.');
+		await expect(rejectDialog.getByText('31/250')).toBeVisible();
+
+		await rejectDialog.getByRole('button', { name: 'Confirmar' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Reporte rechazado correctamente.' }),
+		).toBeVisible();
+		await expect.poll(() => myDepartmentsCalls).toBeGreaterThan(deptCallsBefore);
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-037: rejected report shows top reason callout and DepartmentCard hides manager link for Head', async ({
+		browser,
+	}) => {
+		resetMockState(
+			{ ...users.member },
+			makeReport({
+				status: 'REJECTED',
+				type: 'FAULT',
+				statusHistory: [
+					{
+						id: 'hist-rej-1',
+						status: 'REJECTED',
+						comment: 'La fuga ya fue atendida en mantenimiento previo.',
+						createdAt: '2026-12-21T12:00:00.000Z',
+						changedBy: { id: users.head.id, name: users.head.name },
+					},
+				],
+			}),
+		);
+
+		const memberCtx = await browser.newContext();
+		const mPage = await memberCtx.newPage();
+		await seedRoleCookies(memberCtx, users.member);
+		await mPage.goto('/member/reports/report-ux-022');
+		const note = mPage.getByRole('note', { name: 'Motivo del rechazo' });
+		await expect(note).toBeVisible();
+		await expect(note).toContainText('La fuga ya fue atendida en mantenimiento previo.');
+		await expect(note).toContainText(users.head.name);
+		await memberCtx.close();
+
+		// Multi-department Head on /head/my-department must NOT get /manager/users/:id link
+		resetMockState({ ...users.head }, makeReport());
+		myDepartmentsFixture = [
+			{
+				id: 'dept-1',
+				name: 'Área Uno',
+				isPublic: true,
+				head: { id: users.head.id, name: 'Jefatura Demo', email: 'jefatura@cucsur.udg.mx' },
+				_count: { members: 3, reports: 2, pendingReports: 1 },
+			},
+			{
+				id: 'dept-2',
+				name: 'Área Dos',
+				isPublic: true,
+				head: { id: users.head.id, name: 'Jefatura Demo', email: 'jefatura@cucsur.udg.mx' },
+				_count: { members: 4, reports: 1, pendingReports: 0 },
+			},
+		];
+		const headCtx = await browser.newContext();
+		const hPage = await headCtx.newPage();
+		await seedRoleCookies(headCtx, users.head);
+		await hPage.goto('/head/my-department');
+		await expect(hPage.getByText('Área Uno')).toBeVisible();
+		await expect(hPage.locator('a[href*="/manager/users/"]')).toHaveCount(0);
+		await headCtx.close();
 	});
 });

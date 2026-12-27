@@ -10,9 +10,11 @@
 	const route = useRoute();
 	const reportId = route.params.id as string;
 	const { $api } = useNuxtApp();
+	const { showToast } = useToast();
 
 	const loading = ref(false);
-	const errorMessage = ref('');
+	const rejectErrorMessage = ref('');
+	const approveErrorMessage = ref('');
 
 	// Formulario de Rechazo (Motivo obligatorio: min 5, max 250)
 	const rejectSchema = z.object({
@@ -29,6 +31,7 @@
 		errors: errorsReject,
 		defineField: defineFieldReject,
 		resetForm: resetFormReject,
+		setFieldError: setFieldErrorReject,
 	} = useForm({
 		validationSchema: toTypedSchema(rejectSchema),
 		initialValues: {
@@ -36,13 +39,19 @@
 		},
 	});
 
-	const [commentReject] = defineFieldReject('comment');
+	const [commentReject, commentRejectAttrs] = defineFieldReject('comment', {
+		validateOnModelUpdate: false,
+	});
+
+	watch(commentReject, () => {
+		if (errorsReject.value.comment) setFieldErrorReject('comment', undefined);
+	});
 
 	const handleRejection = handleSubmitReject(async (values) => {
 		if (loading.value) return;
 
 		loading.value = true;
-		errorMessage.value = '';
+		rejectErrorMessage.value = '';
 
 		try {
 			await $api<{ success: boolean }>(`/reports/${reportId}/reject`, {
@@ -50,11 +59,15 @@
 				body: { comment: values.comment },
 			});
 
-			await refreshNuxtData(`report-detail-${reportId}`);
+			await Promise.allSettled([
+				refreshNuxtData(`report-detail-${reportId}`),
+				refreshNuxtData('my-headed-departments'),
+			]);
 			closeRejectModal();
+			showToast('Reporte rechazado correctamente.');
 		} catch (error: any) {
 			console.error('Error al rechazar el reporte:', error);
-			errorMessage.value =
+			rejectErrorMessage.value =
 				error.data?.message || error.message || 'Error de comunicación con el servidor.';
 		} finally {
 			loading.value = false;
@@ -63,11 +76,12 @@
 
 	const isRejectModalOpen = ref(false);
 	const openRejectModal = () => {
+		rejectErrorMessage.value = '';
 		isRejectModalOpen.value = true;
 	};
 	const closeRejectModal = () => {
 		isRejectModalOpen.value = false;
-		errorMessage.value = '';
+		rejectErrorMessage.value = '';
 		resetFormReject();
 	};
 
@@ -87,6 +101,7 @@
 		errors: errorsApprove,
 		defineField: defineFieldApprove,
 		resetForm: resetFormApprove,
+		setFieldError: setFieldErrorApprove,
 	} = useForm({
 		validationSchema: toTypedSchema(approveSchema),
 		initialValues: {
@@ -94,25 +109,35 @@
 		},
 	});
 
-	const [commentApprove] = defineFieldApprove('comment');
+	const [commentApprove, commentApproveAttrs] = defineFieldApprove('comment', {
+		validateOnModelUpdate: false,
+	});
+
+	watch(commentApprove, () => {
+		if (errorsApprove.value.comment) setFieldErrorApprove('comment', undefined);
+	});
 
 	const handleApproval = handleSubmitApprove(async (values) => {
 		if (loading.value) return;
 
 		loading.value = true;
-		errorMessage.value = '';
+		approveErrorMessage.value = '';
 
 		try {
 			await $api<{ success: boolean }>(`/reports/${reportId}/approve`, {
 				method: 'PATCH',
-				body: { comment: values.comment || undefined },
+				body: { comment: values.comment?.trim() || undefined },
 			});
 
-			await refreshNuxtData(`report-detail-${reportId}`);
+			await Promise.allSettled([
+				refreshNuxtData(`report-detail-${reportId}`),
+				refreshNuxtData('my-headed-departments'),
+			]);
 			closeApproveModal();
+			showToast('Reporte aprobado correctamente.');
 		} catch (error: any) {
 			console.error('Error al aprobar el reporte:', error);
-			errorMessage.value =
+			approveErrorMessage.value =
 				error.data?.message || error.message || 'Error de comunicación con el servidor.';
 		} finally {
 			loading.value = false;
@@ -121,11 +146,12 @@
 
 	const isApproveModalOpen = ref(false);
 	const openApproveModal = () => {
+		approveErrorMessage.value = '';
 		isApproveModalOpen.value = true;
 	};
 	const closeApproveModal = () => {
 		isApproveModalOpen.value = false;
-		errorMessage.value = '';
+		approveErrorMessage.value = '';
 		resetFormApprove();
 	};
 </script>
@@ -154,7 +180,7 @@
 	</ReportDetail>
 
 	<!-- Modal de Rechazo -->
-	<Modal v-model="isRejectModalOpen" title="Rechazar" size="xl">
+	<Modal v-model="isRejectModalOpen" title="Rechazar" size="xl" @close="closeRejectModal">
 		<p class="mb-6 text-on-surface-variant">
 			¿Estás seguro de que deseas <span class="font-bold">rechazar</span> este reporte?
 		</p>
@@ -166,22 +192,35 @@
 			leave-to-class="opacity-0 -translate-y-1"
 		>
 			<div
-				v-if="errorMessage"
+				v-if="rejectErrorMessage"
+				role="alert"
 				class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 			>
 				<div class="flex items-center gap-2">
 					<Icon icon="ion:alert-circle-outline" :width="20" :height="20" />
-					<span>{{ errorMessage }}</span>
+					<span>{{ rejectErrorMessage }}</span>
 				</div>
 			</div>
 		</Transition>
 
 		<div class="input-group">
-			<label class="input-label">Motivo<span class="text-danger">*</span></label>
+			<div class="flex items-center justify-between gap-2">
+				<label for="commentReject" class="input-label">
+					Motivo<span class="text-danger">*</span>
+				</label>
+				<span class="text-xs text-on-surface-variant">
+					{{ (commentReject || '').length }}/250
+				</span>
+			</div>
 			<textarea
 				v-model="commentReject"
+				v-bind="commentRejectAttrs"
 				name="commentReject"
 				id="commentReject"
+				maxlength="250"
+				aria-required="true"
+				:aria-invalid="Boolean(errorsReject.comment)"
+				:aria-describedby="errorsReject.comment ? 'commentRejectError' : undefined"
 				:class="['textarea', 'min-h-35', { 'textarea--error': errorsReject.comment }]"
 				placeholder="Debido a que..."
 			></textarea>
@@ -192,7 +231,7 @@
 				leave-active-class="transition-all duration-150 ease-in"
 				leave-to-class="opacity-0 -translate-y-1"
 			>
-				<span v-if="errorsReject.comment" class="input-error">{{
+				<span v-if="errorsReject.comment" id="commentRejectError" role="alert" class="input-error">{{
 					errorsReject.comment
 				}}</span>
 			</Transition>
@@ -207,7 +246,7 @@
 	</Modal>
 
 	<!-- Modal de Aprobación -->
-	<Modal v-model="isApproveModalOpen" title="Aprobar" size="xl">
+	<Modal v-model="isApproveModalOpen" title="Aprobar" size="xl" @close="closeApproveModal">
 		<p class="mb-6 text-on-surface-variant">
 			¿Estás seguro de que deseas <span class="font-bold">aprobar</span> este reporte?
 		</p>
@@ -219,22 +258,32 @@
 			leave-to-class="opacity-0 -translate-y-1"
 		>
 			<div
-				v-if="errorMessage"
+				v-if="approveErrorMessage"
+				role="alert"
 				class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 			>
 				<div class="flex items-center gap-2">
 					<Icon icon="ion:alert-circle-outline" :width="20" :height="20" />
-					<span>{{ errorMessage }}</span>
+					<span>{{ approveErrorMessage }}</span>
 				</div>
 			</div>
 		</Transition>
 
 		<div class="input-group">
-			<label class="input-label">Comentario (OPCIONAL)</label>
+			<div class="flex items-center justify-between gap-2">
+				<label for="commentApprove" class="input-label">Comentario (OPCIONAL)</label>
+				<span class="text-xs text-on-surface-variant">
+					{{ (commentApprove || '').length }}/500
+				</span>
+			</div>
 			<textarea
 				v-model="commentApprove"
+				v-bind="commentApproveAttrs"
 				name="commentApprove"
 				id="commentApprove"
+				maxlength="500"
+				:aria-invalid="Boolean(errorsApprove.comment)"
+				:aria-describedby="errorsApprove.comment ? 'commentApproveError' : undefined"
 				:class="['textarea', 'min-h-35', { 'textarea--error': errorsApprove.comment }]"
 				placeholder="EJ. El reporte es correcto, proceder..."
 			></textarea>
@@ -245,7 +294,7 @@
 				leave-active-class="transition-all duration-150 ease-in"
 				leave-to-class="opacity-0 -translate-y-1"
 			>
-				<span v-if="errorsApprove.comment" class="input-error">{{
+				<span v-if="errorsApprove.comment" id="commentApproveError" role="alert" class="input-error">{{
 					errorsApprove.comment
 				}}</span>
 			</Transition>

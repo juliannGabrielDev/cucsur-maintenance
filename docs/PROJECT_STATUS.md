@@ -379,6 +379,16 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **35/35 passed** (incl. 3 new tests in `tests/queue-meaning.test.mjs`).
 - Android/iOS physical device/emulator runtime QA remains open before closing `UX-010` and `UX-011`.
+- Merged into `origin/main` at `abe3309` (PR #55).
+
+## CUCSUR-UX-037 · Web head decisions, modal isolation and rejection callout (Slice 1)
+
+Branch `fix/cucsur-ux-037-web-head-decisions` from `abe3309`. Added `role="dialog"`, `aria-modal="true"`, and `aria-labelledby` to `apps/web/app/components/Modal.vue`. Updated `apps/web/app/pages/head/reports/[id].vue` to isolate `rejectErrorMessage`/`approveErrorMessage`, reset modal state via `@close` on `Escape`/backdrop/Cancel, switch validation to blur/submit with clear-on-edit, add `for`/`id` labels, `aria-invalid`/`aria-describedby`, `maxlength` + character counters, refresh `my-headed-departments` alongside `report-detail-${reportId}`, and show confirmation toasts. Gated `DepartmentCard.vue` Head name link to `Role.MANAGER` (static text for Head). Added a top `Motivo del rechazo` callout (`role="note"`) for `REJECTED` reports in `apps/web/app/components/reports/ReportDetail.vue`. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 2 `CUCSUR-UX-037` tests.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **25/25 passed (31.7s)**.
+- Live API check and Mobile Slice 2 remain open. `UX-023` and `UX-024` stay open.
 
 ## Release blockers
 

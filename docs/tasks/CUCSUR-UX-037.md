@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Ready`, unblocked by `CUCSUR-UX-022` and `CUCSUR-UX-026` merged on `origin/main`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web Slice 1 verified locally on `fix/cucsur-ux-037-web-head-decisions`; Mobile Slice 2 next).
 - Priority and reason — P2 (`UX-023`, `UX-024`). Decision modals leak stale errors on `Escape`/backdrop close and validate optional comments on the first character; `DepartmentCard` hardcodes a manager-only user route; multi-department pending badges stay stale after decisions; and rejection reasons are buried inside the bottom history timeline for Members.
 
 ## Related audit findings
@@ -30,7 +30,7 @@ At `a065ecd`:
 
 ## Scope
 
-- **Slice 1 (Web):** `apps/web/app/pages/head/reports/[id].vue`, `apps/web/app/components/department/DepartmentCard.vue`, `apps/web/app/components/reports/ReportDetail.vue` (top rejection-reason callout for `REJECTED`), `apps/web/app/components/shared/Modal.vue` (ensure `role="dialog"`/`aria-modal="true"` if not yet added, without duplicating `CUCSUR-DS-042` sweep), and Playwright E2E regression tests.
+- **Slice 1 (Web):** `apps/web/app/pages/head/reports/[id].vue`, `apps/web/app/components/department/DepartmentCard.vue`, `apps/web/app/components/reports/ReportDetail.vue` (top rejection-reason callout for `REJECTED`), `apps/web/app/components/Modal.vue` (ensure `role="dialog"`/`aria-modal="true"` if not yet added, without duplicating `CUCSUR-DS-042` sweep), and Playwright E2E regression tests.
 - **Slice 2 (Mobile):** `apps/mobile/src/components/reports/report-transition-sheet.tsx`, `apps/mobile/src/hooks/use-reports.ts` (`departmentKeys.my()` + `stats` invalidation in transition mutation), `apps/mobile/src/app/(head)/(tabs)/index.tsx`, `apps/mobile/src/components/reports/report-details.tsx` (top rejection-reason callout), `tsc --noEmit`, and unit tests.
 
 ## Out of scope
@@ -46,6 +46,7 @@ At `a065ecd`:
 
 ## Affected files
 
+- `apps/web/app/components/Modal.vue`
 - `apps/web/app/pages/head/reports/[id].vue`
 - `apps/web/app/components/department/DepartmentCard.vue`
 - `apps/web/app/components/reports/ReportDetail.vue`
@@ -81,7 +82,7 @@ At `a065ecd`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| Web | `abe3309` (`fix/cucsur-ux-037-web-head-decisions`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Playwright `report-role-actions.spec.ts` **25/25 passed (31.7s)** covering isolated Approve/Reject modal errors on `Escape`, blur/submit validation, `for`/`id` + `maxlength="250"` + counter, `Modal.vue` dialog ARIA, toast confirmation, `my-headed-departments` refresh, top `REJECTED` reason callout, and role-gated `DepartmentCard` Head link. Live API check and Mobile Slice 2 pending. | Pending PR |
 | Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
 
 ## Follow-up tasks
