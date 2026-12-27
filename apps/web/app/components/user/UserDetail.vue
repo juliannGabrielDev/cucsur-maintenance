@@ -84,6 +84,8 @@
 
 	// --- Area 1: Account Info ---
 	const isEditingAccount = ref(false);
+	const isSavingAccount = ref(false);
+	const accountErrorMsg = ref('');
 	const showPassword = ref(false);
 	const showConfirmPassword = ref(false);
 
@@ -101,6 +103,7 @@
 	const [confirmPasswordValue, confirmPasswordProps] = defineAccountField('confirmPassword');
 
 	const startEditingAccount = () => {
+		accountErrorMsg.value = '';
 		setAccountValues({
 			name: user.value?.name,
 			email: user.value?.email,
@@ -112,25 +115,39 @@
 	};
 
 	const cancelEditingAccount = () => {
+		accountErrorMsg.value = '';
 		isEditingAccount.value = false;
 	};
 
 	const saveAccount = handleAccountSubmit(async (values) => {
+		if (isSavingAccount.value) return;
+		accountErrorMsg.value = '';
 		const payload: Record<string, any> = {};
 		if (values.name !== user.value?.name) payload.name = values.name;
 		if (values.email !== user.value?.email) payload.email = values.email;
 		if (values.isActive !== user.value?.isActive) payload.isActive = values.isActive;
 		if (values.password) payload.password = values.password;
 
-		if (Object.keys(payload).length > 0) {
-			try {
-				await $api(`/users/${props.userId}/edit`, { method: 'PATCH', body: payload });
-				await refresh();
-			} catch (err) {
-				console.error(err);
-			}
+		if (Object.keys(payload).length === 0) {
+			isEditingAccount.value = false;
+			return;
 		}
-		isEditingAccount.value = false;
+
+		isSavingAccount.value = true;
+		try {
+			await $api(`/users/${props.userId}/edit`, { method: 'PATCH', body: payload });
+			await refresh();
+			isEditingAccount.value = false;
+		} catch (err: any) {
+			const msg = err?.data?.message;
+			accountErrorMsg.value = Array.isArray(msg)
+				? msg.join(' ')
+				: msg ||
+					err?.message ||
+					'No se pudo actualizar la información de la cuenta. Inténtalo de nuevo.';
+		} finally {
+			isSavingAccount.value = false;
+		}
 	});
 
 	// --- Area 2: Role Info ---
@@ -614,15 +631,16 @@
 				</div>
 			</div>
 
-			<form v-else class="space-y-4" @submit.prevent="saveAccount">
+			<form v-else class="space-y-4" novalidate @submit.prevent="saveAccount">
 				<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 					<div class="input-group mb-0">
-						<label class="input-label">Nombre Completo</label>
+						<label for="user-name" class="input-label">Nombre Completo</label>
 						<div class="input-box" :class="{ 'input-box--error': accountErrors.name }">
 							<span class="input-icon"
 								><Icon icon="ion:person-outline" width="24"
 							/></span>
 							<input
+								id="user-name"
 								v-model="name"
 								v-bind="nameProps"
 								type="text"
@@ -630,17 +648,18 @@
 								placeholder="Nombre"
 							/>
 						</div>
-						<span v-if="accountErrors.name" class="input-error">{{
+						<span v-if="accountErrors.name" role="alert" class="input-error">{{
 							accountErrors.name
 						}}</span>
 					</div>
 					<div class="input-group mb-0">
-						<label class="input-label">Correo Electrónico</label>
+						<label for="user-email" class="input-label">Correo Electrónico</label>
 						<div class="input-box" :class="{ 'input-box--error': accountErrors.email }">
 							<span class="input-icon"
 								><Icon icon="ion:mail-outline" width="24"
 							/></span>
 							<input
+								id="user-email"
 								v-model="email"
 								v-bind="emailProps"
 								type="email"
@@ -648,13 +667,18 @@
 								placeholder="Correo"
 							/>
 						</div>
-						<span v-if="accountErrors.email" class="input-error">{{
+						<span v-if="accountErrors.email" role="alert" class="input-error">{{
 							accountErrors.email
 						}}</span>
 					</div>
 					<div class="input-group mb-0">
-						<label class="input-label">Estado de la Cuenta</label>
-						<select v-model="isActive" v-bind="isActiveProps" class="select w-full">
+						<label for="user-is-active" class="input-label">Estado de la Cuenta</label>
+						<select
+							id="user-is-active"
+							v-model="isActive"
+							v-bind="isActiveProps"
+							class="select w-full"
+						>
 							<option :value="true">Activo</option>
 							<option :value="false">Inactivo</option>
 						</select>
@@ -666,7 +690,7 @@
 
 				<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 					<div class="input-group mb-0">
-						<label class="input-label">Nueva Contraseña</label>
+						<label for="user-password" class="input-label">Nueva Contraseña</label>
 						<div
 							class="input-box"
 							:class="{ 'input-box--error': accountErrors.password }"
@@ -675,6 +699,7 @@
 								><Icon icon="ion:key-outline" width="24"
 							/></span>
 							<input
+								id="user-password"
 								v-model="passwordValue"
 								v-bind="passwordProps"
 								:type="showPassword ? 'text' : 'password'"
@@ -684,6 +709,9 @@
 							<button
 								type="button"
 								class="input-toggle"
+								:aria-label="
+									showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+								"
 								@click="showPassword = !showPassword"
 							>
 								<Icon
@@ -692,12 +720,14 @@
 								/>
 							</button>
 						</div>
-						<span v-if="accountErrors.password" class="input-error">{{
+						<span v-if="accountErrors.password" role="alert" class="input-error">{{
 							accountErrors.password
 						}}</span>
 					</div>
 					<div class="input-group mb-0">
-						<label class="input-label">Confirmar Contraseña</label>
+						<label for="user-confirm-password" class="input-label"
+							>Confirmar Contraseña</label
+						>
 						<div
 							class="input-box"
 							:class="{ 'input-box--error': accountErrors.confirmPassword }"
@@ -706,6 +736,7 @@
 								><Icon icon="ion:shield-checkmark-outline" width="24"
 							/></span>
 							<input
+								id="user-confirm-password"
 								v-model="confirmPasswordValue"
 								v-bind="confirmPasswordProps"
 								:type="showConfirmPassword ? 'text' : 'password'"
@@ -715,6 +746,11 @@
 							<button
 								type="button"
 								class="input-toggle"
+								:aria-label="
+									showConfirmPassword
+										? 'Ocultar confirmación de contraseña'
+										: 'Mostrar confirmación de contraseña'
+								"
 								@click="showConfirmPassword = !showConfirmPassword"
 							>
 								<Icon
@@ -727,23 +763,39 @@
 								/>
 							</button>
 						</div>
-						<span v-if="accountErrors.confirmPassword" class="input-error">{{
-							accountErrors.confirmPassword
-						}}</span>
+						<span
+							v-if="accountErrors.confirmPassword"
+							role="alert"
+							class="input-error"
+							>{{ accountErrors.confirmPassword }}</span
+						>
 					</div>
 				</div>
+
+				<p
+					v-if="accountErrorMsg"
+					role="alert"
+					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+				>
+					{{ accountErrorMsg }}
+				</p>
 
 				<div class="mt-6 flex justify-end gap-2 pt-4">
 					<button
 						type="button"
 						class="btn btn--nothing uppercase"
+						:disabled="isSavingAccount"
 						@click="cancelEditingAccount"
 					>
 						Cancelar
 					</button>
-					<button type="submit" class="btn btn--primary uppercase">
+					<button
+						type="submit"
+						class="btn btn--primary uppercase"
+						:disabled="isSavingAccount"
+					>
 						<Icon icon="ion:save" width="24" />
-						Guardar
+						{{ isSavingAccount ? 'Guardando...' : 'Guardar' }}
 					</button>
 				</div>
 			</form>
@@ -885,6 +937,7 @@
 
 				<p
 					v-if="roleErrorMsg"
+					role="alert"
 					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
 				>
 					{{ roleErrorMsg }}
@@ -986,6 +1039,7 @@
 
 				<p
 					v-if="departmentErrorMsg"
+					role="alert"
 					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
 				>
 					{{ departmentErrorMsg }}

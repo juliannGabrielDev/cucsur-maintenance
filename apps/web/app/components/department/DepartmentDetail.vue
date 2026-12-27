@@ -53,6 +53,7 @@
 
 	const authStore = useAuthStore();
 	const role = computed(() => (authStore.user?.role as Role) || Role.MEMBER);
+	const isManager = computed(() => role.value === Role.MANAGER);
 	const router = useRouter();
 
 	function handleBack() {
@@ -65,12 +66,22 @@
 		}
 	}
 
-	const validationSchema = z.object({
-		name: z.string().min(1, 'El nombre es requerido'),
-		isPublic: z.boolean(),
-		enrollmentCode: z.string().nullable().optional(),
-		requiresApproval: z.boolean(),
-	});
+	const validationSchema = z
+		.object({
+			name: z.string().trim().min(1, 'El nombre es requerido'),
+			isPublic: z.boolean(),
+			enrollmentCode: z.string().nullable().optional(),
+			requiresApproval: z.boolean(),
+		})
+		.superRefine((data, ctx) => {
+			if (!data.isPublic && !data.enrollmentCode?.trim()) {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					message: 'El código de inscripción es requerido para áreas privadas',
+					path: ['enrollmentCode'],
+				});
+			}
+		});
 
 	const { defineField, handleSubmit, errors, setValues, resetForm } = useForm({
 		validationSchema: toTypedSchema(validationSchema),
@@ -180,8 +191,9 @@
 		error: reportsError,
 	} = await useAsyncData<any>(
 		`dept-reports-${props.departmentId}`,
-		() =>
-			$api('/reports/list', {
+		() => {
+			if (!isManager.value) return Promise.resolve(null);
+			return $api('/reports/list', {
 				query: {
 					departmentId: props.departmentId,
 					page: reportsPage.value,
@@ -203,8 +215,10 @@
 					startDate: reportsStartDateFilter.value || undefined,
 					endDate: reportsEndDateFilter.value || undefined,
 				},
-			}),
+			});
+		},
 		{
+			immediate: isManager.value,
 			watch: [
 				reportsPage,
 				reportsSearch,
@@ -270,10 +284,11 @@
 		pending: membersPending,
 		error: membersError,
 		refresh: refreshMembers,
-	} = await useAsyncData<ApiMembersResponse>(
+	} = await useAsyncData<ApiMembersResponse | null>(
 		`dept-members-${props.departmentId}`,
-		() =>
-			$api('/users/list', {
+		() => {
+			if (!isManager.value) return Promise.resolve(null);
+			return $api('/users/list', {
 				query: {
 					departmentId: props.departmentId,
 					page: membersPage.value,
@@ -284,14 +299,24 @@
 							? undefined
 							: membersStatusFilter.value === 'active',
 				},
-			}),
-		{ watch: [membersPage, membersSearch, membersRole, membersStatusFilter] },
+			});
+		},
+		{
+			immediate: isManager.value,
+			watch: [membersPage, membersSearch, membersRole, membersStatusFilter],
+		},
 	);
 
 	const members = computed(() => membersResponse.value?.data ?? []);
 	const membersMeta = computed(() => membersResponse.value?.meta);
 
 	const isEditing = ref(false);
+	const isSaving = ref(false);
+	const saveErrorMsg = ref('');
+	const bannerErrorMsg = ref('');
+	const memberActionErrorMsg = ref('');
+	const deactivateErrorMsg = ref('');
+	const priorityErrorMsg = ref('');
 	const initialData = ref<Partial<ApiDepartment>>({});
 
 	const isSelectHeadModalOpen = ref(false);
@@ -317,10 +342,12 @@
 	);
 
 	const startEditing = () => {
+		saveErrorMsg.value = '';
 		isEditing.value = true;
 	};
 
 	const cancelEditing = () => {
+		saveErrorMsg.value = '';
 		isEditing.value = false;
 		resetForm({
 			values: {
@@ -340,14 +367,22 @@
 	}
 
 	const saveChanges = handleSubmit(async (values) => {
-		if (!department.value) return;
+		if (!department.value || isSaving.value) return;
+		saveErrorMsg.value = '';
 
 		const payload: ApiUpdateDepartmentRequest = {};
+		const normalizedEnrollmentCode = values.isPublic
+			? undefined
+			: values.enrollmentCode?.trim() || undefined;
 
 		if (values.name !== initialData.value.name) payload.name = values.name;
 		if (values.isPublic !== initialData.value.isPublic) payload.isPublic = values.isPublic;
-		if (values.enrollmentCode !== initialData.value.enrollmentCode)
-			payload.enrollmentCode = values.enrollmentCode ?? undefined;
+		if (
+			!values.isPublic &&
+			normalizedEnrollmentCode !== (initialData.value.enrollmentCode ?? undefined)
+		) {
+			payload.enrollmentCode = normalizedEnrollmentCode;
+		}
 		if (values.requiresApproval !== initialData.value.requiresApproval)
 			payload.requiresApproval = values.requiresApproval;
 
@@ -360,6 +395,7 @@
 			return;
 		}
 
+		isSaving.value = true;
 		try {
 			await $api<ApiSuccessResponse>(`/departments/${props.departmentId}/edit`, {
 				method: 'PATCH',
@@ -372,8 +408,13 @@
 			selectedHead.value = department.value?.head
 				? headToCandidate(department.value.head)
 				: null;
-		} catch (err) {
-			console.error('Error al actualizar el área:', err);
+		} catch (err: any) {
+			const msg = err?.data?.message;
+			saveErrorMsg.value = Array.isArray(msg)
+				? msg.join(' ')
+				: msg || err?.message || 'No se pudo actualizar el área. Inténtalo de nuevo.';
+		} finally {
+			isSaving.value = false;
 		}
 	});
 
@@ -397,24 +438,32 @@
 	);
 
 	async function saveBanner(bannerId: string | null) {
+		bannerErrorMsg.value = '';
 		try {
 			await $api<ApiSuccessResponse>(`/departments/${props.departmentId}/edit`, {
 				method: 'PATCH',
 				body: { bannerId },
 			});
 			await refresh();
-		} catch (err) {
-			console.error('Error al actualizar el banner:', err);
+		} catch (err: any) {
+			bannerErrorMsg.value =
+				err?.data?.message ||
+				err?.message ||
+				'No se pudo actualizar el banner del área. Inténtalo de nuevo.';
 		}
 	}
 
 	async function activateUser(userId: string) {
+		memberActionErrorMsg.value = '';
 		try {
 			await $api(`/users/${userId}/activate`, { method: 'PATCH' });
 			await refreshMembers();
 			await refresh();
-		} catch (e) {
-			console.error(e);
+		} catch (err: any) {
+			memberActionErrorMsg.value =
+				err?.data?.message ||
+				err?.message ||
+				'No se pudo activar al usuario. Inténtalo de nuevo.';
 		}
 	}
 
@@ -422,20 +471,25 @@
 	const memberToDeactivate = ref<ApiUser | null>(null);
 
 	function openDeactivateModal(member: ApiUser) {
+		deactivateErrorMsg.value = '';
 		memberToDeactivate.value = member;
 		isDeactivateModalOpen.value = true;
 	}
 
 	async function confirmDeactivate() {
 		if (!memberToDeactivate.value) return;
+		deactivateErrorMsg.value = '';
 		try {
 			await $api(`/users/${memberToDeactivate.value.id}/deactivate`, { method: 'PATCH' });
 			isDeactivateModalOpen.value = false;
 			memberToDeactivate.value = null;
 			await refreshMembers();
 			await refresh();
-		} catch (e) {
-			console.error(e);
+		} catch (err: any) {
+			deactivateErrorMsg.value =
+				err?.data?.message ||
+				err?.message ||
+				'No se pudo desactivar al usuario. Inténtalo de nuevo.';
 		}
 	}
 
@@ -443,13 +497,17 @@
 	async function updateReportPriority(reportId: string, priority: string) {
 		if (priorityLoading.value) return;
 		priorityLoading.value = true;
+		priorityErrorMsg.value = '';
 		try {
 			await $api(`/reports/${reportId}/priority`, {
 				method: 'PATCH',
 				body: { priority },
 			});
-		} catch (e) {
-			console.error('Error al actualizar la prioridad:', e);
+		} catch (err: any) {
+			priorityErrorMsg.value =
+				err?.data?.message ||
+				err?.message ||
+				'No se pudo actualizar la prioridad del reporte.';
 		} finally {
 			priorityLoading.value = false;
 		}
@@ -543,6 +601,13 @@
 						<span>{{ createdDate }}</span>
 					</div>
 				</div>
+				<p
+					v-if="bannerErrorMsg"
+					role="alert"
+					class="mx-4 mt-2 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+				>
+					{{ bannerErrorMsg }}
+				</p>
 			</div>
 		</header>
 
@@ -591,16 +656,17 @@
 					</div>
 				</div>
 
-				<form v-else class="space-y-4" @submit.prevent="saveChanges">
+				<form v-else class="space-y-4" novalidate @submit.prevent="saveChanges">
 					<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 						<!-- Name -->
 						<div class="input-group mb-0">
-							<label class="input-label">Nombre del Área</label>
+							<label for="dept-name" class="input-label">Nombre del Área</label>
 							<div class="input-box" :class="{ 'input-box--error': errors.name }">
 								<span class="input-icon">
 									<Icon icon="ion:business-outline" width="24" />
 								</span>
 								<input
+									id="dept-name"
 									v-model="name"
 									v-bind="nameProps"
 									type="text"
@@ -608,24 +674,33 @@
 									placeholder="Nombre del área"
 								/>
 							</div>
-							<span v-if="errors.name" class="input-error">{{ errors.name }}</span>
+							<span v-if="errors.name" role="alert" class="input-error">{{
+								errors.name
+							}}</span>
 						</div>
 
 						<!-- isPublic -->
 						<div class="input-group mb-0">
-							<label class="input-label">Visibilidad</label>
-							<select v-model="isPublic" v-bind="isPublicProps" class="select w-full">
+							<label for="dept-visibility" class="input-label">Visibilidad</label>
+							<select
+								id="dept-visibility"
+								v-model="isPublic"
+								v-bind="isPublicProps"
+								class="select w-full"
+							>
 								<option :value="true">Público</option>
 								<option :value="false">Privado</option>
 							</select>
-							<span v-if="errors.isPublic" class="input-error">{{
+							<span v-if="errors.isPublic" role="alert" class="input-error">{{
 								errors.isPublic
 							}}</span>
 						</div>
 
 						<!-- Enrollment Code -->
 						<div v-if="!isPublic" class="input-group mb-0">
-							<label class="input-label">Código de Inscripción</label>
+							<label for="dept-enrollment-code" class="input-label"
+								>Código de Inscripción</label
+							>
 							<div
 								class="input-box"
 								:class="{ 'input-box--error': errors.enrollmentCode }"
@@ -634,19 +709,28 @@
 									<Icon icon="ion:key-outline" width="24" />
 								</span>
 								<input
+									id="dept-enrollment-code"
 									v-model="enrollmentCode"
 									v-bind="enrollmentCodeProps"
 									type="text"
 									class="input-field"
-									placeholder="Opcional. EJ. DEPTO-2026"
+									placeholder="Ej. DEPTO-2026"
+									:aria-invalid="Boolean(errors.enrollmentCode)"
+									:aria-describedby="
+										errors.enrollmentCode ? 'dept-enrollment-code-error' : undefined
+									"
 								/>
 							</div>
-							<span v-if="errors.enrollmentCode" class="input-error">{{
-								errors.enrollmentCode
-							}}</span>
+							<span
+								v-if="errors.enrollmentCode"
+								id="dept-enrollment-code-error"
+								role="alert"
+								class="input-error"
+								>{{ errors.enrollmentCode }}</span
+							>
 							<p class="mt-1 text-xs text-on-surface-variant">
-								Código necesario si la cuenta se registrará por sí misma
-								(auto-registro).
+								Código obligatorio para áreas privadas cuando la cuenta se registra
+								por sí misma (auto-registro).
 							</p>
 						</div>
 					</div>
@@ -659,6 +743,7 @@
 								type="button"
 								class="tag p-2 transition-all active:shadow-none"
 								:class="{ 'bg-brutalist-green text-black': requiresApproval }"
+								:aria-pressed="requiresApproval === true"
 								@click="requiresApproval = true"
 							>
 								<Icon icon="ion:checkmark-circle-outline" />
@@ -668,6 +753,7 @@
 								type="button"
 								class="tag p-2 transition-all active:shadow-none"
 								:class="{ 'bg-brutalist-purple text-white': !requiresApproval }"
+								:aria-pressed="requiresApproval === false"
 								@click="requiresApproval = false"
 							>
 								<Icon icon="ion:flash-outline" />
@@ -675,10 +761,10 @@
 							</button>
 						</div>
 						<p class="mt-1 text-xs text-on-surface-variant">
-							Si está activa, las fallas y solicitudes deberán ser aprobadas por el
-							Jefe del departamento antes de asignarse.
+							Si está activa, las fallas deberán ser aprobadas por el Jefe del
+							departamento antes de asignarse.
 						</p>
-						<span v-if="errors.requiresApproval" class="input-error">{{
+						<span v-if="errors.requiresApproval" role="alert" class="input-error">{{
 							errors.requiresApproval
 						}}</span>
 					</div>
@@ -737,17 +823,30 @@
 						</button>
 					</div>
 
+					<p
+						v-if="saveErrorMsg"
+						role="alert"
+						class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+					>
+						{{ saveErrorMsg }}
+					</p>
+
 					<div class="mt-6 flex justify-end gap-2 pt-4">
 						<button
 							type="button"
 							class="btn btn--nothing uppercase"
+							:disabled="isSaving"
 							@click="cancelEditing"
 						>
 							Cancelar
 						</button>
-						<button type="submit" class="btn btn--primary uppercase">
+						<button
+							type="submit"
+							class="btn btn--primary uppercase"
+							:disabled="isSaving"
+						>
 							<Icon icon="ion:save" width="24" />
-							Guardar
+							{{ isSaving ? 'Guardando...' : 'Guardar' }}
 						</button>
 					</div>
 				</form>
@@ -938,6 +1037,14 @@
 				<Icon icon="ion:close-circle" />
 				Limpiar
 			</button>
+
+			<p
+				v-if="priorityErrorMsg"
+				role="alert"
+				class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+			>
+				{{ priorityErrorMsg }}
+			</p>
 
 			<!-- Mobile Reports Cards View -->
 			<div
@@ -1449,6 +1556,14 @@
 				Limpiar
 			</button>
 
+			<p
+				v-if="memberActionErrorMsg"
+				role="alert"
+				class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+			>
+				{{ memberActionErrorMsg }}
+			</p>
+
 			<!-- Mobile Members Cards View -->
 			<div
 				class="grid grid-cols-1 gap-4 sm:hidden"
@@ -1639,6 +1754,13 @@
 			}}</strong
 			>? El usuario dejará de poder acceder al sistema hasta que sea reactivado.
 		</p>
+		<p
+			v-if="deactivateErrorMsg"
+			role="alert"
+			class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+		>
+			{{ deactivateErrorMsg }}
+		</p>
 		<template #footer>
 			<button class="btn btn--nothing" @click="isDeactivateModalOpen = false">
 				Cancelar
@@ -1654,6 +1776,7 @@
 	/>
 
 	<DepartmentHeadSelectModal
+		v-if="isManager"
 		v-model="isSelectHeadModalOpen"
 		:selected-head="selectedHead"
 		:current-head-id="department?.head?.id ?? null"

@@ -57,9 +57,9 @@ At `334d1f2`:
 
 ## Acceptance criteria
 
-- [ ] Given web `DepartmentDetail` or `UserDetail` save fails with HTTP 400/500, then edit mode and entered inputs remain intact, an accessible `role="alert"` error is shown, and retry succeeds.
-- [ ] Given a Head views `DepartmentDetail`, then no unauthorized manager-only `/reports/list` or `/users/list` requests fire and approval copy references faults only.
-- [ ] Given `/manager/access-codes` delete fails, then an error is surfaced without losing the code; when delete succeeds, stats refresh alongside the list.
+- [x] Given web `DepartmentDetail` or `UserDetail` save fails with HTTP 400/500, then edit mode and entered inputs remain intact, an accessible `role="alert"` error is shown, and retry succeeds.
+- [x] Given a Head views `DepartmentDetail`, then no unauthorized manager-only `/reports/list` or `/users/list` requests fire and approval copy references faults only.
+- [x] Given `/manager/access-codes` delete fails, then an error is surfaced without losing the code; when delete succeeds, stats refresh alongside the list.
 - [ ] Given mobile `MOB-020`–`MOB-022` fail to load, then `ErrorState` with retry renders instead of empty/not-found states, icons adapt to dark mode, and user deactivation requires confirmation.
 
 ## Regression tests
@@ -71,7 +71,7 @@ At `334d1f2`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| Web | `fix/cucsur-ux-026-web-admin-writes` | Verified locally (`nuxt build` exit 0; Playwright `report-role-actions.spec.ts` **18/18 passed (23.1s)**). Covers `DepartmentDetail` private-code validation, HTTP 500 error retention & retry, Head query gating (including `DepartmentHeadSelectModal` `v-if="isManager"`), fault-only approval copy, label `for`/`aria-pressed`; `UserDetail` `saveAccount` HTTP 500 error retention & retry plus `role="alert"` and labels; `/manager/access-codes` clipboard `try/catch`, delete HTTP 500 error retention without losing the code, and stats refresh on successful delete. | Pending PR |
 | Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
 
 ## Follow-up tasks

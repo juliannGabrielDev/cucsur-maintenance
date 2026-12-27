@@ -333,7 +333,16 @@ Branch `feat/cucsur-mob-018-manager-home` from `334d1f2`. Replaced the greeting-
 Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **32/32 passed** (including 5 new tests in `tests/manager-home.test.mjs`).
-- Android/iOS physical device/emulator runtime QA remains open before closing `UX-004`.
+- Merged into `origin/main` at `35a4731` (PR #50). Android/iOS physical device/emulator runtime QA remains open before closing `UX-004`.
+
+## CUCSUR-UX-026 · Web administrative writes and error recovery (Slice 1)
+
+Branch `fix/cucsur-ux-026-web-admin-writes` from `35a4731`. Updated `apps/web/app/components/department/DepartmentDetail.vue` to require a trimmed enrollment code when `isPublic === false`, retain edit mode and inputs with an accessible `role="alert"` banner on save/banner/member/priority errors, gate `/reports/list`, `/users/list` and `DepartmentHeadSelectModal` behind `isManager` so Head views fire zero unauthorized manager-only calls, update approval copy to faults only, and add `for`/`id` labels and `aria-pressed` toggles. Updated `apps/web/app/components/user/UserDetail.vue` so `saveAccount` retains edit mode and inputs on HTTP failures with `role="alert"` and retry, added `role="alert"` to role/department errors, and added `for`/`id` labels and password-toggle `aria-label`s. Updated `apps/web/app/pages/manager/access-codes/index.vue` to wrap clipboard copy in `try/catch`, surface a dismissible `role="alert"` banner on copy/delete failures without losing the code, and refresh KPI stats alongside the list on successful deletion. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 3 `CUCSUR-UX-026` regression tests.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **18/18 passed (23.1s)**.
+- Live API run and mobile slice (`MOB-020`–`MOB-022`) remain pending. `UX-022` and `UX-030` stay open.
 
 ## Release blockers
 

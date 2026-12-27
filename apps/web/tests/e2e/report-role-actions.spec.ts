@@ -89,6 +89,14 @@ let reportViewStatusCode = 200;
 let notificationsListStatusCode = 200;
 let notificationMutateStatusCode = 200;
 let notificationsFixture = [];
+let accessCodeDeleteStatusCode = 200;
+let accessCodeStatsCalls = 0;
+let departmentFixture = null;
+let departmentEditStatusCode = 200;
+let departmentReportsListCalls = 0;
+let departmentUsersListCalls = 0;
+let managedUserFixture = null;
+let managedUserEditStatusCode = 200;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -114,6 +122,35 @@ function resetMockState(user, report, technicians = []) {
 	notificationsListStatusCode = 200;
 	notificationMutateStatusCode = 200;
 	notificationsFixture = [];
+	accessCodeDeleteStatusCode = 200;
+	accessCodeStatsCalls = 0;
+	departmentFixture = {
+		id: 'dept-1',
+		name: 'Área Demo',
+		isPublic: true,
+		enrollmentCode: null,
+		requiresApproval: true,
+		bannerId: null,
+		createdAt: '2026-01-15T10:00:00.000Z',
+		head: null,
+		_count: { members: 2, reports: 1 },
+	};
+	departmentEditStatusCode = 200;
+	departmentReportsListCalls = 0;
+	departmentUsersListCalls = 0;
+	managedUserFixture = {
+		id: 'user-target',
+		name: 'Ana Demo',
+		email: 'ana@cucsur.udg.mx',
+		role: 'MEMBER',
+		isActive: true,
+		createdAt: '2026-01-15T10:00:00.000Z',
+		department: { id: 'dept-1', name: 'Área Demo' },
+		departmentId: 'dept-1',
+		specialties: [],
+		headedDepartments: [],
+	};
+	managedUserEditStatusCode = 200;
 }
 
 async function seedRoleCookies(context, user) {
@@ -199,12 +236,12 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (url.pathname === '/api/access-codes/stats') {
+				accessCodeStatsCalls += 1;
 				sendJson({
-					total: 1,
-					active: 1,
+					total: deletedAccessCodeId ? 0 : 1,
+					forDepartmentHeads: deletedAccessCodeId ? 0 : 1,
+					forTechnicians: 0,
 					expired: 0,
-					exhausted: 0,
-					totalUses: 0,
 				});
 				return;
 			}
@@ -237,8 +274,69 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (req.method === 'DELETE' && url.pathname.startsWith('/api/access-codes/delete/')) {
+				if (accessCodeDeleteStatusCode >= 400) {
+					sendJson(
+						{ message: 'No se pudo eliminar la clave en este momento.' },
+						accessCodeDeleteStatusCode,
+					);
+					return;
+				}
 				deletedAccessCodeId = url.pathname.split('/').pop() || null;
 				sendJson({ success: true });
+				return;
+			}
+			if (url.pathname === '/api/departments/dept-1/view') {
+				sendJson(departmentFixture);
+				return;
+			}
+			if (req.method === 'PATCH' && url.pathname === '/api/departments/dept-1/edit') {
+				let body = '';
+				req.on('data', (chunk) => {
+					body += chunk;
+				});
+				req.on('end', () => {
+					if (departmentEditStatusCode >= 400) {
+						sendJson(
+							{ message: 'Error al guardar cambios del área.' },
+							departmentEditStatusCode,
+						);
+						return;
+					}
+					const patch = body ? JSON.parse(body) : {};
+					departmentFixture = { ...departmentFixture, ...patch };
+					sendJson({ success: true });
+				});
+				return;
+			}
+			if (url.pathname === '/api/users/user-target/view') {
+				sendJson(managedUserFixture);
+				return;
+			}
+			if (req.method === 'PATCH' && url.pathname === '/api/users/user-target/edit') {
+				let body = '';
+				req.on('data', (chunk) => {
+					body += chunk;
+				});
+				req.on('end', () => {
+					if (managedUserEditStatusCode >= 400) {
+						sendJson(
+							{ message: 'Error al guardar cuenta de usuario.' },
+							managedUserEditStatusCode,
+						);
+						return;
+					}
+					const patch = body ? JSON.parse(body) : {};
+					managedUserFixture = { ...managedUserFixture, ...patch };
+					sendJson({ success: true });
+				});
+				return;
+			}
+			if (url.pathname === '/api/users/list') {
+				departmentUsersListCalls += 1;
+				sendJson({
+					data: [],
+					meta: { total: 0, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+				});
 				return;
 			}
 			if (url.pathname === '/api/users/me') {
@@ -292,6 +390,9 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			}
 			if (url.pathname === '/api/reports/list') {
 				lastListQuery = url.searchParams.toString();
+				if (url.searchParams.get('departmentId') === 'dept-1') {
+					departmentReportsListCalls += 1;
+				}
 				if (listStatusCode >= 400) {
 					sendJson({ message: 'List unavailable' }, listStatusCode);
 					return;
@@ -1030,6 +1131,146 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await expect(page.getByTestId('kpi-por-asignar')).toContainText('3');
 		await expect(page.getByTestId('kpi-por-verificar')).toContainText('1');
 		await expect(page.getByRole('alert')).toHaveCount(0);
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-026: Head DepartmentDetail gates manager queries, validates private code, shows fault-only copy, and retains edit state on error', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.head }, makeReport());
+		departmentEditStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.head);
+
+		await page.goto('/head/my-department');
+		await expect(page.getByRole('heading', { name: 'Información del Área' })).toBeVisible();
+
+		expect(departmentReportsListCalls).toBe(0);
+		expect(departmentUsersListCalls).toBe(0);
+
+		await page.getByRole('button', { name: 'Editar' }).click();
+
+		// Fault-only approval copy and aria-pressed state
+		await expect(
+			page.getByText(
+				'Si está activa, las fallas deberán ser aprobadas por el Jefe del departamento antes de asignarse.',
+			),
+		).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Requerir aprobación' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		await expect(page.getByRole('button', { name: 'Aprobación directa' })).toHaveAttribute(
+			'aria-pressed',
+			'false',
+		);
+
+		// Private department requires enrollment code
+		await page.getByLabel('Visibilidad').selectOption({ label: 'Privado' });
+		await page.getByRole('button', { name: 'Guardar' }).click();
+		await expect(
+			page.getByText('El código de inscripción es requerido para áreas privadas'),
+		).toBeVisible();
+
+		// Fill code and hit HTTP 500 -> stays in edit mode with alert
+		await page.getByLabel('Código de Inscripción').fill('PRIV-2026');
+		await page.getByLabel('Nombre del Área').fill('Área Demo Editada');
+		await page.getByRole('button', { name: 'Guardar' }).click();
+
+		await expect(page.getByRole('alert')).toContainText('Error al guardar cambios del área.');
+		await expect(page.getByLabel('Nombre del Área')).toHaveValue('Área Demo Editada');
+		await expect(page.getByLabel('Código de Inscripción')).toHaveValue('PRIV-2026');
+
+		// Retry succeeds
+		departmentEditStatusCode = 200;
+		await page.getByRole('button', { name: 'Guardar' }).click();
+		await expect(page.getByRole('heading', { name: 'Área Demo Editada' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Editar' })).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-026: UserDetail saveAccount retains edit mode on HTTP 500 and recovers on retry', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		managedUserEditStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/users/user-target');
+		await expect(page.getByRole('heading', { name: 'Ana Demo' })).toBeVisible();
+
+		// Edit account section (first Editar button)
+		await page.getByRole('button', { name: 'Editar' }).first().click();
+		await page.getByLabel('Nombre Completo').fill('Ana Editada');
+		await page.getByRole('button', { name: 'Guardar' }).click();
+
+		await expect(page.getByRole('alert')).toContainText('Error al guardar cuenta de usuario.');
+		await expect(page.getByLabel('Nombre Completo')).toHaveValue('Ana Editada');
+
+		// Retry succeeds
+		managedUserEditStatusCode = 200;
+		await page.getByRole('button', { name: 'Guardar' }).click();
+		await expect(page.getByRole('heading', { name: 'Ana Editada' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Editar' }).first()).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-026: access codes handle clipboard error, retain code on delete 500, and refresh stats on delete 200', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		accessCodeDeleteStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'clipboard', {
+				configurable: true,
+				value: {
+					writeText: () => Promise.reject(new Error('Clipboard denied')),
+				},
+			});
+		});
+
+		await page.goto('/manager/access-codes');
+		const table = page.getByRole('table');
+		await expect(table.getByText('DEMO-2026')).toBeVisible();
+		const statsCallsBefore = accessCodeStatsCalls;
+
+		// Clipboard error caught and surfaced
+		await table.getByRole('button', { name: 'Copiar clave' }).click();
+		await expect(page.getByRole('alert')).toContainText(
+			'No se pudo copiar la clave al portapapeles',
+		);
+
+		// Delete 500 retains code and shows error
+		await table.getByRole('button', { name: 'Eliminar clave de acceso' }).click();
+		await table.getByRole('button', { name: 'Confirmar eliminación' }).click();
+		await page.getByRole('button', { name: 'Cerrar notificación' }).click();
+
+		await expect(page.getByRole('alert')).toContainText(
+			'No se pudo eliminar la clave en este momento.',
+		);
+		await expect(table.getByText('DEMO-2026')).toBeVisible();
+
+		// Delete 200 removes code and refreshes stats
+		accessCodeDeleteStatusCode = 200;
+		await table.getByRole('button', { name: 'Eliminar clave de acceso' }).click();
+		await table.getByRole('button', { name: 'Confirmar eliminación' }).click();
+		await page.getByRole('button', { name: 'Cerrar notificación' }).click();
+
+		await expect.poll(() => accessCodeStatsCalls).toBeGreaterThan(statsCallsBefore);
+		await expect(table.getByText('No hay claves de registro')).toBeVisible();
 
 		await context.close();
 	});
