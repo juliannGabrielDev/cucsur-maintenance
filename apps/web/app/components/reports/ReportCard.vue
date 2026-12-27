@@ -15,7 +15,7 @@
 		STATUS_CONFIG,
 	} from '~/utils/labels';
 
-	const { userRole } = useAuthStore();
+	const authStore = useAuthStore();
 
 	const props = defineProps<{
 		reporte: any;
@@ -24,11 +24,20 @@
 
 	const categoryConfig = computed(() => getCategoryConfig(props.reporte?.category));
 
+	const isTechnicianPreview = computed(
+		() =>
+			authStore.userRole === Role.TECHNICIAN &&
+			(Boolean(props.reporte?.queuePreview) ||
+				(props.reporte?.status === ReportStatus.APPROVED &&
+					!props.reporte?.assignedToId &&
+					props.reporte?.createdById !== authStore.user?.id)),
+	);
+
 	const reportUrl = computed(() => {
 		let basePath = 'member';
-		if (userRole === Role.TECHNICIAN) basePath = 'technician';
-		if (userRole === Role.MANAGER) basePath = 'manager';
-		if (userRole === Role.DEPARTMENT_HEAD) basePath = 'head';
+		if (authStore.userRole === Role.TECHNICIAN) basePath = 'technician';
+		if (authStore.userRole === Role.MANAGER) basePath = 'manager';
+		if (authStore.userRole === Role.DEPARTMENT_HEAD) basePath = 'head';
 		return `/${basePath}/reports/${props.reporte.id}`;
 	});
 </script>
@@ -60,6 +69,13 @@
 					{{ STATUS_CONFIG[reporte.status as ReportStatus]?.label || reporte.status }}
 				</span>
 			</header>
+
+			<div v-if="isTechnicianPreview" class="report-card__preview">
+				<span class="tag report-card__preview-badge">
+					<Icon icon="ion:eye-outline" class="shrink-0 text-xs" />
+					Vista previa · Sin asignar
+				</span>
+			</div>
 
 			<div class="report-card__badges">
 				<span
@@ -133,6 +149,12 @@
 	}
 	.report-card__status {
 		@apply shrink-0 text-xs font-medium text-on-surface-variant;
+	}
+	.report-card__preview {
+		@apply flex flex-wrap items-center gap-2;
+	}
+	.report-card__preview-badge {
+		@apply bg-brutalist-yellow text-xs font-bold text-zinc-900;
 	}
 	.report-card__badges {
 		@apply flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800;
