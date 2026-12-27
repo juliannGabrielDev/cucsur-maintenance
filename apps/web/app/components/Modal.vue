@@ -4,6 +4,7 @@
 	import { computed, onUnmounted, ref, watch } from 'vue';
 
 	const isOpen = defineModel<boolean>({ default: false });
+	const titleId = useId();
 
 	const bodyRef = ref<HTMLElement | null>(null);
 	const { y: scrollY, arrivedState } = useScroll(bodyRef);
@@ -119,6 +120,9 @@
 				<div
 					class="modal-content relative flex max-h-full w-full flex-col overflow-hidden rounded-3xl bg-surface-dim shadow-2xl"
 					:class="sizeClasses"
+					role="dialog"
+					aria-modal="true"
+					:aria-labelledby="title ? titleId : undefined"
 					@click.stop
 				>
 					<!-- Header/Title (Fixed on top) -->
@@ -128,7 +132,7 @@
 						:class="{ 'shadow-[0_4px_12px_-2px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.5)]': hasTopShadow }"
 					>
 						<slot name="header">
-							<h3 v-if="title" class="font-super text-xl font-extrabold">
+							<h3 v-if="title" :id="titleId" class="font-super text-xl font-extrabold">
 								{{ title }}
 							</h3>
 						</slot>

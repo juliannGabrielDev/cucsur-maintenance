@@ -83,6 +83,15 @@
 		return status === 403;
 	});
 
+	const rejectionReason = computed(() => {
+		const history = report.value?.statusHistory;
+		if (!history || report.value?.status !== ReportStatus.REJECTED) return null;
+		const rejectedEntries = history
+			.filter((entry) => entry.status === ReportStatus.REJECTED && entry.comment?.trim())
+			.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+		return rejectedEntries[0] ?? null;
+	});
+
 	function handleBack() {
 		if (typeof window !== 'undefined' && window.history.state?.back) {
 			router.back();
@@ -959,6 +968,35 @@
 
 				<!-- Right/Center Column: Description, History -->
 				<div class="space-y-8 lg:col-span-2">
+					<!-- Rejection Reason Callout -->
+					<section
+						v-if="report.status === ReportStatus.REJECTED && rejectionReason"
+						class="rounded-2xl border-2 border-danger bg-danger/10 p-5"
+						role="note"
+						aria-label="Motivo del rechazo"
+					>
+						<h3
+							class="mb-2 flex items-center gap-2 text-sm font-bold tracking-wider text-danger uppercase"
+						>
+							<Icon
+								icon="ion:close-circle-outline"
+								width="20"
+								height="20"
+								aria-hidden="true"
+							/>
+							Motivo del rechazo
+						</h3>
+						<p class="font-sans text-sm leading-relaxed text-on-surface">
+							{{ rejectionReason.comment }}
+						</p>
+						<p
+							v-if="rejectionReason.changedBy?.name"
+							class="mt-2 text-xs text-on-surface-variant"
+						>
+							Rechazado por {{ rejectionReason.changedBy.name }}
+						</p>
+					</section>
+
 					<!-- Description Section -->
 					<p v-if="report.queuePreview" class="text-sm text-on-surface-variant">
 						Vista previa de una falla disponible por especialidad.

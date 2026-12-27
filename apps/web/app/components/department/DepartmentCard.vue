@@ -1,6 +1,8 @@
 <script setup lang="ts">
 	import { Icon } from '@iconify/vue';
+	import { useAuthStore } from '~/stores/auth';
 	import type { ApiDepartment } from '~/types/departments.types';
+	import { Role } from '~/types/domain.types';
 	import { DEPARTMENT_VISIBILITY_CONFIG } from '~/utils/labels';
 
 	const props = defineProps<{
@@ -8,6 +10,8 @@
 		to?: string;
 	}>();
 
+	const authStore = useAuthStore();
+	const isManager = computed(() => authStore.userRole === Role.MANAGER);
 	const targetUrl = computed(() => props.to || `/manager/departments/${props.department.id}`);
 </script>
 
@@ -56,12 +60,17 @@
 						class="dept-card__avatar"
 					/>
 					<div class="dept-card__head-info">
-						<nuxt-link
-							@click.stop="navigateTo(`/manager/users/${department.head.id}`)"
+						<NuxtLink
+							v-if="isManager"
+							:to="`/manager/users/${department.head.id}`"
 							class="dept-card__head-name"
+							@click.stop
 						>
 							{{ department.head.name }}
-						</nuxt-link>
+						</NuxtLink>
+						<p v-else class="dept-card__head-name-static">
+							{{ department.head.name }}
+						</p>
 						<p class="dept-card__head-email">{{ department.head.email }}</p>
 					</div>
 				</div>
@@ -136,6 +145,9 @@
 	}
 	.dept-card__head-name {
 		@apply truncate font-sans text-sm font-bold text-on-surface underline;
+	}
+	.dept-card__head-name-static {
+		@apply truncate font-sans text-sm font-bold text-on-surface;
 	}
 	.dept-card__head-email {
 		@apply truncate text-xs text-on-surface-variant;
