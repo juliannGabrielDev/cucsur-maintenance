@@ -2,11 +2,11 @@
 
 [Audit evidence](../audits/CUCSUR-UX-015.md) · [Pilot decision](../audits/CUCSUR-UX-015.md#order-and-pilot-decision) · [Queue](README.md)
 
-**Next** [CUCSUR-UX-021](CUCSUR-UX-021.md) (PR #29, #30), [CUCSUR-UX-022](CUCSUR-UX-022.md) (PR #31, #32), [CUCSUR-UX-023](CUCSUR-UX-023.md) (PR #33, #34), [CUCSUR-UX-024](CUCSUR-UX-024.md) (PR #35, #36), [CUCSUR-WEB-025](CUCSUR-WEB-025.md) (PR #37 `bad99eb`), [CUCSUR-UX-027](CUCSUR-UX-027.md) (PR #38 `3532e64`), [CUCSUR-UX-028](CUCSUR-UX-028.md) (PR #39 `e0b3b3d`, #40 `92bff8c`, #41 `cc3be80`), [CUCSUR-API-030](CUCSUR-API-030.md) (PR #42 `557f1dc`, #43 `b191f87`) and [CUCSUR-MOB-031](CUCSUR-MOB-031.md) (PR #44 `3305c73`) are merged on `origin/main` (`UX-012`, `UX-018`, `UX-025`, `UX-009`, `UX-017`, `UX-033`, `UX-035`, `UX-038` and `UX-032` stay open pending Android/iOS device QA). Active brief: [CUCSUR-WEB-041](CUCSUR-WEB-041.md) (web notifications inbox). One active outcome per contributor. This board owns live status. Keep the original audit as evidence at c58f362.
+**Next** [CUCSUR-UX-021](CUCSUR-UX-021.md) (PR #29, #30), [CUCSUR-UX-022](CUCSUR-UX-022.md) (PR #31, #32), [CUCSUR-UX-023](CUCSUR-UX-023.md) (PR #33, #34), [CUCSUR-UX-024](CUCSUR-UX-024.md) (PR #35, #36), [CUCSUR-WEB-025](CUCSUR-WEB-025.md) (PR #37 `bad99eb`), [CUCSUR-UX-027](CUCSUR-UX-027.md) (PR #38 `3532e64`), [CUCSUR-UX-028](CUCSUR-UX-028.md) (PR #39 `e0b3b3d`, #40 `92bff8c`, #41 `cc3be80`), [CUCSUR-API-030](CUCSUR-API-030.md) (PR #42 `557f1dc`, #43 `b191f87`), [CUCSUR-MOB-031](CUCSUR-MOB-031.md) (PR #44 `3305c73`) and [CUCSUR-WEB-041](CUCSUR-WEB-041.md) (PR #45 `38f68aa`) are merged on `origin/main` (`UX-012`, `UX-018`, `UX-025`, `UX-009`, `UX-017`, `UX-033`, `UX-035`, `UX-038`, `UX-032` and `UX-034` stay open pending device/live checks). [CUCSUR-PROD-016](CUCSUR-PROD-016.md) is **Done** (approved via `/grill-me`), unblocking [CUCSUR-WEB-017](CUCSUR-WEB-017.md) (`Ready`) and `CUCSUR-MOB-018`. One active outcome per contributor. This board owns live status. Keep the original audit as evidence at c58f362.
 
 | Tasks done | Findings verified | P1 verified | P2 verified | Ready | Review | Planned |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0/27 | 0/39 | 0/14 | 0/25 | 1 | 9 | 16 |
+| 1/27 | 0/39 | 0/14 | 0/25 | 1 | 10 | 15 |
 
 ## Work queue
 
@@ -14,8 +14,8 @@ Both covers web, Android and iOS. Native covers both OSs. Dependency numbers ref
 
 | Task | Priority and outcome | Findings | Target | Depends on | Status | Acceptance check | Evidence | PR / main SHA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CUCSUR-PROD-016 | Definition · Manager home | — | Both | — | Ready | Approve role actions, KPI definitions, queue sources and native boundaries for 017 and 018 | — | — |
-| CUCSUR-WEB-017 | P1 · Manager dashboard | UX-003 | Web | 016 | Planned | PROD-016 defines metrics and scope first. Verify nonempty, empty, filtered and unavailable counts against authorized queues | — | — |
+| [CUCSUR-PROD-016](CUCSUR-PROD-016.md) | Definition · Manager home | — | Both | — | Done | Approve role actions, KPI definitions, queue sources and native boundaries for 017 and 018 | Approved via `/grill-me` | — |
+| [CUCSUR-WEB-017](CUCSUR-WEB-017.md) | P1 · Manager dashboard | UX-003 | Web | 016 | Ready | PROD-016 defines metrics and scope first. Verify nonempty, empty, filtered and unavailable counts against authorized queues | Unblocked by `CUCSUR-PROD-016` | — |
 | CUCSUR-MOB-018 | P1 provisional · Manager start | UX-004 | Native | 016 | Planned | After PROD-016, test alternate tabs and direct access to daily work on both OSs before confirming severity | — | — |
 | CUCSUR-DS-019 | Definition · Form feedback | — | Both | — | Planned | Approve timing, focus, announcements and field versus form examples in both design guides for 020 and 034 | — | — |
 | CUCSUR-UX-020 | P2 · Authentication | UX-001, UX-002 | Both | 019 | Planned | After DS-019, test neutral first input, blur, first invalid focus, cleared rejection, accessible retry and remembered email | — | — |
@@ -39,7 +39,7 @@ Both covers web, Android and iOS. Native covers both OSs. Dependency numbers ref
 | CUCSUR-UX-038 | P2 · Manager controls | UX-026, UX-027 | Both | 023 | Planned | After 023, test accessible dialogs, failed loads, reopen validation and labeled priority changes with refreshed charts and terminal guards | — | — |
 | CUCSUR-UX-039 | P2 · Technician work | UX-028, UX-029 | Both | 022 | Planned | After 022, test work-log reset, validation and Spanish copy. Find reopened jobs and reasons with accurate active search | — | — |
 | CUCSUR-WEB-040 | P2 · Exports and codes | UX-031 | Web | — | Planned | Preserve date filters, explain export errors and make import and code actions discoverable | — | — |
-| [CUCSUR-WEB-041](CUCSUR-WEB-041.md) | P2 · Web inbox | UX-034 | Web | 030 | Active | After 030, distinguish failure from empty and operate actions by touch and keyboard with visible retry | Branch `feat/cucsur-web-041-web-inbox` | — |
+| [CUCSUR-WEB-041](CUCSUR-WEB-041.md) | P2 · Web inbox | UX-034 | Web | 030 | Review (merged, live checks open) | After 030, distinguish failure from empty and operate actions by touch and keyboard with visible retry | PR #45 (`38f68aa`); build exit 0, Playwright 13/13; live Socket/Push checks pending | PR #45 (`38f68aa`) |
 | CUCSUR-DS-042 | P2 · Accessible structure | UX-037 | Both | — | Planned | Check language, landmarks, skip navigation, focus return, dialog names, motion settings and native announcements across consumers | — | — |
 
 ## Updating the board
@@ -72,3 +72,5 @@ Follow the [project handoff](../DEVELOPMENT_STANDARDS.md#task-handoff). Link eac
 | CUCSUR-API-030 / UX-038 | Agent on `feat/cucsur-api-030-handoff-notifications` (from `cc3be80`) | API (Linux, Postgres 16) | Jest 14/14 suites (127/127 passed), `nest build` exit 0, 19/19 migrations, `test:e2e` 17/17 passed (0 failed). Implemented approved recipient matrix with self-notification suppression and omitted `reportId` on displaced technician. | PR #42 / `557f1dc` | API slice merged · client slice below |
 | CUCSUR-API-030 / UX-038 | Agent on `fix/cucsur-api-030-reassigned-403-recovery` (from `557f1dc`) | Web + Mobile (Linux) | Web build exit 0, Playwright 12/12 (14.6s); mobile `tsc --noEmit` exit 0, unit tests 23/23. Android/iOS device QA pending. | PR #43 / `b191f87` | Merged · `UX-038` stays open until Android/iOS checks pass |
 | CUCSUR-MOB-031 / UX-032 | Agent on `feat/cucsur-mob-031-native-inbox` (from `b191f87`) | Mobile (Linux) | `tsc --noEmit` (0 errors); `node --test` (27/27 passed). Shared inbox across 4 roles, `ErrorState` retry, web-aligned `NotificationCard`, `DELETE /notifications/all`. Android/iOS device QA pending. | PR #44 / `3305c73` | Merged · `UX-032` stays open until Android/iOS checks pass |
+| CUCSUR-WEB-041 / UX-034 | Agent on `feat/cucsur-web-041-web-inbox` (from `3305c73`) | Web (Linux) | Web build exit 0, Playwright 13/13 (16.4s) covering HTTP 500 `ErrorState` + retry, unread badge, `"Aviso del sistema"`, visible card buttons, and toast on failed mutation. `sw.ts` push URL cleanup deferred. | PR #45 / `38f68aa` | Merged · `UX-034` stays open pending live Socket/Push checks |
+| CUCSUR-PROD-016 / — | Maintainer (`/grill-me`) | Docs | Approved KPIs, `sede`/`period` stats API extension, `"Requiere tu atención"` list (top 5), quick actions, and mobile admin pilot boundary. | Docs update pending commit | Done · unblocks `CUCSUR-WEB-017` and `CUCSUR-MOB-018` |
