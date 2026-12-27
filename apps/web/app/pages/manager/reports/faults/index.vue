@@ -19,6 +19,7 @@
 		STATUS_CONFIG,
 		STATUS_LABELS,
 	} from '~/utils/labels';
+	import { formatStatusFilterLabel, PERIOD_LABELS } from '~/utils/manager-dashboard';
 
 	definePageMeta({
 		layout: 'manager',
@@ -37,6 +38,7 @@
 	const sedeFilter = ref((route.query.sede as string) || 'all');
 	const priorityFilter = ref((route.query.priority as string) || 'all');
 	const impactFilter = ref((route.query.impact as string) || 'all');
+	const periodFilter = ref((route.query.period as string) || '');
 	const startDateFilter = ref((route.query.startDate as string) || '');
 	const endDateFilter = ref((route.query.endDate as string) || '');
 
@@ -49,6 +51,12 @@
 		}, 500);
 	});
 
+	watch([startDateFilter, endDateFilter], ([start, end]) => {
+		if ((start || end) && periodFilter.value) {
+			periodFilter.value = '';
+		}
+	});
+
 	watch(
 		[
 			statusFilter,
@@ -56,6 +64,7 @@
 			sedeFilter,
 			priorityFilter,
 			impactFilter,
+			periodFilter,
 			startDateFilter,
 			endDateFilter,
 		],
@@ -73,6 +82,7 @@
 			sedeFilter,
 			priorityFilter,
 			impactFilter,
+			periodFilter,
 			startDateFilter,
 			endDateFilter,
 		],
@@ -85,6 +95,7 @@
 			if (sedeFilter.value !== 'all') query.sede = sedeFilter.value;
 			if (priorityFilter.value !== 'all') query.priority = priorityFilter.value;
 			if (impactFilter.value !== 'all') query.impact = impactFilter.value;
+			if (periodFilter.value) query.period = periodFilter.value;
 			if (startDateFilter.value) query.startDate = startDateFilter.value;
 			if (endDateFilter.value) query.endDate = endDateFilter.value;
 
@@ -97,6 +108,7 @@
 				(query.sede ?? 'all') === (current.sede ?? 'all') &&
 				(query.priority ?? 'all') === (current.priority ?? 'all') &&
 				(query.impact ?? 'all') === (current.impact ?? 'all') &&
+				(query.period ?? '') === (current.period ?? '') &&
 				(query.startDate ?? '') === (current.startDate ?? '') &&
 				(query.endDate ?? '') === (current.endDate ?? '');
 
@@ -133,6 +145,9 @@
 			const qImpact = (newQuery.impact as string) || 'all';
 			if (impactFilter.value !== qImpact) impactFilter.value = qImpact;
 
+			const qPeriod = (newQuery.period as string) || '';
+			if (periodFilter.value !== qPeriod) periodFilter.value = qPeriod;
+
 			const qStart = (newQuery.startDate as string) || '';
 			if (startDateFilter.value !== qStart) startDateFilter.value = qStart;
 
@@ -162,8 +177,9 @@
 					sede: sedeFilter.value === 'all' ? undefined : sedeFilter.value,
 					priority: priorityFilter.value === 'all' ? undefined : priorityFilter.value,
 					impact: impactFilter.value === 'all' ? undefined : impactFilter.value,
-					startDate: startDateFilter.value || undefined,
-					endDate: endDateFilter.value || undefined,
+					period: periodFilter.value || undefined,
+					startDate: periodFilter.value ? undefined : startDateFilter.value || undefined,
+					endDate: periodFilter.value ? undefined : endDateFilter.value || undefined,
 				},
 			}),
 		{
@@ -175,6 +191,7 @@
 				sedeFilter,
 				priorityFilter,
 				impactFilter,
+				periodFilter,
 				startDateFilter,
 				endDateFilter,
 			],
@@ -195,6 +212,7 @@
 			sedeFilter.value !== 'all' ||
 			priorityFilter.value !== 'all' ||
 			impactFilter.value !== 'all' ||
+			periodFilter.value !== '' ||
 			startDateFilter.value !== '' ||
 			endDateFilter.value !== ''
 		);
@@ -209,6 +227,7 @@
 		sedeFilter.value = 'all';
 		priorityFilter.value = 'all';
 		impactFilter.value = 'all';
+		periodFilter.value = '';
 		startDateFilter.value = '';
 		endDateFilter.value = '';
 	}
@@ -563,7 +582,7 @@
 						class="report-status-badge text-sm font-semibold"
 						:class="statusConfig[statusFilter as ReportStatus]?.class"
 					>
-						{{ statusConfig[statusFilter as ReportStatus]?.label || statusFilter }}
+						{{ formatStatusFilterLabel(statusFilter) }}
 						<button @click="statusFilter = 'all'" class="flex items-center">
 							<Icon icon="ion:close-circle" />
 						</button>
@@ -600,6 +619,17 @@
 					</span>
 				</template>
 
+				<!-- Period filter description -->
+				<template v-if="periodFilter">
+					<span>del periodo</span>
+					<span class="tag">
+						{{ PERIOD_LABELS[periodFilter as keyof typeof PERIOD_LABELS] || periodFilter }}
+						<button @click="periodFilter = ''" class="ml-1 flex items-center">
+							<Icon icon="ion:close-circle" />
+						</button>
+					</span>
+				</template>
+
 				<!-- Date filters description -->
 				<template v-if="startDateFilter">
 					<span>desde el</span>
@@ -624,7 +654,7 @@
 
 			<!-- Clear Filters Button -->
 			<button v-if="hasActiveFilters" @click="clearAllFilters" class="btn px-3 py-1 text-sm">
-				<Icon icon="ion:trash-outline" />
+				<Icon icon="ion:close-circle" />
 				Limpiar
 			</button>
 

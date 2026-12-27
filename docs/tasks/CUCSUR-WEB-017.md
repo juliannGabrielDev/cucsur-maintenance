@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Backend API (`cucsur-api`) for slice 1; web engineering (`cucsur-web`) for slice 2.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` for API slice; web slice pending).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — API slice merged in PR #48 `48d40aa`; web slice verified locally).
 - Priority and reason — P1 (`UX-003`). `/manager` currently shows 4 hardcoded `"0"` KPIs, unwired/unlabeled filter controls, and zero API calls.
 
 ## Related audit findings
@@ -44,9 +44,9 @@
 ## Acceptance criteria
 
 - [x] Given `sede` and/or `period` are passed to `GET /reports/faults/stats` or `/services/stats`, then counts match the filtered `GET /reports/list` results.
-- [ ] Given Manager opens `/manager`, then `Todos / Fallas / Servicios` defaults to `Todos` and all 4 KPIs reflect real API counts.
-- [ ] Given Manager changes `Sede` or `Periodo`, then KPIs and `"Requiere tu atención"` refresh and KPI links preserve active filters.
-- [ ] Given stats or list requests fail with HTTP 500, then `ErrorState` with `Reintentar` is shown instead of `"0"` KPIs.
+- [x] Given Manager opens `/manager`, then `Todos / Fallas / Servicios` defaults to `Todos` and all 4 KPIs reflect real API counts.
+- [x] Given Manager changes `Sede` or `Periodo`, then KPIs and `"Requiere tu atención"` refresh and KPI links preserve active filters.
+- [x] Given stats or list requests fail with HTTP 500, then `ErrorState` with `Reintentar` is shown instead of `"0"` KPIs.
 
 ## Regression tests
 
@@ -57,5 +57,5 @@
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| API | `7c9a4f0` (`feat/cucsur-web-017-stats-filters`) | `pnpm --filter reportes-backend test` & `pnpm --filter reportes-backend build` | 15/15 suites (142/142 passed, incl. `reports.stats.spec.ts` covering DTO validation, controller delegation, `findAll` parity, `avgResolutionTime` period vs 30d window, and role scopes); `nest build` exit 0. Live PostgreSQL E2E not rerun for this unit-tested slice. | Pending PR |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| API | `7c9a4f0` (`feat/cucsur-web-017-stats-filters`) | `pnpm --filter reportes-backend test` & `pnpm --filter reportes-backend build` | 15/15 suites (142/142 passed, incl. `reports.stats.spec.ts`); `nest build` exit 0. Live PostgreSQL E2E not rerun. | PR #48 (`48d40aa`) |
+| Web | `48d40aa` (`feat/cucsur-web-017-manager-dashboard`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` & `pnpm --filter reportes-web exec playwright test` | Nuxt build exit 0; Playwright **27/27 passed** covering combined `Todos` KPIs, scope switch, floating `Sede`/`Periodo` dock + `Limpiar`, 2-column mobile KPI grid, top-5 attention ranking, KPI queue filter preservation (`period` + `sede` + `status`), and HTTP 500 `ErrorState` + retry. Live API integration pending. | Pending PR |

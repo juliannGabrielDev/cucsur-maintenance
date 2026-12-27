@@ -935,7 +935,7 @@
 				@click="clearAllReportsFilters"
 				class="btn mb-4 px-3 py-1 text-sm"
 			>
-				<Icon icon="ion:trash-outline" />
+				<Icon icon="ion:close-circle" />
 				Limpiar
 			</button>
 
@@ -1445,7 +1445,7 @@
 				@click="clearAllMembersFilters"
 				class="btn mb-4 px-3 py-1 text-sm"
 			>
-				<Icon icon="ion:trash-outline" />
+				<Icon icon="ion:close-circle" />
 				Limpiar
 			</button>
 

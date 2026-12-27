@@ -315,7 +315,16 @@ Branch `feat/cucsur-web-017-stats-filters` from `7c9a4f0`. Added `apps/api/src/m
 Verified on Linux:
 - `pnpm --filter reportes-backend test`: **15/15 suites, 142/142 passed** (including 15 new tests in `reports.stats.spec.ts`).
 - `pnpm --filter reportes-backend build`: **exit 0**.
-- Live PostgreSQL E2E and web `/manager` dashboard (Slice 2) remain pending. `UX-003` stays open.
+- Merged into `origin/main` at `48d40aa` (PR #48).
+
+### CUCSUR-WEB-017 · Web manager dashboard (Slice 2)
+
+Branch `feat/cucsur-web-017-manager-dashboard` from `48d40aa`. Replaced static `apps/web/app/pages/manager/index.vue` with the Soft Neo-Brutalist Manager dashboard (`apps/web/DESIGN.md`): `Todos / Fallas / Servicios` scope switcher (default `Todos`), normalized floating bottom filter dock (`bg-surface-container rounded-3xl shadow-medium`) with accessible `Sede` and `Periodo` selects and consistent `Limpiar` button (`ion:close-circle`, also normalized across all table filter bars replacing `ion:trash-outline`), 4 clickable `StatCard` KPIs (`Por asignar`, `En atención`, `Por verificar`, `Pendientes de jefe`) in a 2-column mobile grid (`grid-cols-2 md:grid-cols-3 lg:grid-cols-4`) linking to filtered queues preserving `status`, `sede`, and `period`, 2 secondary metrics (`Escalados por SLA`, weighted `Tiempo promedio de resolución`), compact top-5 `"Requiere tu atención"` list ranked by SLA overdue / priority / oldest first, and `ErrorState` recovery on HTTP 500 instead of false `"0"` KPIs (redundant `Fallas`/`Servicios` header links and non-priority `Nuevo reporte` CTA removed). Updated `StatCard.vue` (optional `to` and `caption`), `apps/web/app/utils/manager-dashboard.ts`, and `/manager/reports/{faults,services}/index.vue` to accept and display `period` and multi-status query params. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 2 `CUCSUR-WEB-017` Playwright tests. Prepared successor brief `docs/tasks/CUCSUR-MOB-018.md` (`Ready`, not started).
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test`: **27/27 passed (22.3s)**.
+- Live API integration check remains open; `UX-003` stays in `Review` pending integration and live verification.
 
 ## Release blockers
 
