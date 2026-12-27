@@ -232,19 +232,25 @@
 		endDateFilter.value = '';
 	}
 
+	const { showToast } = useToast();
 	const priorityLoading = ref(false);
 
-	async function updateReportPriority(reportId: string, priority: string) {
-		if (priorityLoading.value) return;
+	const isTerminalStatus = (status: ReportStatus) =>
+		[ReportStatus.CLOSED, ReportStatus.CANCELLED, ReportStatus.REJECTED].includes(status);
+
+	async function updateReportPriority(reportId: string, priority: string, status: ReportStatus) {
+		if (priorityLoading.value || isTerminalStatus(status)) return;
 		priorityLoading.value = true;
 		try {
 			await $api(`/reports/${reportId}/priority`, {
 				method: 'PATCH',
 				body: { priority },
 			});
+			await refreshNuxtData('manager-faults-stats');
+			showToast('Prioridad actualizada correctamente.');
 		} catch (err: any) {
 			console.error(err);
-			alert(err.data?.message || 'Error al cambiar la prioridad');
+			showToast(err.data?.message || 'Error al cambiar la prioridad.');
 			await refreshNuxtData('manager-faults');
 		} finally {
 			priorityLoading.value = false;
@@ -856,10 +862,11 @@
 							<td @click.stop>
 								<select
 									v-model="reporte.priority"
-									@change="updateReportPriority(reporte.id, reporte.priority)"
-									:disabled="priorityLoading"
-									name="priority"
-									id="priority"
+									@change="updateReportPriority(reporte.id, reporte.priority, reporte.status)"
+									:disabled="priorityLoading || isTerminalStatus(reporte.status)"
+									:name="`priority-${reporte.id}`"
+									:id="`priority-${reporte.id}`"
+									:aria-label="`Prioridad de ${reporte.subject}`"
 									class="select py-2 text-sm font-bold"
 								>
 									<option
