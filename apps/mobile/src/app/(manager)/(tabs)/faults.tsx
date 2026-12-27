@@ -14,7 +14,7 @@ import ReportCard, {
 	ReportCardListSkeleton,
 } from '@/components/reports/report-card';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
-import { rounded } from '@/constants/theme';
+import { brand, rounded } from '@/constants/theme';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
 import { useFaultsStats } from '@/hooks/use-stats';
@@ -36,7 +36,16 @@ import {
 	PRIORITY_LABELS,
 	STATUS_CONFIG,
 } from '@/utils/labels';
-import { useState } from 'react';
+import {
+	IN_ATTENTION_STATUS_PARAM,
+	MANAGER_HOME_PERIOD_LABELS,
+	type ManagerHomePeriod,
+	parseManagerTabPeriodParam,
+	parseManagerTabSedeParam,
+	parseManagerTabStatusParam,
+} from '@/utils/manager-home';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -51,18 +60,25 @@ export default function ManagerFaults() {
 	// ==========================================
 	// fetch set up
 	// ==========================================
+	const params = useLocalSearchParams<{
+		status?: string;
+		sede?: string;
+		period?: string;
+		t?: string;
+	}>();
+
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState('');
 	const debouncedSearch = useDebounce(search, 500);
 
 	const [selectedStatus, setSelectedStatus] = useState<
-		ReportStatus | undefined
-	>(undefined);
+		ReportStatus | typeof IN_ATTENTION_STATUS_PARAM | undefined
+	>(() => parseManagerTabStatusParam(params.status) as any);
 	const [selectedCategory, setSelectedCategory] = useState<
 		FaultCategory | undefined
 	>(undefined);
 	const [selectedSede, setSelectedSede] = useState<Campus | undefined>(
-		undefined,
+		() => parseManagerTabSedeParam(params.sede) as Campus | undefined,
 	);
 	const [selectedPriority, setSelectedPriority] = useState<
 		Priority | undefined
@@ -70,6 +86,26 @@ export default function ManagerFaults() {
 	const [selectedImpact, setSelectedImpact] = useState<
 		ImpactLevel | undefined
 	>(undefined);
+	const [selectedPeriod, setSelectedPeriod] = useState<
+		Exclude<ManagerHomePeriod, ''> | undefined
+	>(() => parseManagerTabPeriodParam(params.period));
+
+	useEffect(() => {
+		if (!params.t && !params.status && !params.sede && !params.period) {
+			return;
+		}
+		setSelectedStatus(
+			parseManagerTabStatusParam(params.status) as
+				| ReportStatus
+				| typeof IN_ATTENTION_STATUS_PARAM
+				| undefined,
+		);
+		setSelectedSede(
+			parseManagerTabSedeParam(params.sede) as Campus | undefined,
+		);
+		setSelectedPeriod(parseManagerTabPeriodParam(params.period));
+		setPage(1);
+	}, [params.status, params.sede, params.period, params.t]);
 
 	// ==========================================
 	// handlers
@@ -115,17 +151,38 @@ export default function ManagerFaults() {
 		setSelectedSede(undefined);
 		setSelectedPriority(undefined);
 		setSelectedImpact(undefined);
+		setSelectedPeriod(undefined);
 		setPage(1);
 	}
 
 	const activeFilters: ActiveFilterItem[] = (
 		[
-			selectedStatus !== undefined && {
-				key: 'status',
-				label: STATUS_CONFIG[selectedStatus].label,
-				color: STATUS_CONFIG[selectedStatus].color,
-				textColor: STATUS_CONFIG[selectedStatus].textColor,
-				onRemove: () => handleStatusFilter(selectedStatus),
+			selectedStatus !== undefined &&
+				(selectedStatus === IN_ATTENTION_STATUS_PARAM
+					? {
+							key: 'status',
+							label: 'En atención',
+							color: brand.brutalistPurple,
+							textColor: '#ffffff',
+							onRemove: () => {
+								setSelectedStatus(undefined);
+								setPage(1);
+							},
+						}
+					: {
+							key: 'status',
+							label: STATUS_CONFIG[selectedStatus].label,
+							color: STATUS_CONFIG[selectedStatus].color,
+							textColor: STATUS_CONFIG[selectedStatus].textColor,
+							onRemove: () => handleStatusFilter(selectedStatus),
+						}),
+			selectedPeriod !== undefined && {
+				key: 'period',
+				label: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
+				onRemove: () => {
+					setSelectedPeriod(undefined);
+					setPage(1);
+				},
 			},
 			selectedCategory !== undefined && {
 				key: 'category',
@@ -174,6 +231,7 @@ export default function ManagerFaults() {
 		sede: selectedSede,
 		priority: selectedPriority,
 		impact: selectedImpact,
+		period: selectedPeriod,
 	});
 
 	const reports = data?.data ?? [];

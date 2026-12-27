@@ -323,8 +323,17 @@ Branch `feat/cucsur-web-017-manager-dashboard` from `48d40aa`. Replaced static `
 
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
-- `pnpm --filter reportes-web exec playwright test`: **27/27 passed (22.3s)**.
-- Live API integration check remains open; `UX-003` stays in `Review` pending integration and live verification.
+- `pnpm --filter reportes-web exec playwright test`: **27/27 passed (20.0s)**.
+- Merged into `origin/main` at `334d1f2` (PR #49). Live API integration check remains open; `UX-003` stays in `Review`.
+
+## CUCSUR-MOB-018 · Mobile Manager home dashboard
+
+Branch `feat/cucsur-mob-018-manager-home` from `334d1f2`. Replaced the greeting-only `apps/mobile/src/app/(manager)/(tabs)/index.tsx` with the approved Manager Home dashboard (`CUCSUR-PROD-016`): avatar + personalized greeting, `Todos / Fallas / Servicios` `TabSwitcher` (default `Todos`), `FilterDrawerBar` for `Periodo` (`7d`, `1m`, `6m`, `1y`) and `Sede`, 4 tappable `StatCard` KPIs (`Por asignar`, `En atención`, `Por verificar`, `Pend. de jefe`) with haptic feedback navigating to pre-filtered `faults`/`services` tabs, 2 secondary metrics (`Escalados SLA`, weighted `Resolución`), compact top-5 `"Requiere tu atención"` list ranked by SLA overdue / priority / oldest first, pull-to-refresh (`Promise.allSettled`), and `ErrorState` recovery (never rendering false `"0"` KPIs or empty queues on failure). Extended `useFaultsStats`/`useServicesStats` with optional `{ departmentId, sede, period, enabled }`, extended `useListReports` with `limit`/`period`, added tappable `onPress`/`caption` support to `StatCard` without nesting `<Box>`, wired search-param pre-filters (`status`, `sede`, `period`, including `ASSIGNED,IN_PROGRESS`) into `(manager)/(tabs)/faults.tsx` and `services.tsx`, and added `apps/mobile/src/utils/manager-home.ts` + `apps/mobile/tests/manager-home.test.mjs`. Prepared successor brief `docs/tasks/CUCSUR-UX-026.md` (`Ready`, not started).
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **32/32 passed** (including 5 new tests in `tests/manager-home.test.mjs`).
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-004`.
 
 ## Release blockers
 
