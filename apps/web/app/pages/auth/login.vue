@@ -5,11 +5,13 @@
 	import { loginSchema } from '~/schemas/auth.zod';
 	import { Role } from '~/types/domain.types';
 	import type { ApiUser } from '~/types/users.types';
+	import { getSafeRedirectTarget } from '~/utils/auth-redirect';
 
 	definePageMeta({ layout: 'auth' });
 	useHead({ title: 'Inicia sesión' });
 
 	const authStore = useAuthStore();
+	const route = useRoute();
 	const { $api } = useNuxtApp();
 
 	const showPassword = ref(false);
@@ -61,7 +63,10 @@
 				localStorage.removeItem('remembered_email');
 			}
 
-			const targetRoute = `/${ROLE_ROUTE_MAP[data.user.role as Role] || 'member'}`;
+			const targetRoute = getSafeRedirectTarget(
+				route.query.redirect,
+				data.user.role as Role,
+			);
 			await navigateTo(targetRoute);
 		} catch (err: any) {
 			console.error('Error en intento de acceso:', err);

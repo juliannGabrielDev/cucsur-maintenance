@@ -36,16 +36,26 @@
 							</nuxt-link>
 						</li>
 						<li>
-							<a href="#" class="footer__link">
+							<span
+								class="footer__link footer__link--disabled"
+								aria-disabled="true"
+								title="Próximamente"
+							>
 								<Icon icon="ion:document-text-outline" />
 								<span>Documentación</span>
-							</a>
+								<span class="footer__soon">Próximamente</span>
+							</span>
 						</li>
 						<li>
-							<a href="#" class="footer__link">
+							<span
+								class="footer__link footer__link--disabled"
+								aria-disabled="true"
+								title="Próximamente"
+							>
 								<Icon icon="ion:code-slash-outline" />
 								<span>Código Fuente</span>
-							</a>
+								<span class="footer__soon">Próximamente</span>
+							</span>
 						</li>
 					</ul>
 				</article>
@@ -54,22 +64,37 @@
 					<h3 class="footer__column-title">Descargas</h3>
 					<ul class="footer__column-list">
 						<li>
-							<a href="#" class="footer__link">
+							<span
+								class="footer__link footer__link--disabled"
+								aria-disabled="true"
+								title="Próximamente"
+							>
 								<Icon icon="ion:globe-outline" />
 								<span>Aplicación Web</span>
-							</a>
+								<span class="footer__soon">Próximamente</span>
+							</span>
 						</li>
 						<li>
-							<a href="#" class="footer__link">
+							<span
+								class="footer__link footer__link--disabled"
+								aria-disabled="true"
+								title="Próximamente"
+							>
 								<Icon icon="ion:logo-android" />
 								<span>Android</span>
-							</a>
+								<span class="footer__soon">Próximamente</span>
+							</span>
 						</li>
 						<li>
-							<a href="#" class="footer__link">
+							<span
+								class="footer__link footer__link--disabled"
+								aria-disabled="true"
+								title="Próximamente"
+							>
 								<Icon icon="ion:logo-apple" />
 								<span>iOS</span>
-							</a>
+								<span class="footer__soon">Próximamente</span>
+							</span>
 						</li>
 					</ul>
 				</article>
@@ -110,10 +135,15 @@
 					<h3 class="footer__column-title">Soporte</h3>
 					<ul class="footer__column-list">
 						<li>
-							<a href="#" class="footer__link">
+							<span
+								class="footer__link footer__link--disabled"
+								aria-disabled="true"
+								title="Próximamente"
+							>
 								<Icon icon="ion:book-outline" />
 								<span>Guía del Usuario</span>
-							</a>
+								<span class="footer__soon">Próximamente</span>
+							</span>
 						</li>
 					</ul>
 				</article>
@@ -162,6 +192,12 @@
 	}
 	.footer__link {
 		@apply flex items-center gap-2 text-sm font-medium text-on-surface-variant decoration-2 underline-offset-2 transition-colors duration-150 hover:text-on-surface hover:underline;
+	}
+	.footer__link--disabled {
+		@apply cursor-not-allowed opacity-60 hover:text-on-surface-variant hover:no-underline;
+	}
+	.footer__soon {
+		@apply rounded-md border border-outline/20 bg-surface-container-high px-1.5 py-0.5 text-[10px] font-bold uppercase;
 	}
 	.footer__bottom {
 		@apply mt-8 flex items-center justify-between border-t-2 border-on-surface/10 pt-6;

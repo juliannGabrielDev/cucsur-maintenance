@@ -515,7 +515,7 @@
 					"
 					:action-label="hasActiveFilters ? 'Limpiar filtros' : 'Solicitar un servicio'"
 					@action="
-						hasActiveFilters ? clearAllFilters() : navigateTo('/member/new-service')
+						hasActiveFilters ? clearAllFilters() : navigateTo('/member/reports/new-service')
 					"
 				/>
 				<ReportCard v-for="reporte in reports" :key="reporte.id" :reporte="reporte" />
@@ -802,7 +802,7 @@
 									@action="
 										hasActiveFilters
 											? clearAllFilters()
-											: navigateTo('/member/new-service')
+											: navigateTo('/member/reports/new-service')
 									"
 								/>
 							</td>

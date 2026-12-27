@@ -351,7 +351,15 @@ Branch `fix/cucsur-ux-026-mobile-admin-recovery` from `e0de92b`. Added `ErrorSta
 Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **32/32 passed**.
-- Android/iOS physical device/emulator dark-mode QA remains open before closing `UX-022` and `UX-030`.
+- Merged into `origin/main` at `4d0ff06` (PR #52). Manual Android QA verified; iOS QA remains open before closing `UX-022` and `UX-030`.
+
+## CUCSUR-UX-032 · Web navigation, empty-state shortcuts and return route
+
+Branch `fix/cucsur-ux-032-web-navigation` from `4d0ff06`. Updated `apps/web/app/pages/member/index.vue` empty-state service CTAs to `/member/reports/new-service`. Added `apps/web/app/utils/auth-redirect.ts` and wired `auth.global.ts` + `login.vue` to preserve safe internal `redirect` URLs across login while rejecting external, protocol-relative, auth-loop, or disallowed paths. Updated `apps/web/app/components/layout/AppNavbar.vue` mobile drawer with `aria-expanded`, `aria-controls`, `role="dialog"`, `aria-modal`, keyboard focus trap, `Escape` dismissal with focus return, and route-change dismissal. Disabled the 6 placeholder `#` links in `apps/web/app/components/Footer.vue` (`aria-disabled="true"` + `Próximamente`) while keeping `Créditos` and contact links working. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 3 `CUCSUR-UX-032` tests. Prepared successor brief `docs/tasks/CUCSUR-UX-033.md` (`Ready`, not started).
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts`: **21/21 passed (24.9s)**.
 
 ## Release blockers
 

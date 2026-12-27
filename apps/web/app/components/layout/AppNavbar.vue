@@ -9,8 +9,84 @@
 	}>();
 
 	const colorMode = useColorMode();
+	const route = useRoute();
 
 	const mobileMenuOpen = ref(false);
+	const mobileMenuButtonRef = ref<HTMLButtonElement | null>(null);
+	const mobileMenuRef = ref<HTMLElement | null>(null);
+
+	function getDrawerFocusableElements(): HTMLElement[] {
+		const elements: HTMLElement[] = [];
+		if (mobileMenuButtonRef.value) {
+			elements.push(mobileMenuButtonRef.value);
+		}
+		if (mobileMenuRef.value) {
+			const nodes = mobileMenuRef.value.querySelectorAll<HTMLElement>(
+				'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+			);
+			elements.push(...Array.from(nodes));
+		}
+		return elements;
+	}
+
+	function closeMobileMenu(restoreFocus = false) {
+		if (!mobileMenuOpen.value) return;
+		mobileMenuOpen.value = false;
+		if (restoreFocus) {
+			nextTick(() => mobileMenuButtonRef.value?.focus());
+		}
+	}
+
+	function handleDrawerKeydown(event: KeyboardEvent) {
+		if (!mobileMenuOpen.value) return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			closeMobileMenu(true);
+			return;
+		}
+		if (event.key === 'Tab') {
+			const focusable = getDrawerFocusableElements();
+			if (focusable.length === 0) return;
+			const first = focusable[0]!;
+			const last = focusable[focusable.length - 1]!;
+			const active = document.activeElement as HTMLElement | null;
+
+			if (!active || !focusable.includes(active)) {
+				event.preventDefault();
+				first.focus();
+			} else if (event.shiftKey && active === first) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && active === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		}
+	}
+
+	watch(mobileMenuOpen, (open) => {
+		if (typeof window === 'undefined') return;
+		if (open) {
+			window.addEventListener('keydown', handleDrawerKeydown);
+			nextTick(() => {
+				const firstLink = mobileMenuRef.value?.querySelector<HTMLElement>(
+					'a[href], button:not([disabled])',
+				);
+				firstLink?.focus();
+			});
+		} else {
+			window.removeEventListener('keydown', handleDrawerKeydown);
+		}
+	});
+
+	watch(
+		() => route.fullPath,
+		() => {
+			if (mobileMenuOpen.value) {
+				closeMobileMenu(false);
+			}
+		},
+	);
 
 	const settingsOpen = ref(false);
 	const settingsRef = ref<HTMLElement | null>(null);
@@ -59,7 +135,12 @@
 		}
 	});
 
-	onUnmounted(() => clearTimeout(restoreTimer));
+	onUnmounted(() => {
+		clearTimeout(restoreTimer);
+		if (typeof window !== 'undefined') {
+			window.removeEventListener('keydown', handleDrawerKeydown);
+		}
+	});
 
 	const confirmingLogout = ref(false);
 
@@ -128,7 +209,14 @@
 					/>
 					<span class="sr-only">CUCSur Sistema de Reportes de Mantenimiento</span>
 				</NuxtLink>
-				<button @click="mobileMenuOpen = !mobileMenuOpen" class="navbar__mobile-menu-button">
+				<button
+					ref="mobileMenuButtonRef"
+					type="button"
+					:aria-expanded="mobileMenuOpen"
+					aria-controls="mobile-navigation-drawer"
+					@click="mobileMenuOpen = !mobileMenuOpen"
+					class="navbar__mobile-menu-button"
+				>
 					<Icon
 						v-if="mobileMenuOpen"
 						icon="ion:close"
@@ -224,9 +312,17 @@
 		leave-active-class="transition-transform duration-200 ease-in"
 		leave-to-class="-translate-x-full"
 	>
-		<div v-if="mobileMenuOpen" class="mobile-menu">
+		<div
+			v-if="mobileMenuOpen"
+			id="mobile-navigation-drawer"
+			ref="mobileMenuRef"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Menú de navegación"
+			class="mobile-menu"
+		>
 			<nav>
-				<ul class="mobile-menu__links" @click="mobileMenuOpen = false">
+				<ul class="mobile-menu__links" @click="closeMobileMenu(false)">
 					<slot />
 				</ul>
 			</nav>
