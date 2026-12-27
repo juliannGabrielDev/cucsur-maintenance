@@ -9,6 +9,7 @@
 		STATUS_CONFIG,
 		STATUS_LABELS,
 	} from '~/utils/labels';
+	import { formatStatusFilterLabel, PERIOD_LABELS } from '~/utils/manager-dashboard';
 
 	definePageMeta({
 		layout: 'manager',
@@ -25,6 +26,7 @@
 	const statusFilter = ref((route.query.status as string) || 'all');
 	const categoryFilter = ref((route.query.category as string) || 'all');
 	const sedeFilter = ref((route.query.sede as string) || 'all');
+	const periodFilter = ref((route.query.period as string) || '');
 	const startDateFilter = ref((route.query.startDate as string) || '');
 	const endDateFilter = ref((route.query.endDate as string) || '');
 
@@ -37,12 +39,30 @@
 		}, 500);
 	});
 
-	watch([statusFilter, categoryFilter, sedeFilter, startDateFilter, endDateFilter], () => {
-		page.value = 1;
+	watch([startDateFilter, endDateFilter], ([start, end]) => {
+		if ((start || end) && periodFilter.value) {
+			periodFilter.value = '';
+		}
 	});
 
 	watch(
-		[page, search, statusFilter, categoryFilter, sedeFilter, startDateFilter, endDateFilter],
+		[statusFilter, categoryFilter, sedeFilter, periodFilter, startDateFilter, endDateFilter],
+		() => {
+			page.value = 1;
+		},
+	);
+
+	watch(
+		[
+			page,
+			search,
+			statusFilter,
+			categoryFilter,
+			sedeFilter,
+			periodFilter,
+			startDateFilter,
+			endDateFilter,
+		],
 		() => {
 			const query: Record<string, string | number | undefined> = {};
 			if (page.value > 1) query.page = page.value;
@@ -50,6 +70,7 @@
 			if (statusFilter.value !== 'all') query.status = statusFilter.value;
 			if (categoryFilter.value !== 'all') query.category = categoryFilter.value;
 			if (sedeFilter.value !== 'all') query.sede = sedeFilter.value;
+			if (periodFilter.value) query.period = periodFilter.value;
 			if (startDateFilter.value) query.startDate = startDateFilter.value;
 			if (endDateFilter.value) query.endDate = endDateFilter.value;
 
@@ -60,6 +81,7 @@
 				(query.status ?? 'all') === (current.status ?? 'all') &&
 				(query.category ?? 'all') === (current.category ?? 'all') &&
 				(query.sede ?? 'all') === (current.sede ?? 'all') &&
+				(query.period ?? '') === (current.period ?? '') &&
 				(query.startDate ?? '') === (current.startDate ?? '') &&
 				(query.endDate ?? '') === (current.endDate ?? '');
 
@@ -90,6 +112,9 @@
 			const qSede = (newQuery.sede as string) || 'all';
 			if (sedeFilter.value !== qSede) sedeFilter.value = qSede;
 
+			const qPeriod = (newQuery.period as string) || '';
+			if (periodFilter.value !== qPeriod) periodFilter.value = qPeriod;
+
 			const qStart = (newQuery.startDate as string) || '';
 			if (startDateFilter.value !== qStart) startDateFilter.value = qStart;
 
@@ -117,8 +142,9 @@
 							: statusFilter.value,
 					category: categoryFilter.value === 'all' ? undefined : categoryFilter.value,
 					sede: sedeFilter.value === 'all' ? undefined : sedeFilter.value,
-					startDate: startDateFilter.value || undefined,
-					endDate: endDateFilter.value || undefined,
+					period: periodFilter.value || undefined,
+					startDate: periodFilter.value ? undefined : startDateFilter.value || undefined,
+					endDate: periodFilter.value ? undefined : endDateFilter.value || undefined,
 				},
 			}),
 		{
@@ -128,6 +154,7 @@
 				statusFilter,
 				categoryFilter,
 				sedeFilter,
+				periodFilter,
 				startDateFilter,
 				endDateFilter,
 			],
@@ -146,6 +173,7 @@
 			statusFilter.value !== 'all' ||
 			categoryFilter.value !== 'all' ||
 			sedeFilter.value !== 'all' ||
+			periodFilter.value !== '' ||
 			startDateFilter.value !== '' ||
 			endDateFilter.value !== ''
 		);
@@ -158,6 +186,7 @@
 		statusFilter.value = 'all';
 		categoryFilter.value = 'all';
 		sedeFilter.value = 'all';
+		periodFilter.value = '';
 		startDateFilter.value = '';
 		endDateFilter.value = '';
 	}
@@ -457,8 +486,19 @@
 						class="report-status-badge text-sm font-semibold"
 						:class="statusConfig[statusFilter as ReportStatus]?.class"
 					>
-						{{ statusConfig[statusFilter as ReportStatus]?.label || statusFilter }}
+						{{ formatStatusFilterLabel(statusFilter) }}
 						<button @click="statusFilter = 'all'" class="ml-1 flex items-center">
+							<Icon icon="ion:close-circle" />
+						</button>
+					</span>
+				</template>
+
+				<!-- Period filter description -->
+				<template v-if="periodFilter">
+					<span>del periodo</span>
+					<span class="tag">
+						{{ PERIOD_LABELS[periodFilter as keyof typeof PERIOD_LABELS] || periodFilter }}
+						<button @click="periodFilter = ''" class="ml-1 flex items-center">
 							<Icon icon="ion:close-circle" />
 						</button>
 					</span>
@@ -488,7 +528,7 @@
 
 			<!-- Clear Filters Button -->
 			<button v-if="hasActiveFilters" @click="clearAllFilters" class="btn px-3 py-1 text-sm">
-				<Icon icon="ion:trash-outline" />
+				<Icon icon="ion:close-circle" />
 				Limpiar
 			</button>
 

@@ -75,6 +75,10 @@ let rejectPayload = null;
 let reassignPayload = null;
 let statsStatusCode = 200;
 let statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
+let faultsStatsOverride = null;
+let servicesStatsOverride = null;
+let lastFaultsStatsQuery = null;
+let lastServicesStatsQuery = null;
 let departmentsStatusCode = 200;
 let listStatusCode = 200;
 let lastListQuery = null;
@@ -96,6 +100,10 @@ function resetMockState(user, report, technicians = []) {
 	reassignPayload = null;
 	statsStatusCode = 200;
 	statsPayload = { total: 5, pending: 2, assigned: 1, inProgress: 1, resolved: 1 };
+	faultsStatsOverride = null;
+	servicesStatsOverride = null;
+	lastFaultsStatsQuery = null;
+	lastServicesStatsQuery = null;
 	departmentsStatusCode = 200;
 	listStatusCode = 200;
 	lastListQuery = null;
@@ -264,15 +272,22 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				sendJson([{ id: 'dept-1', name: 'Área Demo' }]);
 				return;
 			}
-			if (
-				url.pathname === '/api/reports/faults/stats' ||
-				url.pathname === '/api/reports/services/stats'
-			) {
+			if (url.pathname === '/api/reports/faults/stats') {
+				lastFaultsStatsQuery = url.searchParams.toString();
 				if (statsStatusCode >= 400) {
 					sendJson({ message: 'Stats unavailable' }, statsStatusCode);
 					return;
 				}
-				sendJson(statsPayload);
+				sendJson(faultsStatsOverride ?? statsPayload);
+				return;
+			}
+			if (url.pathname === '/api/reports/services/stats') {
+				lastServicesStatsQuery = url.searchParams.toString();
+				if (statsStatusCode >= 400) {
+					sendJson({ message: 'Stats unavailable' }, statsStatusCode);
+					return;
+				}
+				sendJson(servicesStatsOverride ?? statsPayload);
 				return;
 			}
 			if (url.pathname === '/api/reports/list') {
@@ -821,6 +836,200 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await secondCard.getByRole('button', { name: 'Eliminar notificación' }).click();
 		await expect(page.getByText('Reporte reasignado a otro técnico (#ABC12345).')).toHaveCount(0);
 		await expect(page.getByTestId('unread-notifications-badge')).toHaveCount(0);
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-017: manager dashboard combines Todos KPIs, filters by sede and period, ranks top-5 attention list and preserves filters on navigation', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		faultsStatsOverride = {
+			total: 12,
+			pendingApproval: 5,
+			inAttention: 4,
+			escalated: 1,
+			resolved: 2,
+			byStatus: { APPROVED: 3, RESOLVED: 2, ASSIGNED: 2, IN_PROGRESS: 2, PENDING_APPROVAL: 5 },
+			byPriority: {},
+			bySede: {},
+			avgResolutionTime: 3600000, // 1h
+		};
+		servicesStatsOverride = {
+			total: 4,
+			pendingApproval: 0,
+			inAttention: 2,
+			escalated: 0,
+			resolved: 1,
+			byStatus: { APPROVED: 1, RESOLVED: 1, ASSIGNED: 1, IN_PROGRESS: 1 },
+			byPriority: {},
+			bySede: {},
+			avgResolutionTime: 7200000, // 2h
+		};
+		listResponseOverride = () => ({
+			data: [
+				makeReport({
+					id: 'att-assigned-skip',
+					subject: 'No debe salir porque ya tiene técnico',
+					status: 'APPROVED',
+					assignedToId: 'tech-1',
+				}),
+				makeReport({
+					id: 'att-normal-1',
+					subject: 'Lámpara fundida en aula 2',
+					status: 'APPROVED',
+					priority: 'LOW',
+					createdAt: '2026-12-26T08:00:00.000Z',
+				}),
+				makeReport({
+					id: 'att-overdue-urgent',
+					subject: 'Fuga crítica con SLA vencido',
+					status: 'APPROVED',
+					priority: 'URGENT',
+					slaDeadline: '2026-12-01T10:00:00.000Z',
+					createdAt: '2026-12-22T08:00:00.000Z',
+				}),
+				makeReport({
+					id: 'att-resolved-1',
+					type: 'SERVICE_REQUEST',
+					category: 'WATER',
+					subject: 'Garrafones entregados por verificar',
+					status: 'RESOLVED',
+					priority: 'NORMAL',
+					createdAt: '2026-12-24T08:00:00.000Z',
+				}),
+				makeReport({
+					id: 'att-high-1',
+					subject: 'Aire acondicionado sin enfriar',
+					status: 'APPROVED',
+					priority: 'HIGH',
+					createdAt: '2026-12-23T08:00:00.000Z',
+				}),
+				makeReport({
+					id: 'att-normal-2',
+					subject: 'Silla rota en laboratorio',
+					status: 'APPROVED',
+					priority: 'NORMAL',
+					createdAt: '2026-12-25T08:00:00.000Z',
+				}),
+				makeReport({
+					id: 'att-extra-6',
+					subject: 'Sexto reporte que debe quedar fuera del top 5',
+					status: 'APPROVED',
+					priority: 'LOW',
+					createdAt: '2026-12-27T08:00:00.000Z',
+				}),
+			],
+			meta: { total: 7, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+		});
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager');
+
+		// Default scope Todos + combined KPIs
+		await expect(page.getByRole('button', { name: 'Todos' })).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		);
+		await expect(page.getByTestId('kpi-por-asignar')).toContainText('4');
+		await expect(page.getByTestId('kpi-en-atencion')).toContainText('6');
+		await expect(page.getByTestId('kpi-por-verificar')).toContainText('3');
+		await expect(page.getByTestId('kpi-pendientes-jefe')).toContainText('5');
+		await expect(page.getByTestId('kpi-escalados')).toContainText('1');
+		await expect(page.getByTestId('kpi-tiempo-resolucion')).toContainText('1.3h');
+
+		// Attention list: max 5 items, excludes assigned APPROVED, SLA overdue first
+		const attentionItems = page.getByTestId('manager-attention-list').locator('li');
+		await expect(attentionItems).toHaveCount(5);
+		await expect(attentionItems.first()).toContainText('Fuga crítica con SLA vencido');
+		await expect(page.getByText('No debe salir porque ya tiene técnico')).toHaveCount(0);
+		await expect(
+			page.getByText('Sexto reporte que debe quedar fuera del top 5'),
+		).toHaveCount(0);
+
+		// Change labeled Sede & Periodo filters inside the floating dock
+		const filterDock = page.getByRole('region', { name: 'Filtros del panel' });
+		await filterDock.getByLabel('Sede').selectOption('CUCSUR_AUTLAN');
+		await filterDock.getByLabel('Periodo').selectOption('7d');
+		await expect(filterDock.getByRole('button', { name: 'Limpiar' })).toBeVisible();
+
+		await expect.poll(() => lastFaultsStatsQuery).toContain('sede=CUCSUR_AUTLAN');
+		await expect.poll(() => lastFaultsStatsQuery).toContain('period=7d');
+		await expect.poll(() => lastServicesStatsQuery).toContain('sede=CUCSUR_AUTLAN');
+		await expect.poll(() => lastServicesStatsQuery).toContain('period=7d');
+		await expect.poll(() => lastListQuery).toContain('sede=CUCSUR_AUTLAN');
+		await expect.poll(() => lastListQuery).toContain('period=7d');
+
+		// Switch scope to Servicios and verify KPI updates and link preserves filters
+		await page.getByRole('button', { name: 'Servicios' }).click();
+		await expect(page.getByTestId('kpi-por-asignar')).toContainText('1');
+		await expect(page.getByTestId('kpi-por-asignar')).toHaveAttribute(
+			'href',
+			/\/manager\/reports\/services\?.*status=APPROVED.*sede=CUCSUR_AUTLAN.*period=7d/,
+		);
+
+		// Navigate via KPI card and verify queue forwards period + sede
+		await page.getByTestId('kpi-por-asignar').click();
+		await expect(page).toHaveURL(
+			/\/manager\/reports\/services\?.*status=APPROVED.*sede=CUCSUR_AUTLAN.*period=7d/,
+		);
+		await expect.poll(() => lastListQuery).toContain('period=7d');
+		await expect.poll(() => lastListQuery).toContain('sede=CUCSUR_AUTLAN');
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-017: manager dashboard shows ErrorState on HTTP 500 instead of false zero KPIs and recovers on retry', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		statsStatusCode = 500;
+		listStatusCode = 500;
+		faultsStatsOverride = {
+			total: 3,
+			pendingApproval: 1,
+			inAttention: 1,
+			escalated: 0,
+			resolved: 1,
+			byStatus: { APPROVED: 2, RESOLVED: 1 },
+			byPriority: {},
+			bySede: {},
+			avgResolutionTime: 1800000,
+		};
+		servicesStatsOverride = {
+			total: 1,
+			pendingApproval: 0,
+			inAttention: 0,
+			escalated: 0,
+			resolved: 0,
+			byStatus: { APPROVED: 1 },
+			byPriority: {},
+			bySede: {},
+			avgResolutionTime: 0,
+		};
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager');
+
+		const alerts = page.getByRole('alert');
+		await expect(alerts).toHaveCount(2);
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toBeVisible();
+		await expect(page.getByText('No se pudo cargar la lista de atención')).toBeVisible();
+		await expect(page.getByTestId('manager-primary-kpis')).toHaveCount(0);
+
+		statsStatusCode = 200;
+		listStatusCode = 200;
+		await alerts.first().getByRole('button', { name: 'Reintentar' }).click();
+
+		await expect(page.getByTestId('kpi-por-asignar')).toContainText('3');
+		await expect(page.getByTestId('kpi-por-verificar')).toContainText('1');
+		await expect(page.getByRole('alert')).toHaveCount(0);
 
 		await context.close();
 	});
