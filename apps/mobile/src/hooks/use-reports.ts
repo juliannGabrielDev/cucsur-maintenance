@@ -1,4 +1,5 @@
 import { api } from '@/services/api';
+import { departmentKeys } from './use-departments';
 import {
 	Campus,
 	ImpactLevel,
@@ -187,6 +188,9 @@ export function useReportTransition(id: string) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: reportKeys.view(id) });
 			queryClient.invalidateQueries({ queryKey: reportKeys.all });
+			queryClient.invalidateQueries({ queryKey: departmentKeys.my() });
+			queryClient.invalidateQueries({ queryKey: ['faults-stats'] });
+			queryClient.invalidateQueries({ queryKey: ['services-stats'] });
 		},
 		meta: {
 			errorMessage: 'No se pudo actualizar el reporte.',
@@ -242,6 +246,9 @@ export function useAssignReport(id: string) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: reportKeys.view(id) });
 			queryClient.invalidateQueries({ queryKey: reportKeys.all });
+			queryClient.invalidateQueries({ queryKey: departmentKeys.my() });
+			queryClient.invalidateQueries({ queryKey: ['faults-stats'] });
+			queryClient.invalidateQueries({ queryKey: ['services-stats'] });
 		},
 		meta: {
 			errorMessage: 'No se pudo asignar el técnico.',

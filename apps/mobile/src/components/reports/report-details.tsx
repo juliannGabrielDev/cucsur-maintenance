@@ -1,4 +1,4 @@
-import { rounded, spacing, ThemeColors } from '@/constants/theme';
+import { brand, rounded, spacing, ThemeColors } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
 import {
 	useAddWorkLog,
@@ -20,6 +20,7 @@ import {
 	PRIORITY_LABELS,
 	STATUS_CONFIG,
 } from '@/utils/labels';
+import { getLatestRejectionReason } from '@/utils/rejection-reason';
 import { getReportActionPermissions } from '@/utils/report-actions';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -200,7 +201,8 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	// ==========================================
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
-	const { colors } = useThemeColors();
+	const { colors, isDark } = useThemeColors();
+	const rejectionAccentColor = isDark ? brand.danger : '#b91c1c';
 
 	// ==========================================
 	// config
@@ -272,6 +274,11 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	// ====================================================================================
 	// RENDER
 	// ====================================================================================
+	const rejectionReason = useMemo(
+		() => getLatestRejectionReason(report.status, report.statusHistory),
+		[report.status, report.statusHistory],
+	);
+
 	return (
 		<View style={styles.container}>
 			{!report.queuePreview && (
@@ -533,6 +540,37 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					</StyledText>
 				</View>
 			</View>
+
+			{rejectionReason && (
+				<View
+					style={styles.rejectionCallout}
+					accessibilityRole="text"
+					accessibilityLabel={`Motivo del rechazo: ${rejectionReason.comment}${rejectionReason.changedBy?.name ? `. Rechazado por ${rejectionReason.changedBy.name}` : ''}`}
+				>
+					<View style={styles.rejectionHeader}>
+						<Ionicons
+							name="close-circle-outline"
+							size={18}
+							color={rejectionAccentColor}
+						/>
+						<StyledText
+							variant="captionBold"
+							uppercase
+							style={{ color: rejectionAccentColor }}
+						>
+							Motivo del rechazo
+						</StyledText>
+					</View>
+					<StyledText variant="body">
+						{rejectionReason.comment}
+					</StyledText>
+					{rejectionReason.changedBy?.name ? (
+						<StyledText variant="caption" muted>
+							Rechazado por {rejectionReason.changedBy.name}
+						</StyledText>
+					) : null}
+				</View>
+			)}
 
 			{report.queuePreview ? (
 				<StyledText variant="body" muted>
@@ -1293,5 +1331,18 @@ const createStyles = (colors: ThemeColors) =>
 		skeletonEvidenceCard: {
 			borderStyle: 'dashed',
 			borderColor: colors.outlineVariant,
+		},
+		rejectionCallout: {
+			gap: spacing.sp1,
+			padding: spacing.sp4,
+			borderRadius: rounded.lg,
+			borderWidth: 2,
+			borderColor: brand.danger,
+			backgroundColor: 'rgba(255, 107, 107, 0.12)',
+		},
+		rejectionHeader: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: spacing.sp1,
 		},
 	});

@@ -389,6 +389,16 @@ Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **25/25 passed (31.7s)**.
 - Live API check and Mobile Slice 2 remain open. `UX-023` and `UX-024` stay open.
+- Merged into `origin/main` at `4c3551b` (PR #56).
+
+### CUCSUR-UX-037 · Mobile head decisions, transition sheet and rejection callout (Slice 2)
+
+Branch `fix/cucsur-ux-037-mobile-head-decisions` from `4c3551b`. Updated `apps/mobile/src/components/reports/report-transition-sheet.tsx` to fix `"de Servicios Generales"`, clear validation errors on typing, and add `maxLength` + character counter. Updated `apps/mobile/src/hooks/use-reports.ts` so `useReportTransition` and `useAssignReport` invalidate `departmentKeys.my()`, `['faults-stats']`, and `['services-stats']`. Updated `apps/mobile/src/app/(head)/(tabs)/index.tsx` with `useDebounce(search, 500)`, `setPage(1)` when tapping `Todas`, and `"Aquí está tu resumen."`. Added `apps/mobile/src/utils/rejection-reason.ts` + `apps/mobile/tests/rejection-reason.test.mjs` and rendered the top `Motivo del rechazo` callout in `apps/mobile/src/components/reports/report-details.tsx`. Prepared successor brief `docs/tasks/CUCSUR-UX-038.md` (`Ready`, not started).
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **37/37 passed** (incl. 2 new tests in `tests/rejection-reason.test.mjs`).
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-023` and `UX-024`.
 
 ## Release blockers
 
