@@ -1,5 +1,5 @@
 ---
-name: Neo-Brutalist Dashboard System
+name: Soft Neo-Brutalist Dashboard System
 colors:
     primary: 'var(--color-blue-500)'
     secondary: '#ff9f1c'
@@ -14,10 +14,15 @@ colors:
     surface: 'var(--color-surface)'
     surface-bright: 'var(--color-surface-bright)'
     surface-container-low: 'var(--color-surface-container-low)'
+    inverse-surface-container-low: 'var(--color-inverse-surface-container-low)'
     surface-container: 'var(--color-surface-container)'
+    sc-hover: 'var(--color-sc-hover)'
     surface-container-high: 'var(--color-surface-container-high)'
+    sch-hover: 'var(--color-sch-hover)'
+    inverse-surface-container-high: 'var(--color-inverse-surface-container-high)'
     surface-field-focus: 'var(--color-surface-field-focus)'
     on-surface: 'var(--color-on-surface)'
+    inverse-on-surface: 'var(--color-inverse-on-surface)'
     on-surface-variant: 'var(--color-on-surface-variant)'
     outline: 'var(--color-outline)'
     outline-variant: 'var(--color-outline-variant)'
@@ -26,9 +31,13 @@ colors:
 typography:
     h1-super:
         fontFamily: Alan Sans Variable
-        fontSize: 1.875rem (3xl) / 3rem (5xl)
-        fontWeight: '800'
+        fontSize: 1.875rem (3xl) / 2.25rem (4xl) / 3rem (5xl)
+        fontWeight: '800 / 900'
         lineHeight: 1.375
+    text-h1--super:
+        fontFamily: Alan Sans Variable
+        fontSize: 3.75rem (6xl) / 4.5rem (7xl)
+        fontWeight: '900'
     display-h2:
         fontFamily: Poppins
         fontSize: 1.25rem (xl) / 1.5rem (2xl)
@@ -39,46 +48,68 @@ typography:
         fontSize: 1.125rem (lg) / 1.25rem (xl)
         fontWeight: '700'
         lineHeight: 1.375
-    text-h1:
-        fontFamily: Poppins
-        fontSize: 1.875rem / 3rem
-        fontWeight: '700'
     text-body:
-        fontFamily: Inter
+        fontFamily: Inter Variable
         fontSize: 1rem (base)
         fontWeight: '400'
     text-body-semibold:
-        fontFamily: Inter
+        fontFamily: Inter Variable
         fontSize: 1rem
         fontWeight: '600'
     text-body-bold:
-        fontFamily: Inter
+        fontFamily: Inter Variable
         fontSize: 1rem
         fontWeight: '700'
     text-label:
-        fontFamily: Inter
+        fontFamily: Inter Variable
         fontSize: 0.875rem (sm)
         fontWeight: '500'
     text-label-bold:
-        fontFamily: Inter
+        fontFamily: Inter Variable
         fontSize: 0.875rem (sm)
         fontWeight: '700'
     text-caption:
-        fontFamily: Inter
+        fontFamily: Inter Variable
         fontSize: 0.75rem (xs)
         fontWeight: '400'
 rounded:
     lg: 0.5rem (8px)
     xl: 0.75rem (12px)
     2xl: 1rem (16px)
+    navbar: 1.25rem (20px)
     3xl: 1.5rem (24px)
+    4xl: 2rem (32px)
 shadows:
     hard-sm: '1px 1px 0px 0px var(--color-shadow)'
     hard-md: '2px 2px 0px 0px var(--color-shadow)'
     hard-lg: '4px 4px 0px 0px var(--color-shadow)'
     hard-xl: '6px 6px 0px 0px var(--color-shadow)'
+    soft-sm: 'Tailwind shadow-sm'
+    soft-md: 'Tailwind shadow-md'
+    soft-dialog: 'Tailwind shadow-2xl'
     elevation: 'var(--shadow-elevation-low | medium | high)'
 components:
+    soft-panel:
+        backgroundColor: '{colors.surface-container}'
+        rounded: '{rounded.3xl}'
+        border: 'none'
+        boxShadow: '{shadows.soft-sm}'
+    stat-card:
+        backgroundColor: '{colors.surface-container}'
+        rounded: '{rounded.3xl}'
+        border: 'none'
+        boxShadow: '{shadows.soft-sm}'
+        accentBadge: '.box (2px solid {colors.outline}, {shadows.hard-md})'
+    switcher-bar:
+        backgroundColor: '{colors.surface-container}'
+        rounded: '{rounded.4xl}'
+        border: 'none'
+        boxShadow: '{shadows.soft-md}'
+    modal-dialog:
+        backgroundColor: '{colors.surface-dim}'
+        rounded: '{rounded.3xl}'
+        border: 'none'
+        boxShadow: '{shadows.soft-dialog}'
     btn:
         backgroundColor: '{colors.primary}'
         textColor: '#ffffff'
@@ -104,6 +135,12 @@ components:
         rounded: '{rounded.3xl}'
         border: '2px solid {colors.outline}'
         boxShadow: '{shadows.hard-md}'
+    tag:
+        backgroundColor: '{colors.surface-container}'
+        textColor: '{colors.on-surface}'
+        rounded: '{rounded.lg}'
+        border: '2px solid {colors.outline}'
+        boxShadow: '{shadows.hard-sm}'
     table-wrapper:
         backgroundColor: '{colors.surface}'
         rounded: '{rounded.xl}'
@@ -116,19 +153,35 @@ components:
         boxShadow: '{shadows.hard-xl}'
 ---
 
-## Brand & Style
+## Brand & Style — Soft Neo-Brutalism
 
-The design system employs a **Neo-Brutalist** aesthetic, characterized by stark contrasts, bold typography, and playful, vibrant colors. It avoids subtle gradients and soft blurs in favor of thick, solid borders (`2px border-outline`), hard block shadows (`2px`, `4px`, `6px`), and tactile press interactions.
+The web design system follows a **Soft Neo-Brutalist** aesthetic: a clean, minimalist layout foundation with deliberate Neo-Brutalist accents. Instead of outlining every container with thick borders and hard shadows—which creates visual clutter on operational dashboards—macro surfaces stay soft, airy, and generously rounded (`bg-surface-container`, `rounded-3xl`, soft shadows), while thick `2px` outlines, hard offset shadows, vibrant colors, and tactile press interactions are concentrated on **interactive controls, icon badges, status chips, tables, and select focal detail blocks**.
+
+### 3-Tier Surface & Accent Hierarchy
+
+Use this hierarchy whenever building or updating a page so every view feels cohesive across light and dark mode:
+
+| Tier | Visual role | Styling pattern | Where to use it |
+| --- | --- | --- | --- |
+| **Tier 0 · Canvas** | Subtle page backdrop | `DotBackground.vue` (`bg-surface` + `20px` dot grid via `--color-dot`) | All authenticated and public layouts |
+| **Tier 1 · Soft Minimalist Containers** | Default macro containers, cards, shells, and navigation groups | `bg-surface-container` (or `bg-surface-dim` for dialogs), wide radii (`rounded-2xl` / `rounded-3xl` / `rounded-4xl` / `rounded-[20px]`), soft elevation (`shadow-sm`, `shadow-md`, `shadow-low`, `shadow-medium`, `shadow-2xl`), **no** `border-2 border-outline` and **no** hard offset shadow | Dashboard KPI cards (`StatCard.vue`), data/table/chart panels (`.reports`, `.chart`), notification items (`NotificationCard.vue`), choice cards (`TypeSelector.vue`), floating navbar groups (`AppNavbar.vue`), tab/scope switchers (`rounded-4xl`), auth cards, profile/entity headers, centered creation forms, and dialogs (`Modal.vue`) |
+| **Tier 2 · Brutalist Focal Sections** | High-emphasis hero or editable detail blocks (used sparingly) | `.brutalist-section` (`rounded-2xl border-2 border-outline bg-surface-container-high p-6 shadow-[6px_6px_0px_0px_var(--color-shadow)]` + optional `6px` bottom color accent) | Primary detail/settings blocks only (`ReportDetail.vue`, `UserProfile.vue`, `PushNotificationToggle.vue`, `UserDetail.vue`, `DepartmentDetail.vue`). **Do not** use for dashboard KPI grids or standard list panels |
+| **Tier 3 · Tactile Neo-Brutalist Controls & Accents** | Interactive controls, micro-accents, and crisp data boundaries | `border-2 border-outline` + hard offset shadows (`1px`–`4px`) + vibrant fills + tactile press (`active:translate-x-0.5 active:translate-y-0.5 active:shadow-none`) | `.btn`, `.pill`, `.tag` (`Chip.vue`), `.input-box`, `.textarea`, `.select`, custom checkboxes, icon badges (`.box` inside soft cards like `StatCard` and `TypeSelector`), `.table-wrapper`, mobile list cards replacing tables (`ReportCard`, `UserCard`, `DepartmentCard`), `Toast.vue`, and evidence lightbox previews |
+
+For lightweight read-only metadata grouping inside detail views (such as key/value rows in `ReportDetail.vue`), use a **soft dashed sub-panel** (`rounded-2xl border-2 border-dashed border-outline/20 bg-surface-container-high p-6`) without a hard shadow. Inside soft panels, separate rows or items with subtle hairlines (`border-on-surface/10` or `border-zinc-200 dark:border-zinc-800`).
 
 ### Core Design Rules
 
-1. **Don't use Box in a Box:** Avoid nesting `.box` or `.brutalist-section` elements inside another `.box` or container block. Double-nesting heavy bordered boxes creates severe visual clutter, unnecessary padding depth, and breaks the clean neo-brutalist visual hierarchy. Use simple grid layouts, dividers, or standard typography inside sections instead of nesting container boxes.
-2. **Custom Cursor:** Interactive elements (`a`, `button`, `select`, `option`, `.cursor-pointer`) use the project's custom pointer cursor located at `/cursors/pointer.svg`.
-3. **Tactile Presses:** Interactive components (`.btn`, `.box--clickable`, `.pill`, `input[type='date']`) feature click-down feedback (`active:translate-x-0.5 active:translate-y-0.5 active:shadow-none`).
+1. **Default to Soft Macro Containers:** Start every dashboard card, list panel, chart block, switcher container, and modal as a clean Tier 1 soft surface (`bg-surface-container`, `rounded-3xl`, soft shadow). Let the Tier 3 brutalist controls and accents provide visual punch.
+2. **Don't Use Box in a Box:** Never nest a hard-bordered `.box` or `.brutalist-section` inside another hard-bordered `.box` or `.brutalist-section`. Placing brutalist controls (`.btn`, `.pill`, `.tag`, `.input-box`, a `.box` icon badge) or a `.table-wrapper` inside a **Tier 1 soft container** (`bg-surface-container rounded-3xl shadow-sm`) is the intended Soft Neo-Brutalist composition.
+3. **Always Use Semantic Surface Tokens:** Use `bg-surface-container`, `bg-surface-container-high`, `bg-sc-hover`, `bg-sch-hover`, `text-on-surface`, and `text-on-surface-variant` instead of hardcoded `bg-white dark:bg-zinc-800`.
+4. **Custom Cursor:** Interactive elements (`a`, `button`, `select`, `option`, `[role='button']`, `[type='submit']`, `[type='button']`, `.cursor-pointer`) use the project's custom pointer cursor located at `/cursors/pointer.svg`.
+5. **Tactile Presses & Soft Hovers:** Brutalist controls (`.btn`, `.box--clickable`, `.pill`, `input[type='date']`) use click-down feedback (`active:translate-x-0.5 active:translate-y-0.5 active:shadow-none`). Soft interactive cards (`NotificationCard`, clickable `StatCard`, `TypeSelector`) use subtle surface hover (`hover:bg-sch-hover`, `hover:bg-sc-hover`) or gentle lift (`hover:-translate-y-2`) plus visible keyboard focus (`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`).
+6. **Selective Playful Accents:** Hand-drawn SVGs in `/decoration/*.svg` (paired with `dark:invert`) and 3D emojis in `/emojis/*` may accent key headings, choice cards, or empty states sparingly.
 
 ## Colors & Palette System
 
-The color system uses Tailwind CSS v4 `@theme` tokens paired with semantic surface variables that seamlessly support both Light and Dark mode (`.dark`).
+The color system uses Tailwind CSS v4 `@theme` tokens in `apps/web/app/assets/css/main.css` paired with semantic surface variables that support Light and Dark mode (`.dark`).
 
 ### Accent Palette
 
@@ -144,27 +197,28 @@ The color system uses Tailwind CSS v4 `@theme` tokens paired with semantic surfa
 
 ### Semantic Surface Tokens
 
-- **Surface & Backgrounds:** `--color-surface-dim`, `--color-surface`, `--color-surface-bright`, `--color-surface-container`, `--color-surface-container-high`, `--color-surface-field-focus`
+- **Surface & Backgrounds:** `--color-surface-dim`, `--color-surface`, `--color-surface-bright`, `--color-surface-container-low`, `--color-inverse-surface-container-low`, `--color-surface-container`, `--color-sc-hover`, `--color-surface-container-high`, `--color-sch-hover`, `--color-inverse-surface-container-high`, `--color-surface-field-focus`
 - **Text & Foreground:** `--color-on-surface`, `--color-on-surface-variant`, `--color-inverse-on-surface`
 - **Static Text & Foreground (unaffected by theme toggle):** `--color-on-surface-light` (`zinc-800`), `--color-on-surface-dark` (`zinc-100`), `--color-on-surface-variant-light` (`zinc-600`), `--color-on-surface-variant-dark` (`zinc-300`), `--color-inverse-on-surface-light` (`zinc-100`), `--color-inverse-on-surface-dark` (`zinc-800`)
 - **Borders & Shadows:** `--color-outline` (`zinc-950` light / `zinc-50` dark), `--color-outline-variant`, `--color-shadow` (`zinc-700` light / `zinc-300` dark), `--color-dot`
 
 ## Typography
 
-The system relies on three primary font families:
+`apps/web/app/assets/css/main.css` currently defines three font families:
 
-1. **Super Titles (`font-super` - Alan Sans Variable):**
-    - Used for main page headers (`<h1>`). Extrabold (`font-extrabold` / weight `800`), responsive sizes (`text-3xl md:text-4xl lg:text-5xl`).
-2. **Display (`font-display` - Poppins):**
-    - Used for `<h2>`, `<h3>`, buttons (`.btn`), table headers (`th`), and display utility classes (`.text-h1`, `.text-h2`, `.text-h3`).
-3. **Sans (`font-sans` - Inter Variable):**
-    - Standard font for `body`, form inputs (`.input-field`, `.textarea`, `.select`), tags (`.tag`), pills (`.pill`), body variants (`.text-body`, `.text-label`, `.text-caption`), and data tables.
+1. **Super Titles (`font-super` — Alan Sans Variable):**
+    - Used for main page headers (`<h1>`, `.text-h1`, `.text-h1--super`), KPI card values (`StatCard`), modal headings (`Modal.vue`), and decorative display accents. Extrabold/black (`font-extrabold` / `font-black`).
+2. **Display (`font-display` — Poppins):**
+    - Loaded via `@fontsource/poppins/400..900.css` and used for `<h2>`, `<h3>`, `.text-h2`, `.text-h3`, buttons (`.btn`), table headers (`th`), filter summaries, and empty/error state headings.
+3. **Sans (`font-sans` — Inter Variable):**
+    - Standard font for `body`, form inputs (`.input-field`, `.textarea`, `.select`), tags (`.tag`), pills (`.pill`), uppercase micro-labels (`StatCard`, chart headings), body variants (`.text-body*`, `.text-label*`, `.text-caption`), and table cells.
 
 ### Typography Classes
 
-- `.text-h1`: Poppins, bold, 3xl / 4xl / 5xl
-- `.text-h2`: Poppins, bold, xl / 2xl
-- `.text-h3`: Poppins, bold, lg / xl
+- `.text-h1`: Alan Sans Variable (`font-super`), extrabold / black, 3xl / 4xl / 5xl
+- `.text-h1--super`: Center-aligned oversized display heading (`text-6xl font-black sm:text-7xl`)
+- `.text-h2`: Poppins (`font-display`), bold, xl / 2xl
+- `.text-h3`: Poppins (`font-display`), bold, lg / xl
 - `.text-body`: Inter, base (16px), regular
 - `.text-body-semibold`: Inter, base (16px), semibold (600)
 - `.text-body-bold`: Inter, base (16px), bold (700)
@@ -174,19 +228,32 @@ The system relies on three primary font families:
 
 ## Elevation & Shadows
 
-Neo-Brutalist elevation relies on two complementary shadow strategies:
+Soft Neo-Brutalism pairs two distinct elevation families—never mix a hard offset shadow and a soft drop shadow on the same element:
 
-1. **Hard Offset Shadows:**
-    - `1px 1px 0px 0px var(--color-shadow)`: Used on `.tag`
-    - `2px 2px 0px 0px var(--color-shadow)`: Used on `.box`, `.pill`, `.input-box`, `.textarea`, `.select`, `.table-wrapper`
-    - `4px 4px 0px 0px var(--color-shadow)`: Used on `.btn`
+1. **Soft Elevation Shadows (Tier 1 Soft Containers):**
+    - `shadow-sm`: Default elevation for `StatCard`, `.reports` / `.chart` panels, `NotificationCard`, and soft page sections
+    - `shadow-md`: Elevated floating controls such as `rounded-4xl` scope/tab switchers
+    - `shadow-2xl`: Centered `Modal.vue` dialogs over `backdrop-blur-sm`
+    - `.shadow-low` / `.shadow-elevation-low`: Subtle layered HSL shadow (`AppNavbar` groups, auth cards, `TypeSelector` cards, dropdown menus)
+    - `.shadow-medium` / `.shadow-elevation-medium`: Medium layered HSL shadow (profile/user entity headers, `Toast.vue`)
+    - `.shadow-high` / `.shadow-elevation-high`: High layered HSL shadow for prominently elevated surfaces
+2. **Hard Offset Shadows (Tier 2 Focal Sections & Tier 3 Controls/Accents):**
+    - `1px 1px 0px 0px var(--color-shadow)`: Used on `.tag` / `Chip.vue`
+    - `2px 2px 0px 0px var(--color-shadow)`: Used on `.box`, `.pill`, `.input-box`, `.textarea`, `.select`, `.table-wrapper`, custom checkboxes, and mobile replacement cards
+    - `4px 4px 0px 0px var(--color-shadow)`: Used on `.btn` and evidence lightbox previews
     - `6px 6px 0px 0px var(--color-shadow)`: Used on `.brutalist-section`
-2. **Elevated HSL Soft Shadows:**
-    - `.shadow-low` / `.shadow-elevation-low`: Subtle layered HSL shadow
-    - `.shadow-medium` / `.shadow-elevation-medium`: Medium depth HSL shadow
-    - `.shadow-high` / `.shadow-elevation-high`: High depth layered HSL shadow
 
-## Component Library Reference
+## Component Library & Pattern Reference
+
+### Soft Containers & Navigation Patterns (Tier 1)
+
+- **Page & Data Panels (`.reports`, `.chart`, table/list wrappers):** `rounded-3xl bg-surface-container p-4 sm:p-6 shadow-sm`. Holds search inputs, active filter summaries, `.table-wrapper` (desktop), mobile cards, or compact lists separated by subtle dividers.
+- **KPI Cards (`StatCard.vue`):** Soft `rounded-3xl bg-surface-container p-4 pr-5 shadow-sm` shell paired with an uppercase label (`text-sm font-medium tracking-wider text-on-surface-variant uppercase`), a `font-super text-4xl font-bold` value (or `Skeleton` while pending), and **one** brutalist `.box` icon badge (`p-1.5 text-xl text-white`) tinted with an accent color (`bg-primary`, `bg-brutalist-purple`, `bg-brutalist-orange`, `bg-brutalist-green`, `bg-danger`). When a KPI card is clickable (e.g., linking to a filtered queue), keep the soft shell and add subtle hover/focus styling rather than turning the whole card into a heavy bordered `.box`.
+- **Scope / Tab Switchers:** Centered soft capsule container (`rounded-4xl bg-surface-container p-3 sm:p-4 shadow-md`) holding brutalist `.pill` buttons (active pill uses `bg-primary text-white`; inactive uses `text-on-surface-variant hover:text-on-surface`). Keep page filters (`Sede`, `Periodo`, etc.) in normal document flow rather than `fixed bottom-*` overlays that obscure content.
+- **Feed & Choice Cards (`NotificationCard.vue`, `TypeSelector.vue`):** Soft `rounded-3xl bg-surface-container p-6 shadow-sm` (or `rounded-xl bg-surface-container p-6 shadow-low` on `TypeSelector`) with hover surface transition (`hover:bg-sch-hover` or `hover:-translate-y-2`) and internal brutalist touches (`.box` icon badge, `Chip`, subtle action buttons).
+- **Entity / Profile Headers (`UserProfile.vue`, `UserDetail.vue`, `DepartmentDetail.vue`):** Soft `rounded-3xl bg-surface-container shadow-medium` / `shadow-low` with optional hairline `border border-outline/20` and top gradient/banner accent.
+- **Floating Navbar (`AppNavbar.vue`):** Separate floating pills (`rounded-[20px] bg-surface-container shadow-low`) for logo, desktop nav links, and brutalist `.btn--square` action triggers (notifications + settings).
+- **Modals (`Modal.vue`):** Soft dialog (`rounded-3xl bg-surface-dim shadow-2xl`) over `bg-surface-bright/30 backdrop-blur-sm`, with `font-super` title and brutalist `.btn` footer/close controls.
 
 ### Buttons (`.btn`)
 
@@ -197,30 +264,31 @@ Base class `.btn` sets `rounded-xl`, `border-2 border-outline`, `font-display fo
 - `.btn--nothing`: Surface container high background (`bg-surface-container-high text-on-surface`)
 - `.btn--danger`: Danger red background (`bg-danger`)
 - `.btn--disabled`: Opacity 50%, non-clickable, no shadow
-- `.btn--square`: Aspect square with equal padding
+- `.btn--square`: Aspect square with equal padding (`p-2`); always include `<span class="sr-only">` or `aria-label`
+- `.btn--compact`: Smaller padding and text (`px-4 py-1.5 text-sm`)
 
 ### Forms & Inputs
 
 - `.input-group`: Vertical stack containing `.input-label` and input container.
-- `.input-box`: Container for icon + text field, `rounded-xl`, `border-2 border-outline`, focus-within highlight (`bg-surface-field-focus`), error state (`.input-box--error`).
-- `.textarea`: Full-width text area with rounded border and focus highlights.
-- `.select`: Native-styled select utilizing `appearance: base-select` with custom popover/picker options styling (`.select--compact` variant available).
+- `.input-box`: Container for icon + text field, `rounded-xl`, `border-2 border-outline`, `2px` hard shadow, focus-within highlight (`bg-surface-field-focus`), error state (`.input-box--error`).
+- `.textarea`: Full-width text area with `rounded-xl`, `border-2 border-outline`, `2px` hard shadow, and focus highlights.
+- `.select`: Native-styled select utilizing `appearance: base-select` with `2px` border/shadow and custom popover/picker options styling (`.select--compact` variant removes shadow for inline table cells). Always pair selects with a visible `<label>` or `aria-label`.
 
-### Cards & Sections
+### Icon Badges, Mobile List Cards & Focal Sections
 
-- `.box`: Rounded container with primary color background (`bg-primary`), `border-2 border-outline`, and hard shadow (`.box--clickable` for press effect).
-- `.brutalist-section`: Large section wrapper with `rounded-2xl`, `p-6`, `shadow-[6px_6px_0px_0px_var(--color-shadow)]`, and color accent bottom border modifiers (`border-b-brutalist-cyan`, `border-b-brutalist-purple`, `border-b-brutalist-yellow`, `border-b-brutalist-green`, `border-b-blue-600`, `border-b-zinc-500`, `border-b-danger`).
+- `.box`: Rounded container with `border-2 border-outline` and `2px` hard shadow (`.box--clickable` adds press effect). Primarily used as **small icon badges** inside soft cards (`StatCard`, `TypeSelector`) and as **mobile list cards** (`ReportCard`, `UserCard`, `DepartmentCard`, styled with `bg-surface-container-high`) where they replace `.table-wrapper` on small viewports.
+- `.brutalist-section`: Large focal detail/settings wrapper with `rounded-2xl`, `border-2 border-outline`, `bg-surface-container-high`, `p-6`, `shadow-[6px_6px_0px_0px_var(--color-shadow)]`, and `6px` bottom color accent modifiers (`border-b-brutalist-cyan`, `border-b-brutalist-purple`, `border-b-brutalist-yellow`, `border-b-brutalist-green`, `border-b-blue-600`, `border-b-zinc-500`, `border-b-danger`). Reserve for detail/profile/settings pages—not dashboard overview cards.
 - **Remember rule:** Never place `.box` or `.brutalist-section` inside another `.box` or `.brutalist-section`.
 
-### Tags & Pills
+### Tags, Chips & Pills
 
-- `.tag`: Small badge inline element with `rounded-lg`, `px-2.5 py-0.5`, `border-2`, and `1px` shadow.
-- `.pill`: Capsule filter/action element with `rounded-3xl`, `px-4 py-1`, `border-2`, `2px` shadow, and press interaction (`.pill--disabled` for disabled state).
+- `.tag` (`Chip.vue`): Small inline badge with `rounded-lg`, `px-2.5 py-0.5`, `border-2 border-outline`, and `1px` hard shadow. Supports `icon-only` tooltip via `.chip-tooltip`.
+- `.pill`: Capsule filter/switcher control with `rounded-3xl`, `px-4 py-1`, `border-2 border-outline`, `2px` hard shadow, and press interaction (`.pill--disabled` for disabled state, `.pill--gradient` for accent gradient border).
 
 ### Data Tables
 
-- `.table-wrapper`: Outer wrapper providing horizontal scrolling, rounded corners, border, and shadow.
-- `.table`: Clean table styling with uppercase `th` headers, hoverable rows (`tbody tr:hover`), and bold footers (`tfoot`).
+- `.table-wrapper`: Placed inside a Tier 1 soft panel (`rounded-3xl bg-surface-container p-4 shadow-sm`), providing horizontal scrolling, `rounded-xl`, `border-2 border-outline`, and `2px` hard shadow.
+- `.table`: Clean table styling with uppercase `font-display` `th` headers, hoverable rows (`tbody tr:hover`), and bold footers (`tfoot`).
 - Table modifiers: `.table--striped`, `.table--compact`.
 
 ### Status Badges
@@ -228,18 +296,18 @@ Base class `.btn` sets `rounded-xl`, `border-2 border-outline`, `font-display fo
 - `.report-status-badge`, `.user-status-badge`: Inline status indicator with dot pseudo-element (`::before`).
 - Status modifiers: `--pending-approval` (Yellow dot), `--approved` / `--resolved` / `--active` (Green dot), `--rejected` / `--inactive` (Danger red dot), `--assigned` (Purple dot), `--in-progress` (Primary blue dot), `--cancelled` / `--closed` (Zinc dot).
 
-### Feedback & State Views (Empty & Error States)
+### Feedback & State Views (Empty, Error & Toast States)
 
-Consistent user feedback when data is missing or operations fail:
+Consistent user feedback when data is missing, operations fail, or actions complete:
 
 - **Empty State (`EmptyState.vue` / `.empty-state`):**
-  - **Visuals:** 3D Emojis (`/emojis/hole_3d.png`, `ticket_3d.webp`, etc.) or Iconify badge.
-  - **Structure:** Title (`font-display font-bold`), descriptive explanation (`text-on-surface-variant text-sm`), and Call to Action (`.btn--primary` / `.btn--secondary`).
+  - **Visuals:** 3D Emojis (`/emojis/hole_3d.png`, `ticket_3d.webp`, etc.) or Iconify badge (`rounded-2xl border-2 border-outline bg-surface-container shadow-2px`).
+  - **Structure:** Title (`font-display font-bold`), descriptive explanation (`text-on-surface-variant text-sm`), and Call to Action (`.btn--primary` / `.btn--compact`).
   - **Accessibility:** `role="status"` and `aria-live="polite"`.
-  - **Contexts:** Used in tables (`<td colspan="...">`), search filter zero-results, and initial empty dashboards.
+  - **Contexts:** Used in tables (`<td colspan="...">`), search filter zero-results, and empty dashboard/list panels.
 - **Error State (`ErrorState.vue` / `.error-state`):**
-  - **Visuals:** Danger-tinted badge (`bg-danger/15 text-danger border-2 border-outline`) with warning icon.
-  - **Structure:** Error title (`text-danger font-display font-bold`), friendly explanation, and Retry button (`.btn--danger`).
+  - **Visuals:** Danger-tinted badge (`bg-danger/15 text-danger border-2 border-outline shadow-2px`) or 3D image.
+  - **Structure:** Error title (`text-danger font-display font-bold`), friendly explanation, and Retry button (`.btn--danger btn--compact`).
   - **Accessibility:** `role="alert"` and `aria-live="assertive"`.
-- **Anti "Box in a Box" Rule:** Do not wrap `EmptyState` or `ErrorState` in an extra `.box` when placed inside an existing table or section container. Use clean centered padding (`py-10`).
-
+- **Toast (`Toast.vue`):** Fixed bottom-right alert (`rounded-xl border-2 border-outline bg-surface-container-high shadow-medium`) with `role="status"`, `aria-live="polite"`, `aria-atomic="true"`, optional countdown/action button, and labeled dismiss button.
+- **Anti "Box in a Box" Rule:** Do not wrap `EmptyState` or `ErrorState` in an extra `.box` when placed inside an existing table or soft section container. Use clean centered padding (`py-10`).
