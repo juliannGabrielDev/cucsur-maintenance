@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Backend API (`cucsur-api`) for slice 1; web engineering (`cucsur-web`) for slice 2.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — API slice merged in PR #48 `48d40aa`; web slice verified locally).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — both slices merged: API PR #48 `48d40aa`, Web PR #49 `334d1f2`; live API integration check pending).
 - Priority and reason — P1 (`UX-003`). `/manager` currently shows 4 hardcoded `"0"` KPIs, unwired/unlabeled filter controls, and zero API calls.
 
 ## Related audit findings
@@ -58,4 +58,4 @@
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
 | API | `7c9a4f0` (`feat/cucsur-web-017-stats-filters`) | `pnpm --filter reportes-backend test` & `pnpm --filter reportes-backend build` | 15/15 suites (142/142 passed, incl. `reports.stats.spec.ts`); `nest build` exit 0. Live PostgreSQL E2E not rerun. | PR #48 (`48d40aa`) |
-| Web | `48d40aa` (`feat/cucsur-web-017-manager-dashboard`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` & `pnpm --filter reportes-web exec playwright test` | Nuxt build exit 0; Playwright **27/27 passed** covering combined `Todos` KPIs, scope switch, floating `Sede`/`Periodo` dock + `Limpiar`, 2-column mobile KPI grid, top-5 attention ranking, KPI queue filter preservation (`period` + `sede` + `status`), and HTTP 500 `ErrorState` + retry. Live API integration pending. | Pending PR |
+| Web | `48d40aa` (`feat/cucsur-web-017-manager-dashboard`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` & `pnpm --filter reportes-web exec playwright test` | Nuxt build exit 0; Playwright **27/27 passed** covering combined `Todos` KPIs, scope switch, floating `Sede`/`Periodo` dock + `Limpiar`, 2-column mobile KPI grid, top-5 attention ranking, KPI queue filter preservation (`period` + `sede` + `status`), and HTTP 500 `ErrorState` + retry. Live API integration pending. | PR #49 (`334d1f2`) |

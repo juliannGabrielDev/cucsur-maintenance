@@ -8,18 +8,23 @@ import {
 	spacing,
 	ThemeColors,
 } from '@/constants/theme';
-import { useStyles } from '@/hooks/use-theme';
+import { useHaptics } from '@/hooks/use-haptics';
+import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
 export interface StatCardProps {
 	label: string;
 	value: string | number;
 	iconName: keyof typeof Ionicons.glyphMap;
+	iconColor?: string;
 	boxClassName?: string;
 	style?: StyleProp<ViewStyle>;
 	className?: string;
 	isLoading?: boolean;
+	onPress?: () => void;
+	caption?: string;
+	accessibilityHint?: string;
 }
 
 export function StatCardSkeleton({
@@ -48,27 +53,40 @@ export default function StatCard({
 	label,
 	value,
 	iconName,
+	iconColor = 'white',
 	boxClassName = 'bg-primary',
 	style,
 	className,
 	isLoading = false,
+	onPress,
+	caption,
+	accessibilityHint,
 }: StatCardProps) {
 	const styles = useStyles(createStyles);
+	const { colors } = useThemeColors();
+	const haptics = useHaptics();
 
 	if (isLoading) {
 		return <StatCardSkeleton style={style} className={className} />;
 	}
 
-	return (
-		<View style={[styles.card, style]} className={className}>
-			<View style={{ alignSelf: 'flex-start' }}>
+	const content = (
+		<>
+			<View style={styles.headerRow}>
 				<Box
 					contentClassName={`${boxClassName} p-2`}
 					shadowOffset={0.5}
 					borderRadius={16}
 				>
-					<Ionicons name={iconName} size={20} color="white" />
+					<Ionicons name={iconName} size={20} color={iconColor} />
 				</Box>
+				{onPress ? (
+					<Ionicons
+						name="chevron-forward"
+						size={18}
+						color={colors.onSurfaceVariant}
+					/>
+				) : null}
 			</View>
 			<View style={styles.valueContainer}>
 				<StyledText style={styles.value}>{value}</StyledText>
@@ -76,11 +94,44 @@ export default function StatCard({
 					variant="captionBold"
 					muted
 					uppercase
-					style={{ marginBottom: 4 }}
+					style={styles.label}
 				>
 					{label}
 				</StyledText>
 			</View>
+			{caption ? (
+				<StyledText variant="caption" muted>
+					{caption}
+				</StyledText>
+			) : null}
+		</>
+	);
+
+	if (onPress) {
+		return (
+			<Pressable
+				onPress={() => {
+					haptics.light();
+					onPress();
+				}}
+				accessibilityRole="button"
+				accessibilityLabel={`${label}: ${value}`}
+				accessibilityHint={accessibilityHint}
+				style={({ pressed }) => [
+					styles.card,
+					pressed && styles.cardPressed,
+					style,
+				]}
+				className={className}
+			>
+				{content}
+			</Pressable>
+		);
+	}
+
+	return (
+		<View style={[styles.card, style]} className={className}>
+			{content}
 		</View>
 	);
 }
@@ -94,8 +145,18 @@ const createStyles = (c: ThemeColors) =>
 			borderRadius: rounded.rnd3xl,
 			padding: spacing.sp4,
 		},
+		cardPressed: {
+			opacity: 0.9,
+			transform: [{ scale: 0.98 }],
+		},
+		headerRow: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			justifyContent: 'space-between',
+		},
 		valueContainer: {
 			flexDirection: 'row',
+			flexWrap: 'wrap',
 			gap: spacing.sp2,
 			alignItems: 'flex-end',
 		},
@@ -103,5 +164,9 @@ const createStyles = (c: ThemeColors) =>
 			fontFamily: fonts.super,
 			fontSize: fontSizes.fz4xl.size,
 			lineHeight: fontSizes.fz4xl.lineHeight,
+		},
+		label: {
+			marginBottom: 4,
+			flexShrink: 1,
 		},
 	});

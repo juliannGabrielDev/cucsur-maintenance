@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Mobile engineering (`cucsur-mobile`); independent review via `cucsur-reviewer` for navigation and filter handoff.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Ready`, unblocked by [CUCSUR-PROD-016](CUCSUR-PROD-016.md) and `CUCSUR-WEB-017` API slice PR #48 `48d40aa`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — verified locally on `feat/cucsur-mob-018-manager-home`; Android/iOS device QA pending).
 - Priority and reason — P1 provisional (`UX-004`). On mobile, `apps/mobile/src/app/(manager)/(tabs)/index.tsx` currently renders only `"Hola"` with zero KPIs, zero API calls, and no direct path into daily manager actions.
 
 ## Related audit findings
@@ -59,9 +59,9 @@ Managers opening the mobile Home tab see:
 
 ## Acceptance criteria
 
-- [ ] Given a Manager opens the mobile Home tab, when stats and reports load, then `Todos` is active by default, all 4 KPIs reflect real API counts, and `"Requiere tu atención"` renders at most 5 `APPROVED` (unassigned) or `RESOLVED` items ranked by urgency/age.
-- [ ] Given a Manager taps any KPI card, then the app navigates to the matching `Fallas` or `Servicios` tab filtered by the corresponding status.
-- [ ] Given stats or list requests fail, then `ErrorState` with retry is shown instead of false `"0"` KPIs or an empty queue, and pull-to-refresh retries all queries via `Promise.allSettled`.
+- [x] Given a Manager opens the mobile Home tab, when stats and reports load, then `Todos` is active by default, all 4 KPIs reflect real API counts, and `"Requiere tu atención"` renders at most 5 `APPROVED` (unassigned) or `RESOLVED` items ranked by urgency/age.
+- [x] Given a Manager taps any KPI card, then the app navigates to the matching `Fallas` or `Servicios` tab filtered by the corresponding status.
+- [x] Given stats or list requests fail, then `ErrorState` with retry is shown instead of false `"0"` KPIs or an empty queue, and pull-to-refresh retries all queries via `Promise.allSettled`.
 
 ## Regression tests
 
@@ -73,8 +73,8 @@ Managers opening the mobile Home tab see:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
+| Mobile | `334d1f2` (`feat/cucsur-mob-018-manager-home`) | `pnpm --filter reportes-mobile exec tsc --noEmit` & `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` exit 0 (0 diagnostics); **32/32 tests passed** (including 5 new suites in `tests/manager-home.test.mjs`). Android/iOS device runtime QA remains open before closing `UX-004`. | Pending PR |
 
 ## Follow-up tasks
 
-- Prepare the next eligible task brief (e.g., `CUCSUR-DS-019` or `CUCSUR-UX-026` per maintainer priority) when finishing `CUCSUR-MOB-018`.
+- Successor brief prepared: [CUCSUR-UX-026](CUCSUR-UX-026.md) (`Ready`, not started — unblocked by the `CUCSUR-PROD-016` mobile pilot boundary).

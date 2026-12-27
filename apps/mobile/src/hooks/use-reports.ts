@@ -91,6 +91,7 @@ export function useCreateReport() {
 
 interface ReportsListParams {
 	page?: number;
+	limit?: number;
 	search?: string;
 	type?: ReportType;
 	status?: ReportStatus | string;
@@ -99,6 +100,7 @@ interface ReportsListParams {
 	priority?: Priority;
 	impact?: ImpactLevel;
 	departmentId?: string;
+	period?: string;
 	startDate?: string;
 	endDate?: string;
 }
