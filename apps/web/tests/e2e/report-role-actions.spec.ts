@@ -85,6 +85,9 @@ let departmentsStatusCode = 200;
 let myDepartmentsCalls = 0;
 let myDepartmentsFixture = null;
 let approveStatusCode = 200;
+let technicianListStatusCode = 200;
+let priorityStatusCode = 200;
+let faultsStatsCalls = 0;
 let listStatusCode = 200;
 let lastListQuery = null;
 let listResponseOverride = null;
@@ -123,6 +126,9 @@ function resetMockState(user, report, technicians = []) {
 	myDepartmentsCalls = 0;
 	myDepartmentsFixture = null;
 	approveStatusCode = 200;
+	technicianListStatusCode = 200;
+	priorityStatusCode = 200;
+	faultsStatsCalls = 0;
 	listStatusCode = 200;
 	lastListQuery = null;
 	listResponseOverride = null;
@@ -389,6 +395,7 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				return;
 			}
 			if (url.pathname === '/api/reports/faults/stats') {
+				faultsStatsCalls += 1;
 				lastFaultsStatsQuery = url.searchParams.toString();
 				const code = faultsStatsStatusCode ?? statsStatusCode;
 				if (code >= 400) {
@@ -430,10 +437,27 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			if (url.pathname === '/api/users/technician/list') {
 				technicianListCalls += 1;
 				lastTechnicianListQuery = url.searchParams.toString();
+				if (technicianListStatusCode >= 400) {
+					sendJson({ message: 'Technicians unavailable' }, technicianListStatusCode);
+					return;
+				}
 				sendJson({
 					data: techniciansFixture,
 					meta: { total: techniciansFixture.length, page: 1, lastPage: 1 },
 				});
+				return;
+			}
+			if (req.method === 'PATCH' && /^\/api\/reports\/[^/]+\/priority$/.test(url.pathname)) {
+				if (priorityStatusCode >= 400) {
+					sendJson({ message: 'Error al cambiar la prioridad.' }, priorityStatusCode);
+					return;
+				}
+				sendJson({ success: true });
+				return;
+			}
+			if (req.method === 'PATCH' && /^\/api\/reports\/[^/]+\/reopen$/.test(url.pathname)) {
+				currentReport = { ...currentReport, status: 'IN_PROGRESS' };
+				sendJson({ success: true });
 				return;
 			}
 			if (
@@ -701,6 +725,9 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 	myDepartmentsCalls = 0;
 	myDepartmentsFixture = null;
 	approveStatusCode = 200;
+	technicianListStatusCode = 200;
+	priorityStatusCode = 200;
+	faultsStatsCalls = 0;
 
 			await page.getByRole('button', { name: /Reintentar/i }).first().click();
 
@@ -1712,5 +1739,166 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await expect(hPage.getByText('Área Uno')).toBeVisible();
 		await expect(hPage.locator('a[href*="/manager/users/"]')).toHaveCount(0);
 		await headCtx.close();
+	});
+
+	test('CUCSUR-UX-038: manager Approve->Reject isolates errors on Escape and validates on blur/submit', async ({
+		browser,
+	}) => {
+		resetMockState(
+			{ ...users.manager },
+			makeReport({ status: 'PENDING_APPROVAL', type: 'FAULT' }),
+		);
+		approveStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/reports/report-ux-022');
+		await page.getByRole('button', { name: 'Aprobar' }).click();
+		const approveDialog = page.getByRole('dialog', { name: 'Aprobar' });
+		await approveDialog.getByLabel('Comentario (OPCIONAL)').fill('o');
+		await expect(approveDialog.getByText('El comentario debe tener al menos 5 caracteres.')).toHaveCount(0);
+
+		await approveDialog.getByLabel('Comentario (OPCIONAL)').fill('');
+		await approveDialog.getByRole('button', { name: 'Confirmar' }).click();
+		await expect(approveDialog.getByRole('alert')).toContainText('Error al aprobar en servidor.');
+
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Rechazar' }).click();
+		const rejectDialog = page.getByRole('dialog', { name: 'Rechazar' });
+		await expect(rejectDialog.getByText('Error al aprobar en servidor.')).toHaveCount(0);
+		await rejectDialog.getByLabel(/Motivo/).fill('Reporte duplicado.');
+		await rejectDialog.getByRole('button', { name: 'Confirmar' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Reporte rechazado correctamente.' }),
+		).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-038: manager assign retry/keyboard, reopen empty submit, and closed priority lock', async ({
+		browser,
+	}) => {
+		resetMockState(
+			{ ...users.manager },
+			makeReport({ status: 'APPROVED', type: 'FAULT', assignedToId: null, assignedTo: null }),
+			[{ id: 'tech-a', name: 'Técnico Activo', email: 'ta@cucsur.udg.mx', isActive: true, specialties: ['GENERAL'] }],
+		);
+		technicianListStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/reports/report-ux-022');
+		await page.getByRole('button', { name: 'Asignar Técnico' }).click();
+		const assignDialog = page.getByRole('dialog', { name: 'Asignar Técnico' });
+		await expect(assignDialog.getByText('No se pudieron cargar los técnicos')).toBeVisible();
+
+		technicianListStatusCode = 200;
+		await assignDialog.getByRole('button', { name: /Reintentar/i }).click();
+		const techBtn = assignDialog.getByRole('button', { name: /Técnico Activo/i });
+		await expect(techBtn).toBeVisible();
+		await expect(assignDialog.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(techBtn).toHaveAttribute('aria-pressed', 'false');
+		await techBtn.click();
+		await expect(techBtn).toHaveAttribute('aria-pressed', 'true');
+
+		// 1 char in optional assign comment must NOT show immediate error or disable Asignar
+		const assignCommentInput = assignDialog.getByLabel('Nota o Comentario (OPCIONAL)');
+		await assignCommentInput.fill('x');
+		await expect(assignDialog.getByText('El comentario debe tener entre 5 y 500 caracteres.')).toHaveCount(0);
+		await expect(assignDialog.getByRole('button', { name: 'Asignar', exact: true })).toBeEnabled();
+		// Blur triggers validation; typing clears it
+		await assignCommentInput.blur();
+		await expect(assignDialog.getByText('El comentario debe tener entre 5 y 500 caracteres.')).toBeVisible();
+		await assignCommentInput.fill('xx');
+		await expect(assignDialog.getByText('El comentario debe tener entre 5 y 500 caracteres.')).toHaveCount(0);
+		await context.close();
+
+		// Reopen empty validation & terminal priority lock
+		resetMockState({ ...users.manager }, makeReport({ status: 'RESOLVED', type: 'FAULT' }));
+		const reopenCtx = await browser.newContext();
+		const rPage = await reopenCtx.newPage();
+		await seedRoleCookies(reopenCtx, users.manager);
+		await rPage.goto('/manager/reports/report-ux-022');
+		await rPage.getByRole('button', { name: 'Reabrir' }).click();
+		const reopenDialog = rPage.getByRole('dialog', { name: 'Reabrir Reporte' });
+		await expect(reopenDialog.getByText('0/500')).toBeVisible();
+		await reopenDialog.getByRole('button', { name: 'Confirmar' }).click();
+		await expect(reopenDialog.getByRole('alert')).toContainText('El motivo de la reapertura es obligatorio.');
+		await reopenDialog.getByLabel(/Motivo de la reapertura/).fill('Persiste la fuga');
+		await expect(reopenDialog.getByText('16/500')).toBeVisible();
+		await reopenDialog.getByRole('button', { name: 'Confirmar' }).click();
+		await expect(
+			rPage.getByRole('status').filter({ hasText: 'Reporte reabierto correctamente.' }),
+		).toBeVisible();
+		await reopenCtx.close();
+
+		resetMockState({ ...users.manager }, makeReport({ status: 'CLOSED', type: 'FAULT', priority: 'HIGH' }));
+		const closedCtx = await browser.newContext();
+		const cPage = await closedCtx.newPage();
+		await seedRoleCookies(closedCtx, users.manager);
+		await cPage.goto('/manager/reports/report-ux-022');
+		await expect(cPage.locator('#priority')).toHaveCount(0);
+		await expect(cPage.getByText('Alta', { exact: true })).toBeVisible();
+		await closedCtx.close();
+	});
+
+	test('CUCSUR-UX-038: inline priority selects on /manager/reports/faults use unique IDs, aria-label, toast instead of alert, and refresh stats', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		faultsStatsOverride = {
+			total: 2,
+			pendingApproval: 1,
+			inAttention: 1,
+			escalated: 0,
+			resolved: 0,
+			byStatus: {},
+			byPriority: { LOW: 1, MEDIUM: 1 },
+			bySede: {},
+			avgResolutionTime: 0,
+		};
+		listResponseOverride = () => ({
+			data: [
+				makeReport({ id: 'flt-1', subject: 'Falla Uno', priority: 'LOW', status: 'APPROVED' }),
+				makeReport({ id: 'flt-2', subject: 'Falla Dos', priority: 'MEDIUM', status: 'APPROVED' }),
+			],
+			meta: { total: 2, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+		});
+
+		const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+		const page = await context.newPage();
+		let alertFired = false;
+		page.on('dialog', async (d) => {
+			alertFired = true;
+			await d.dismiss();
+		});
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/reports/faults');
+		await expect(page.locator('#priority-flt-1')).toHaveAttribute('aria-label', 'Prioridad de Falla Uno');
+		await expect(page.locator('#priority-flt-2')).toHaveAttribute('aria-label', 'Prioridad de Falla Dos');
+
+		// HTTP 500 shows toast, NOT alert()
+		priorityStatusCode = 500;
+		await page.locator('#priority-flt-1').selectOption('HIGH');
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Error al cambiar la prioridad.' }),
+		).toBeVisible();
+		expect(alertFired).toBe(false);
+
+		// HTTP 200 refreshes faults stats
+		priorityStatusCode = 200;
+		const statsBefore = faultsStatsCalls;
+		await page.locator('#priority-flt-2').selectOption('HIGH');
+		await expect.poll(() => faultsStatsCalls).toBeGreaterThan(statsBefore);
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Prioridad actualizada correctamente.' }),
+		).toBeVisible();
+
+		await context.close();
 	});
 });

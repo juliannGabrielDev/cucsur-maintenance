@@ -319,22 +319,47 @@
 		return isManager && isValidStatus && !!report.value.assignedToId;
 	});
 
+	const { showToast } = useToast();
+
 	// Transitions state
 	type TransitionAction = 'START' | 'RESOLVE' | 'CLOSE' | 'REOPEN' | 'CANCEL';
 	const isTransitionModalOpen = ref(false);
 	const transitionAction = ref<TransitionAction | null>(null);
 	const transitionComment = ref('');
+	const transitionCommentError = ref('');
 	const transitionError = ref('');
 	const transitionLoading = ref(false);
 
 	const isTransitionCommentRequired = computed(() => transitionAction.value === 'REOPEN');
 
-	const isTransitionCommentInvalid = computed(() => {
+	const isTerminalStatus = computed(() =>
+		[ReportStatus.CLOSED, ReportStatus.CANCELLED, ReportStatus.REJECTED].includes(
+			report.value?.status as ReportStatus,
+		),
+	);
+
+	function validateTransitionComment(): string {
 		const trimmed = transitionComment.value.trim();
-		if (isTransitionCommentRequired.value && !trimmed) return true;
-		if (trimmed && (trimmed.length < 5 || trimmed.length > 500)) return true;
-		return false;
+		if (isTransitionCommentRequired.value && !trimmed) {
+			return 'El motivo de la reapertura es obligatorio.';
+		}
+		if (trimmed && (trimmed.length < 5 || trimmed.length > 500)) {
+			return isTransitionCommentRequired.value
+				? 'El motivo debe tener entre 5 y 500 caracteres.'
+				: 'El comentario debe tener entre 5 y 500 caracteres.';
+		}
+		return '';
+	}
+
+	watch(transitionComment, () => {
+		if (transitionCommentError.value) transitionCommentError.value = '';
 	});
+
+	function resetTransitionModalState() {
+		transitionComment.value = '';
+		transitionCommentError.value = '';
+		transitionError.value = '';
+	}
 
 	const transitionModalTitle = computed(() => {
 		switch (transitionAction.value) {
@@ -372,30 +397,41 @@
 
 	function openTransitionModal(action: TransitionAction) {
 		transitionAction.value = action;
-		transitionComment.value = '';
-		transitionError.value = '';
+		resetTransitionModalState();
 		isTransitionModalOpen.value = true;
 	}
+
+	function closeTransitionModal() {
+		isTransitionModalOpen.value = false;
+		resetTransitionModalState();
+	}
+
+	const TRANSITION_SUCCESS_MESSAGES: Record<TransitionAction, string> = {
+		START: 'Trabajo iniciado correctamente.',
+		RESOLVE: 'Reporte marcado como resuelto.',
+		CLOSE: 'Reporte cerrado correctamente.',
+		REOPEN: 'Reporte reabierto correctamente.',
+		CANCEL: 'Reporte cancelado correctamente.',
+	};
 
 	async function handleTransition() {
 		if (!transitionAction.value || transitionLoading.value) return;
 
-		const trimmed = transitionComment.value.trim();
-		if (isTransitionCommentRequired.value && !trimmed) {
-			transitionError.value = 'El motivo de la reapertura es obligatorio.';
+		const validationMessage = validateTransitionComment();
+		if (validationMessage) {
+			transitionCommentError.value = validationMessage;
 			return;
 		}
 
-		if (trimmed && (trimmed.length < 5 || trimmed.length > 500)) {
-			transitionError.value = 'El comentario debe tener entre 5 y 500 caracteres.';
-			return;
-		}
+		const trimmed = transitionComment.value.trim();
+		const action = transitionAction.value;
 
 		transitionLoading.value = true;
 		transitionError.value = '';
+		transitionCommentError.value = '';
 
 		let endpoint = '';
-		switch (transitionAction.value) {
+		switch (action) {
 			case 'START':
 				endpoint = `/reports/${id}/start`;
 				break;
@@ -419,7 +455,8 @@
 				body: { comment: trimmed || undefined },
 			});
 			await refreshNuxtData(`report-detail-${id}`);
-			isTransitionModalOpen.value = false;
+			closeTransitionModal();
+			showToast(TRANSITION_SUCCESS_MESSAGES[action]);
 		} catch (err: any) {
 			console.error(err);
 			transitionError.value = err.data?.message || 'Error al procesar el cambio de estado.';
@@ -435,8 +472,21 @@
 	const assignPage = ref(1);
 	const assignSpecialty = ref<string>(''); // Empty string represents 'All'
 	const assignComment = ref('');
+	const assignCommentError = ref('');
 	const assignError = ref('');
 	const assignLoading = ref(false);
+
+	watch(assignComment, () => {
+		if (assignCommentError.value) assignCommentError.value = '';
+	});
+
+	function validateAssignComment(): string {
+		const trimmed = assignComment.value.trim();
+		if (trimmed && (trimmed.length < 5 || trimmed.length > 500)) {
+			return 'El comentario debe tener entre 5 y 500 caracteres.';
+		}
+		return '';
+	}
 
 	const selectedTechnician = ref<any>(null);
 
@@ -452,7 +502,12 @@
 	const isManager = computed(() => authStore.user?.role === Role.MANAGER);
 	const isReassignMode = computed(() => Boolean(report.value?.assignedToId));
 
-	const { data: techniciansResponse, pending: techniciansPending } = await useAsyncData<any>(
+	const {
+		data: techniciansResponse,
+		pending: techniciansPending,
+		error: techniciansError,
+		refresh: refreshTechnicians,
+	} = await useAsyncData<any>(
 		'technicians-list',
 		() => {
 			if (!isManager.value) return Promise.resolve(null);
@@ -478,8 +533,10 @@
 	const assignMeta = computed(() => techniciansResponse.value?.meta);
 
 	function resetAssignModalState() {
+		clearTimeout(assignSearchTimeout);
 		selectedTechnician.value = null;
 		assignComment.value = '';
+		assignCommentError.value = '';
 		assignError.value = '';
 		assignSearchInput.value = '';
 		assignSearch.value = '';
@@ -514,18 +571,18 @@
 			return;
 		}
 
-		if (
-			assignComment.value.trim() &&
-			(assignComment.value.trim().length < 5 || assignComment.value.trim().length > 500)
-		) {
-			assignError.value = 'El comentario debe tener entre 5 y 500 caracteres.';
+		const validationMessage = validateAssignComment();
+		if (validationMessage) {
+			assignCommentError.value = validationMessage;
 			return;
 		}
 
 		assignLoading.value = true;
 		assignError.value = '';
+		assignCommentError.value = '';
 
-		const endpoint = report.value?.assignedToId
+		const wasReassign = Boolean(report.value?.assignedToId);
+		const endpoint = wasReassign
 			? `/reports/${id}/reassign`
 			: `/reports/${id}/assign`;
 
@@ -539,6 +596,11 @@
 			});
 			await refreshNuxtData(`report-detail-${id}`);
 			isAssignModalOpen.value = false;
+			showToast(
+				wasReassign
+					? 'Técnico reasignado correctamente.'
+					: 'Técnico asignado correctamente.',
+			);
 		} catch (err: any) {
 			console.error(err);
 			assignError.value = err.data?.message || 'Error al asignar el técnico.';
@@ -550,7 +612,7 @@
 	const priorityLoading = ref(false);
 
 	async function handlePriorityChange(newPriority: any) {
-		if (priorityLoading.value) return;
+		if (priorityLoading.value || isTerminalStatus.value) return;
 		priorityLoading.value = true;
 		try {
 			await $api(`/reports/${id}/priority`, {
@@ -558,9 +620,10 @@
 				body: { priority: newPriority },
 			});
 			await refreshNuxtData(`report-detail-${id}`);
+			showToast('Prioridad actualizada correctamente.');
 		} catch (err: any) {
 			console.error(err);
-			alert(err.data?.message || 'Error al cambiar la prioridad');
+			showToast(err.data?.message || 'Error al cambiar la prioridad.');
 			await refreshNuxtData(`report-detail-${id}`);
 		} finally {
 			priorityLoading.value = false;
@@ -922,9 +985,18 @@
 							<div
 								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
 							>
-								<span class="font-bold text-on-surface-variant">Prioridad</span>
+								<label
+									v-if="authStore.user?.role === Role.MANAGER && !isTerminalStatus"
+									for="priority"
+									class="font-bold text-on-surface-variant"
+								>
+									Prioridad
+								</label>
+								<span v-else class="font-bold text-on-surface-variant">
+									Prioridad
+								</span>
 								<select
-									v-if="authStore.user?.role === Role.MANAGER"
+									v-if="authStore.user?.role === Role.MANAGER && !isTerminalStatus"
 									v-model="report.priority"
 									@change="handlePriorityChange(report.priority)"
 									:disabled="priorityLoading"
@@ -941,7 +1013,9 @@
 										{{ label }}
 									</option>
 								</select>
-								<span v-else class="font-medium">{{ report.priority }}</span>
+								<span v-else class="font-medium">
+									{{ PRIORITY_LABELS[report.priority] || report.priority }}
+								</span>
 							</div>
 							<div
 								class="flex justify-between border-b border-zinc-100 py-1 dark:border-zinc-800"
@@ -1369,7 +1443,12 @@
 	</div>
 
 	<!-- Modal de Transición de Estado -->
-	<Modal v-model="isTransitionModalOpen" :title="transitionModalTitle" size="xl">
+	<Modal
+		v-model="isTransitionModalOpen"
+		:title="transitionModalTitle"
+		size="xl"
+		@close="closeTransitionModal"
+	>
 		<p class="mb-6 text-on-surface-variant">
 			{{ transitionModalDescription }}
 		</p>
@@ -1382,6 +1461,7 @@
 		>
 			<div
 				v-if="transitionError"
+				role="alert"
 				class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 			>
 				<div class="flex items-center gap-2">
@@ -1392,43 +1472,52 @@
 		</Transition>
 
 		<div class="input-group">
-			<label class="input-label">
-				{{
-					isTransitionCommentRequired
-						? 'Motivo de la reapertura (OBLIGATORIO)'
-						: 'Comentario (OPCIONAL)'
-				}}
-			</label>
+			<div class="flex items-center justify-between gap-2">
+				<label for="transitionComment" class="input-label">
+					{{
+						isTransitionCommentRequired
+							? 'Motivo de la reapertura (OBLIGATORIO)'
+							: 'Comentario (OPCIONAL)'
+					}}
+				</label>
+				<span class="text-xs text-on-surface-variant">
+					{{ transitionComment.length }}/500
+				</span>
+			</div>
 			<textarea
 				v-model="transitionComment"
 				name="transitionComment"
 				id="transitionComment"
-				class="textarea min-h-35"
+				maxlength="500"
+				:aria-required="isTransitionCommentRequired || undefined"
+				:aria-invalid="Boolean(transitionCommentError)"
+				:aria-describedby="transitionCommentError ? 'transitionCommentError' : undefined"
+				:class="['textarea', 'min-h-35', { 'textarea--error': transitionCommentError }]"
 				:placeholder="
 					isTransitionCommentRequired
 						? 'Describe por qué se reabre el reporte (5 a 500 caracteres)...'
 						: 'Escribe un comentario opcional sobre este cambio...'
 				"
+				@blur="transitionCommentError = validateTransitionComment()"
 			></textarea>
 			<span
-				v-if="
-					transitionComment.trim() &&
-					(transitionComment.trim().length < 5 || transitionComment.trim().length > 500)
-				"
+				v-if="transitionCommentError"
+				id="transitionCommentError"
+				role="alert"
 				class="input-error mt-1"
 			>
-				El comentario debe tener entre 5 y 500 caracteres.
+				{{ transitionCommentError }}
 			</span>
 		</div>
 
 		<template #footer>
-			<button class="btn btn--nothing uppercase" @click="isTransitionModalOpen = false">
+			<button class="btn btn--nothing uppercase" @click="closeTransitionModal">
 				Cancelar
 			</button>
 			<button
 				class="btn uppercase"
 				:class="{ 'btn--danger': isTransitionCommentRequired }"
-				:disabled="transitionLoading || isTransitionCommentInvalid"
+				:disabled="transitionLoading"
 				@click="handleTransition"
 			>
 				{{ transitionLoading ? 'Confirmando...' : 'Confirmar' }}
@@ -1456,6 +1545,7 @@
 				<button
 					type="button"
 					class="pill animate-none font-bold"
+					:aria-pressed="!assignSpecialty"
 					:class="[
 						!assignSpecialty
 							? 'bg-inverse-surface-container-high text-inverse-on-surface'
@@ -1472,15 +1562,17 @@
 					v-for="(config, key) in TECHNICIAN_SPECIALTY_CONFIG"
 					:key="key"
 					type="button"
+					:aria-pressed="assignSpecialty === key"
 					class="pill inline-flex items-center gap-1 border-2 border-outline font-bold"
-					:style="{
-						backgroundColor: assignSpecialty === key ? config.color : 'var(--color-bg)',
-						color: assignSpecialty === key ? config.textColor : 'var(--color-text)',
-						boxShadow:
-							assignSpecialty === key
-								? '2px 2px 0px 0px var(--color-shadow)'
-								: 'none',
-					}"
+					:style="
+						assignSpecialty === key
+							? {
+									backgroundColor: config.color,
+									color: config.textColor,
+									boxShadow: '2px 2px 0px 0px var(--color-shadow)',
+								}
+							: undefined
+					"
 					@click="
 						assignSpecialty = key;
 						assignPage = 1;
@@ -1493,11 +1585,13 @@
 
 			<!-- Search bar -->
 			<div class="input-group">
+				<label for="assignSearchInput" class="sr-only">Buscar técnico</label>
 				<div class="input-box">
 					<span class="input-icon">
 						<Icon icon="ion:search-outline" :width="24" :height="24" />
 					</span>
 					<input
+						id="assignSearchInput"
 						v-model="assignSearchInput"
 						type="text"
 						class="input-field"
@@ -1507,8 +1601,14 @@
 			</div>
 
 			<!-- List -->
+			<ErrorState
+				v-if="techniciansError"
+				title="No se pudieron cargar los técnicos"
+				message="Ocurrió un problema al consultar el personal disponible. Intenta nuevamente."
+				@retry="refreshTechnicians()"
+			/>
 			<div
-				v-if="techniciansPending && technicians.length === 0"
+				v-else-if="techniciansPending && technicians.length === 0"
 				class="animate-pulse py-8 text-center font-medium text-on-surface-variant"
 			>
 				Cargando técnicos...
@@ -1526,6 +1626,7 @@
 					type="button"
 					:disabled="isCurrentAssignee(tech)"
 					:aria-disabled="isCurrentAssignee(tech) || undefined"
+					:aria-pressed="selectedTechnician?.id === tech.id"
 					class="box mb-2 flex w-full flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-container-high p-3 text-left transition-colors"
 					:class="{
 						'cursor-pointer hover:bg-sch-hover': !isCurrentAssignee(tech),
@@ -1587,22 +1688,32 @@
 
 			<!-- Comment / Note -->
 			<div class="input-group pt-2">
-				<label class="input-label">Nota o Comentario (OPCIONAL)</label>
+				<div class="flex items-center justify-between gap-2">
+					<label for="assignComment" class="input-label">
+						Nota o Comentario (OPCIONAL)
+					</label>
+					<span class="text-xs text-on-surface-variant">
+						{{ assignComment.length }}/500
+					</span>
+				</div>
 				<textarea
 					v-model="assignComment"
 					name="assignComment"
 					id="assignComment"
-					class="textarea min-h-24"
+					maxlength="500"
+					:aria-invalid="Boolean(assignCommentError)"
+					:aria-describedby="assignCommentError ? 'assignCommentError' : undefined"
+					:class="['textarea', 'min-h-24', { 'textarea--error': assignCommentError }]"
 					placeholder="EJ. Favor de dar prioridad alta..."
+					@blur="assignCommentError = validateAssignComment()"
 				></textarea>
 				<span
-					v-if="
-						assignComment.trim() &&
-						(assignComment.trim().length < 5 || assignComment.trim().length > 500)
-					"
+					v-if="assignCommentError"
+					id="assignCommentError"
+					role="alert"
 					class="input-error mt-1"
 				>
-					El comentario debe tener entre 5 y 500 caracteres.
+					{{ assignCommentError }}
 				</span>
 			</div>
 
@@ -1615,6 +1726,7 @@
 			>
 				<div
 					v-if="assignError"
+					role="alert"
 					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 				>
 					<div class="flex items-center gap-2">
@@ -1634,9 +1746,7 @@
 				:disabled="
 					!selectedTechnician ||
 					isCurrentAssignee(selectedTechnician) ||
-					assignLoading ||
-					(assignComment.trim().length > 0 &&
-						(assignComment.trim().length < 5 || assignComment.trim().length > 500))
+					assignLoading
 				"
 				@click="handleAssign"
 			>

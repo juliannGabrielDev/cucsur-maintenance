@@ -238,7 +238,8 @@
 		&:focus-within {
 			@apply bg-surface-field-focus;
 		}
-		&.input-box--error {
+		&.input-box--error,
+		&.textarea--error {
 			@apply border-danger;
 		}
 	}

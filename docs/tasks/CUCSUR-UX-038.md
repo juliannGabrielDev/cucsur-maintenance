@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Ready`, unblocked by `CUCSUR-UX-023` merged on `origin/main`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web Slice 1 verified locally on `fix/cucsur-ux-038-web-manager-controls`; Mobile Slice 2 next).
 - Priority and reason — P2 (`UX-026`, `UX-027`). Manager assignment/reopen/decision modals on `WEB-022` have keyboard/ARIA barriers, premature 1-char errors, unreachable empty-reopen validation, shared `errorMessage` leaks on `Escape`, and missing load-error/toast feedback; inline priority selects on `WEB-015` duplicate `id="priority"`, lack `aria-label`, call `alert()` on HTTP 500, leave stats stale, and `#priority` stays enabled on terminal reports (`WEB-022`).
 
 ## Related audit findings
@@ -33,6 +33,7 @@ At `4c3551b`:
 
 - Full app-wide dialog/focus-trap/reduced-motion audit (`CUCSUR-DS-042`).
 - Manager export modal date filter preservation and access codes (`CUCSUR-WEB-040`).
+- Adding inline priority selects to `/manager/reports/services` (`WEB-017` deferred until product requests inline editing parity on services; priority remains editable on `WEB-022`).
 
 ## Dependencies
 
@@ -40,6 +41,7 @@ At `4c3551b`:
 
 ## Affected files
 
+- `apps/web/app/assets/css/main.css`
 - `apps/web/app/pages/manager/reports/[id].vue`
 - `apps/web/app/components/reports/ReportDetail.vue`
 - `apps/web/app/pages/manager/reports/faults/index.vue`
@@ -72,7 +74,7 @@ At `4c3551b`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| Web | `3e279fb` (`fix/cucsur-ux-038-web-manager-controls`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Playwright `report-role-actions.spec.ts` **28/28 passed (32.9s)** covering isolated Manager Approve/Reject modal errors on `Escape`, blur/submit validation, technicians load-error + retry, `aria-pressed` specialty pills, non-premature assign comment validation, reachable empty `Reabrir` validation + `"motivo"` copy + `/500` counter + toasts, terminal priority lock on `WEB-022`, and unique labeled inline priority selects without `alert()` + stats refresh on `WEB-015`. Live API check and Mobile Slice 2 pending. | Pending PR |
 | Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
 
 ## Follow-up tasks

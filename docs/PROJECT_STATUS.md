@@ -399,6 +399,16 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **37/37 passed** (incl. 2 new tests in `tests/rejection-reason.test.mjs`).
 - Android/iOS physical device/emulator runtime QA remains open before closing `UX-023` and `UX-024`.
+- Merged into `origin/main` at `3e279fb` (PR #57).
+
+## CUCSUR-UX-038 · Web manager controls, modal isolation and priority guards (Slice 1)
+
+Branch `fix/cucsur-ux-038-web-manager-controls` from `3e279fb`. Updated `apps/web/app/pages/manager/reports/[id].vue` to isolate `rejectErrorMessage`/`approveErrorMessage`, reset modal state on `@close`, validate on blur/submit with clear-on-edit, trim optional Approve comment, add `for`/`id`, `aria-invalid`/`aria-describedby`, `maxlength` + counters, and confirmation toasts. Updated `apps/web/app/components/reports/ReportDetail.vue` with technicians load-error `ErrorState` + retry, `aria-pressed` specialty pills, blur/submit validation without premature disabling on `Asignar` or empty `Reabrir`, `"motivo"` copy, `/500` counters, toasts across transitions/assign/priority (replacing `alert()`), and terminal status priority lock (`CLOSED`, `CANCELLED`, `REJECTED`). Updated `apps/web/app/pages/manager/reports/faults/index.vue` with unique `priority-${reporte.id}` IDs, `aria-label`, toast instead of `alert()`, `manager-faults-stats` refresh on update, and terminal row disable. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 3 `CUCSUR-UX-038` tests.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **28/28 passed (32.9s)**.
+- Live API check and Mobile Slice 2 remain open. `UX-026` and `UX-027` stay open.
 
 ## Release blockers
 

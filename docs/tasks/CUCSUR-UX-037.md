@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web Slice 1 merged in PR #56 `4c3551b`; Mobile Slice 2 verified locally on `fix/cucsur-ux-037-mobile-head-decisions`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web PR #56 `4c3551b` and Mobile PR #57 `3e279fb` merged on `origin/main`; live/device QA open).
 - Priority and reason — P2 (`UX-023`, `UX-024`). Decision modals leak stale errors on `Escape`/backdrop close and validate optional comments on the first character; `DepartmentCard` hardcodes a manager-only user route; multi-department pending badges stay stale after decisions; and rejection reasons are buried inside the bottom history timeline for Members.
 
 ## Related audit findings
@@ -85,8 +85,8 @@ At `a065ecd`:
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
 | Web | `abe3309` (`fix/cucsur-ux-037-web-head-decisions`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Playwright `report-role-actions.spec.ts` **25/25 passed (31.7s)** covering isolated Approve/Reject modal errors on `Escape`, blur/submit validation, `for`/`id` + `maxlength="250"` + counter, `Modal.vue` dialog ARIA, toast confirmation, `my-headed-departments` refresh, top `REJECTED` reason callout, and role-gated `DepartmentCard` Head link. `cucsur-reviewer` Approved with notes. Live API check pending. | PR #56 / `4c3551b` |
-| Mobile | `4c3551b` (`fix/cucsur-ux-037-mobile-head-decisions`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` exit 0 (0 diagnostics); `node --test` **37/37 passed** (incl. 2 new tests in `tests/rejection-reason.test.mjs`). Fixed `report-transition-sheet.tsx` error-clear on typing, `"de Servicios Generales"` copy, `maxLength` + character counter; invalidated `departmentKeys.my()`, `['faults-stats']`, and `['services-stats']` in `useReportTransition` and `useAssignReport`; debounced `MOB-005` search, reset `page` to `1` on `Todas`, fixed `"Aquí está tu resumen."`; added `utils/rejection-reason.ts` and top `Motivo del rechazo` callout in `report-details.tsx`. Android/iOS device QA pending. | Pending PR |
+| Mobile | `4c3551b` (`fix/cucsur-ux-037-mobile-head-decisions`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` exit 0 (0 diagnostics); `node --test` **37/37 passed** (incl. 2 new tests in `tests/rejection-reason.test.mjs`). Fixed `report-transition-sheet.tsx` error-clear on typing, `"de Servicios Generales"` copy, `maxLength` + character counter, `Input.Label className="mb-0"`, and `${action}-${isOpen}` remount key; invalidated `departmentKeys.my()`, `['faults-stats']`, and `['services-stats']` in `useReportTransition` and `useAssignReport`; debounced `MOB-005` search, reset `page` to `1` on `Todas`, fixed `"Aquí está tu resumen."`; added `utils/rejection-reason.ts` and top `Motivo del rechazo` callout in `report-details.tsx` (`#b91c1c` light / `brand.danger` dark, `changedBy.name` in `accessibilityLabel`). Android/iOS device QA pending. | PR #57 / `3e279fb` |
 
 ## Follow-up tasks
 
-- Successor brief [CUCSUR-UX-038](CUCSUR-UX-038.md) is prepared (`Ready`, not started).
+- Successor brief [CUCSUR-UX-038](CUCSUR-UX-038.md) is active (`Review`, Web Slice 1 ready locally).
