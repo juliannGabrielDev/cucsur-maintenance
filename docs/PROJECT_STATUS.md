@@ -541,7 +541,16 @@ Branch `fix/cucsur-ux-020-mobile-signin` from `72a2d1b`. Updated `apps/mobile/sr
 Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **55/55 passed** (incl. 4 new `login-auth.test.mjs`).
-- Android/iOS device QA (light/dark themes, keyboard, focus, TalkBack/VoiceOver, offline retry) and live API checks remain open; `UX-001` and `UX-002` stay open.
+- Android/iOS device QA (light/dark themes, keyboard, focus, TalkBack/VoiceOver, offline retry) and live API checks remain open; `UX-001` and `UX-002` stay open. Merged into `origin/main` at `0cc0912` (PR #73).
+
+## CUCSUR-UX-034 · Web submission feedback (Slice 1)
+
+Branch `fix/cucsur-ux-034-web-submission-feedback` from `0cc0912`. Prepared `docs/tasks/CUCSUR-UX-034.md`. Added `apps/web/app/utils/report-submit-error.ts` (`getReportSubmitErrorMessage`). Updated `apps/web/app/components/reports/FaultForm.vue` and `apps/web/app/components/reports/ServiceForm.vue` with `novalidate`, enabled submit when invalid (separating `isSending` from VeeValidate `isSubmitting` so `<fieldset>` never blocks focus during client validation), focus on first invalid control, labeled and auto-focused `"Otro"` (`FaultForm`) and `"Otros materiales"` (`ServiceForm`), inline `role="alert"` error banners replacing all `window.alert()` calls, staged per-file `uploadedId` reuse on `FaultForm` retries (preventing duplicate `POST /upload`), `ServiceForm` redirect to `/${prefix}/reports/${report.id}` with `Toast.vue` confirmation, inline `role="alert"` + `Reintentar` when Head `/departments/my` fails, dirty-form `beforeunload` + `onBeforeRouteLeave` guards, keyboard-activatable evidence thumbnail `<button>`s opening a `role="dialog" aria-modal="true"` lightbox with `Escape` close and focus return, and `onBeforeUnmount` `blob:` URL cleanup. Updated `apps/web/tests/e2e/service-description.spec.ts` (`#description-error` + detail redirect) and added `apps/web/tests/e2e/submission-feedback.spec.ts`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/service-description.spec.ts tests/e2e/submission-feedback.spec.ts --workers=1`: **7/7 passed (12.9s)**.
+- Mobile Slice 2 (`MOB-009`, `MOB-010`), live API checks, and screen-reader checks remain open; `UX-013`–`UX-016` stay open.
 
 ## Release blockers
 

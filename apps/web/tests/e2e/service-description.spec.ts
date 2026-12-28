@@ -138,7 +138,7 @@ test.describe('CUCSUR-UX-021 · Web service description validation', () => {
 			await expect(description).not.toHaveAttribute('aria-invalid', 'true');
 
 			await Promise.all([
-				page.waitForURL(`**${member.redirectPath}`),
+				page.waitForURL(`**${member.redirectPath}/reports/rep-1`),
 				submit.click(),
 			]);
 
@@ -173,7 +173,7 @@ test.describe('CUCSUR-UX-021 · Web service description validation', () => {
 				await page.locator('#description').fill('  ');
 				await page.getByRole('button', { name: /finalizar y solicitar/i }).click();
 
-				await expect(page.getByRole('alert')).toHaveText(DESCRIPTION_ERROR);
+				await expect(page.locator('#description-error')).toHaveText(DESCRIPTION_ERROR);
 				await expect(page.locator('#description')).toHaveAttribute('aria-invalid', 'true');
 				expect(posts).toBe(0);
 			} finally {

@@ -7,10 +7,26 @@
 	import { CreateServiceSchema } from '~/schemas/reports.zod';
 	import { useAuthStore } from '~/stores/auth';
 	import { ReportType, Role, ServiceCategory } from '~/types/domain.types';
+	import type { ApiCreateReportResponse } from '~/types/reports.types';
+	import { ROLE_ROUTE_MAP } from '~/utils/labels';
+	import { getReportSubmitErrorMessage } from '~/utils/report-submit-error';
+
+	const OTHER_MATERIAL_OPTION = 'Otros materiales';
+
+	const submitError = ref('');
+	const isSending = ref(false);
+	const isSubmitted = ref(false);
+	const customSubjectText = ref('');
 
 	const { $api } = useNuxtApp();
 	const authStore = useAuthStore();
-	const { headedDepartments, isMultiDepartmentHead } = useHeadedDepartments();
+	const { showToast } = useToast();
+	const {
+		headedDepartments,
+		isMultiDepartmentHead,
+		error: departmentsError,
+		refresh: refreshDepartments,
+	} = useHeadedDepartments();
 
 	const { values, errors, defineField, handleSubmit, isSubmitting, resetField } = useForm({
 		validationSchema: toTypedSchema(CreateServiceSchema),
@@ -29,10 +45,27 @@
 	const [description, descriptionAttrs] = defineField('description');
 	const [departmentId] = defineField('departmentId');
 
+	const firstCategoryBtnRef = ref<HTMLButtonElement | null>(null);
+	const firstSubjectRadioRef = ref<HTMLInputElement | null>(null);
+	const customSubjectInputRef = ref<HTMLInputElement | null>(null);
+	const descriptionRef = ref<HTMLTextAreaElement | null>(null);
+	const departmentRef = ref<HTMLSelectElement | null>(null);
+	const sedeRef = ref<HTMLSelectElement | null>(null);
+	const locationRef = ref<HTMLInputElement | null>(null);
+
+	const setFirstCategoryBtnRef = (el: unknown, index: number) => {
+		if (index === 0) firstCategoryBtnRef.value = el as HTMLButtonElement | null;
+	};
+	const setFirstSubjectRadioRef = (el: unknown, index: number) => {
+		if (index === 0) firstSubjectRadioRef.value = el as HTMLInputElement | null;
+	};
+
+	const isDepartmentHead = computed(() => authStore.userRole === Role.DEPARTMENT_HEAD);
+
 	watch(
 		headedDepartments,
 		(depts) => {
-			if (authStore.userRole !== Role.DEPARTMENT_HEAD || depts.length === 0) return;
+			if (!isDepartmentHead.value || depts.length === 0) return;
 			if (departmentId.value && depts.some((d) => d.id === departmentId.value)) return;
 			const memberDeptId = authStore.user?.department?.id;
 			const fallbackId =
@@ -58,37 +91,114 @@
 		return SERVICE_SUBJECTS[values.category as ServiceCategory] ?? [];
 	});
 
-	watch(subjectRadio, (val) => {
-		subject.value = val;
+	const isDirty = computed(() => {
+		if (isSubmitted.value) return false;
+		return Boolean(
+			category.value ||
+				subject.value?.trim() ||
+				customSubjectText.value.trim() ||
+				description.value?.trim() ||
+				sede.value ||
+				location.value?.trim(),
+		);
+	});
+
+	function handleBeforeUnload(event: BeforeUnloadEvent) {
+		if (!isDirty.value) return;
+		event.preventDefault();
+		event.returnValue = '';
+	}
+
+	onMounted(() => {
+		window.addEventListener('beforeunload', handleBeforeUnload);
+	});
+
+	onBeforeUnmount(() => {
+		window.removeEventListener('beforeunload', handleBeforeUnload);
+	});
+
+	onBeforeRouteLeave(() => {
+		if (!isDirty.value) return true;
+		return window.confirm('Tienes cambios sin guardar. ¿Seguro que quieres salir?');
+	});
+
+	watch([category, subject, sede, location, description, departmentId], () => {
+		if (submitError.value) submitError.value = '';
+	});
+
+	watch(subjectRadio, async (val) => {
+		if (val === OTHER_MATERIAL_OPTION) {
+			resetField('subject');
+			await nextTick();
+			customSubjectInputRef.value?.focus();
+		} else {
+			subject.value = val;
+			customSubjectText.value = '';
+		}
+	});
+
+	watch(customSubjectText, (val) => {
+		if (subjectRadio.value === OTHER_MATERIAL_OPTION) {
+			subject.value = val;
+		}
 	});
 
 	function selectCategory(selected: ServiceCategory) {
 		category.value = selected;
 		resetField('subject');
 		subjectRadio.value = '';
+		customSubjectText.value = '';
 	}
 
-	const onSubmit = handleSubmit(async (values) => {
-		try {
-			await $api('/reports/create', {
-				method: 'POST',
-				body: values,
-			});
-			const roleMap: Record<Role, string> = {
-				[Role.MEMBER]: '/member',
-				[Role.DEPARTMENT_HEAD]: '/head',
-				[Role.TECHNICIAN]: '/technician',
-				[Role.MANAGER]: '/manager',
-			};
-			const role = authStore.user?.role;
-			await navigateTo(role && roleMap[role] ? roleMap[role] : '/member');
-		} catch (e) {
-			console.error('Error al enviar', e);
-			alert(
-				'Ocurrió un error al enviar la solicitud. Por favor, verifica los datos e intenta de nuevo.',
-			);
+	function focusFirstInvalid(invalidErrors: Record<string, string | undefined>) {
+		if (invalidErrors.category) {
+			firstCategoryBtnRef.value?.focus();
+		} else if (invalidErrors.subject) {
+			if (subjectRadio.value === OTHER_MATERIAL_OPTION) {
+				customSubjectInputRef.value?.focus();
+			} else {
+				firstSubjectRadioRef.value?.focus();
+			}
+		} else if (invalidErrors.description) {
+			descriptionRef.value?.focus();
+		} else if (invalidErrors.departmentId) {
+			departmentRef.value?.focus();
+		} else if (invalidErrors.sede) {
+			sedeRef.value?.focus();
+		} else if (invalidErrors.location) {
+			locationRef.value?.focus();
 		}
-	});
+	}
+
+	const onSubmit = handleSubmit(
+		async (formValues) => {
+			if (isSending.value) return;
+			submitError.value = '';
+			isSending.value = true;
+			try {
+				const report = await $api<ApiCreateReportResponse>('/reports/create', {
+					method: 'POST',
+					body: formValues,
+				});
+
+				isSubmitted.value = true;
+				showToast('Solicitud de servicio enviada correctamente.');
+
+				const role = authStore.user?.role;
+				const prefix = (role && ROLE_ROUTE_MAP[role]) || 'member';
+				await navigateTo(`/${prefix}/reports/${report.id}`);
+			} catch (e) {
+				console.error('Error al enviar', e);
+				submitError.value = getReportSubmitErrorMessage(e, 'service');
+			} finally {
+				isSending.value = false;
+			}
+		},
+		async ({ errors: invalidErrors }) => {
+			await nextTick();
+			focusFirstInvalid(invalidErrors);
+		},
+	);
 </script>
 
 <template>
@@ -105,18 +215,24 @@
 		</div>
 	</header>
 	<form novalidate @submit="onSubmit">
-		<fieldset :disabled="isSubmitting">
+		<fieldset :disabled="isSending">
 			<legend class="text-body-bold">
 				Tipo de servicio<span class="text-danger">*</span>
 			</legend>
-			<span v-if="errors.category" class="input-error mb-2 block">{{
-				errors.category
-			}}</span>
+			<span
+				v-if="errors.category"
+				id="service-category-error"
+				role="alert"
+				class="input-error mb-2 block"
+				>{{ errors.category }}</span
+			>
 			<div class="service-type-grid">
 				<button
-					v-for="option in serviceCategoryOptions"
+					v-for="(option, index) in serviceCategoryOptions"
 					:key="option.value"
+					:ref="(el) => setFirstCategoryBtnRef(el, index)"
 					type="button"
+					:aria-pressed="category === option.value"
 					:class="[
 						'service-type-card',
 						{ 'service-type-card--active': category === option.value },
@@ -138,7 +254,7 @@
 					<p class="input-label">Asunto<span>*</span></p>
 					<div class="radio-group">
 						<label
-							v-for="sub in availableSubjects"
+							v-for="(sub, index) in availableSubjects"
 							:key="sub"
 							:class="[
 								'radio-option',
@@ -146,6 +262,7 @@
 							]"
 						>
 							<input
+								:ref="(el) => setFirstSubjectRadioRef(el, index)"
 								v-model="subjectRadio"
 								type="radio"
 								name="subject"
@@ -156,19 +273,58 @@
 							{{ sub }}
 						</label>
 					</div>
-					<span v-if="errors.subject" class="input-error">{{
-						errors.subject
-					}}</span>
+					<Transition name="slide-down">
+						<div
+							v-if="subjectRadio === OTHER_MATERIAL_OPTION"
+							class="input-group mt-3 mb-0"
+						>
+							<label for="service-custom-subject" class="input-label">
+								Especifica los materiales<span>*</span>
+							</label>
+							<div :class="['input-box', { 'input-box--error': errors.subject }]">
+								<span class="input-icon">
+									<Icon
+										icon="ion:create-outline"
+										class="text-on-surface-variant"
+										width="24px"
+										height="24px"
+									/>
+								</span>
+								<input
+									id="service-custom-subject"
+									ref="customSubjectInputRef"
+									v-model="customSubjectText"
+									type="text"
+									class="input-field"
+									placeholder="Ej. Marcadores para pizarrón, cintas..."
+									aria-required="true"
+									:aria-invalid="errors.subject ? 'true' : undefined"
+									:aria-describedby="
+										errors.subject ? 'service-subject-error' : undefined
+									"
+								/>
+							</div>
+						</div>
+					</Transition>
+					<span
+						v-if="errors.subject"
+						id="service-subject-error"
+						role="alert"
+						class="input-error"
+						>{{ errors.subject }}</span
+					>
 				</div>
 			</Transition>
 		</fieldset>
-		<fieldset :disabled="isSubmitting">
+		<fieldset :disabled="isSending">
 			<legend class="text-body-bold">Descripción<span class="text-danger">*</span></legend>
+			<label for="description" class="sr-only">Descripción del servicio</label>
 			<textarea
+				id="description"
+				ref="descriptionRef"
 				v-model="description"
 				v-bind="descriptionAttrs"
 				name="description"
-				id="description"
 				:class="['textarea min-h-35', { 'input-box--error': errors.description }]"
 				placeholder="Describe lo que necesitas con mayor detalle."
 				aria-required="true"
@@ -184,38 +340,68 @@
 				{{ errors.description }}
 			</span>
 		</fieldset>
-		<fieldset v-if="isMultiDepartmentHead" :disabled="isSubmitting">
+		<fieldset
+			v-if="isMultiDepartmentHead || (isDepartmentHead && departmentsError)"
+			:disabled="isSending"
+		>
 			<legend class="text-body-bold">Área</legend>
-			<label for="service-department" class="input-label block">
-				Departamento o laboratorio<span>*</span>
-			</label>
-			<select
-				v-model="departmentId"
-				name="departmentId"
-				id="service-department"
-				class="select mb-2 w-full"
+			<div
+				v-if="departmentsError"
+				role="alert"
+				class="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 			>
-				<option v-for="dept in headedDepartments" :key="dept.id" :value="dept.id">
-					{{ dept.name }}
-				</option>
-			</select>
+				<span>No pudimos cargar tus departamentos asignados.</span>
+				<button
+					type="button"
+					class="btn btn--danger btn--compact"
+					@click="() => refreshDepartments()"
+				>
+					Reintentar
+				</button>
+			</div>
+			<template v-else>
+				<label for="service-department" class="input-label block">
+					Departamento o laboratorio<span>*</span>
+				</label>
+				<select
+					id="service-department"
+					ref="departmentRef"
+					v-model="departmentId"
+					name="departmentId"
+					class="select mb-2 w-full"
+				>
+					<option v-for="dept in headedDepartments" :key="dept.id" :value="dept.id">
+						{{ dept.name }}
+					</option>
+				</select>
+			</template>
 		</fieldset>
-		<fieldset :disabled="isSubmitting">
+		<fieldset :disabled="isSending">
 			<legend class="text-body-bold">Ubicación</legend>
 			<label for="sede" class="input-label block">Sede<span>*</span></label>
 			<select
+				id="sede"
+				ref="sedeRef"
 				v-model="sede"
 				name="sede"
-				id="sede"
-				:class="['select mb-6', { 'select--error': errors.sede }]"
+				:class="['select mb-2', { 'select--error': errors.sede }]"
+				aria-required="true"
+				:aria-invalid="errors.sede ? 'true' : undefined"
+				:aria-describedby="errors.sede ? 'service-sede-error' : undefined"
 			>
 				<option :value="undefined" disabled>Selecciona una sede...</option>
 				<option v-for="(label, key) in CAMPUS_LABELS" :key="key" :value="key">
 					{{ label }}
 				</option>
 			</select>
-			<span v-if="errors.sede" class="input-error mb-4 block">{{ errors.sede }}</span>
-			<div class="input-group">
+			<span
+				v-if="errors.sede"
+				id="service-sede-error"
+				role="alert"
+				class="input-error mb-4 block"
+				>{{ errors.sede }}</span
+			>
+			<div class="input-group mt-4">
 				<label for="location" class="input-label">Zona específica<span>*</span></label>
 				<div :class="['input-box', { 'input-box--error': errors.location }]">
 					<span class="input-icon">
@@ -227,23 +413,47 @@
 						/>
 					</span>
 					<input
+						id="location"
+						ref="locationRef"
 						v-model="location"
 						type="text"
 						name="location"
-						id="location"
 						class="input-field"
 						placeholder="(EJ. Pasillo norte, planta baja)"
+						aria-required="true"
+						:aria-invalid="errors.location ? 'true' : undefined"
+						:aria-describedby="errors.location ? 'service-location-error' : undefined"
 					/>
 				</div>
-				<span v-if="errors.location" class="input-error">{{ errors.location }}</span>
+				<span
+					v-if="errors.location"
+					id="service-location-error"
+					role="alert"
+					class="input-error"
+					>{{ errors.location }}</span
+				>
 			</div>
 		</fieldset>
+
+		<div
+			v-if="submitError"
+			id="service-submit-error"
+			role="alert"
+			aria-live="assertive"
+			class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+		>
+			<div class="flex items-center gap-2">
+				<Icon icon="ion:alert-circle-outline" width="20px" height="20px" />
+				<span>{{ submitError }}</span>
+			</div>
+		</div>
+
 		<button
 			type="submit"
-			:disabled="isSubmitting"
-			:class="['btn', { 'btn--disabled': isSubmitting }]"
+			:disabled="isSending"
+			:class="['btn', { 'btn--disabled': isSending }]"
 		>
-			<template v-if="isSubmitting">
+			<template v-if="isSending">
 				Enviando...
 				<Icon
 					icon="ion:sync-outline"
@@ -319,6 +529,9 @@
 	}
 	.radio-option {
 		@apply flex cursor-pointer items-center gap-2.5 font-sans text-sm font-medium text-on-surface select-none;
+	}
+	.radio-option:has(:focus-visible) {
+		@apply rounded-md outline-2 outline-offset-2 outline-primary;
 	}
 	.radio-dot {
 		@apply size-4 shrink-0 rounded-full border-2 border-outline transition-all duration-100;
