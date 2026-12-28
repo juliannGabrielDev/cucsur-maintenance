@@ -44,7 +44,24 @@ export const PasswordInput = forwardRef<
 						autoCorrect={false}
 						{...props}
 					/>
-					<Pressable onPress={toggleVisibility} className="pr-4">
+					<Pressable
+						onPress={toggleVisibility}
+						accessibilityRole="button"
+						accessibilityLabel={
+							isVisible
+								? 'Ocultar contraseña'
+								: 'Mostrar contraseña'
+						}
+						accessibilityState={{ selected: isVisible }}
+						hitSlop={8}
+						style={{
+							minHeight: 44,
+							minWidth: 44,
+							alignItems: 'center',
+							justifyContent: 'center',
+							paddingRight: 8,
+						}}
+					>
 						<Feather
 							name={isVisible ? 'eye-off' : 'eye'}
 							size={20}

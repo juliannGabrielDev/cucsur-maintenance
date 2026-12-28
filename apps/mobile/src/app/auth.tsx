@@ -6,25 +6,65 @@ import { Input } from '@/components/forms/input';
 import { PasswordInput } from '@/components/forms/password-input';
 import { DotBackground } from '@/components/ui/dot-background';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
+import { brand } from '@/constants/theme';
+import { useThemeColors, useStyles, type ThemeColors } from '@/hooks/use-theme';
 import { loginSchema, type LoginFormData } from '@/schemas/auth.zod';
 import { useAuthStore } from '@/stores/use-auth-store';
+import { getLoginErrorMessage } from '@/utils/auth-error';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
 import { Image } from 'expo-image';
+import { Link } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { Pressable, ScrollView, View } from 'react-native';
-import Animated, { LinearTransition } from 'react-native-reanimated';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import {
+	Controller,
+	type FieldErrors,
+	useForm,
+} from 'react-hook-form';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, {
+	LinearTransition,
+	useReducedMotion,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const REMEMBERED_EMAIL_KEY = 'remembered_user_email';
 
+const createStyles = (_colors: ThemeColors) =>
+	StyleSheet.create({
+		errorBanner: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: 8,
+			marginTop: 12,
+			padding: 12,
+			borderRadius: 12,
+			borderWidth: 2,
+			borderColor: brand.danger,
+			backgroundColor: 'rgba(255, 107, 107, 0.12)',
+		},
+		errorBannerText: {
+			flex: 1,
+			color: brand.danger,
+		},
+	});
+
 export default function AuthScreen() {
 	const insets = useSafeAreaInsets();
+	const reduceMotion = useReducedMotion();
+	const { colors } = useThemeColors();
+	const styles = useStyles((c) => createStyles(c));
 	const [rememberEmail, setRememberEmail] = useState(false);
 	const [loginError, setLoginError] = useState<string | null>(null);
+
+	const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+	const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+	const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+	const fieldOffsetsRef = useRef<{ email: number; password: number }>({
+		email: 0,
+		password: 0,
+	});
 
 	// ==========================================
 	// login
@@ -38,6 +78,8 @@ export default function AuthScreen() {
 		formState: { errors, isSubmitting },
 	} = useForm<LoginFormData>({
 		resolver: zodResolver(loginSchema),
+		mode: 'onTouched',
+		reValidateMode: 'onChange',
 		defaultValues: {
 			email: '',
 			password: '',
@@ -60,22 +102,49 @@ export default function AuthScreen() {
 		loadSavedEmail();
 	}, [setValue]);
 
+	const clearLoginError = () => {
+		if (loginError) {
+			setLoginError(null);
+		}
+	};
+
+	const onInvalid = (invalidErrors: FieldErrors<LoginFormData>) => {
+		const scrollToField = (y: number) => {
+			scrollViewRef.current?.scrollTo({
+				y: Math.max(0, y - 16),
+				animated: !reduceMotion,
+			});
+		};
+
+		if (invalidErrors.email) {
+			scrollToField(fieldOffsetsRef.current.email);
+			emailInputRef.current?.focus();
+		} else if (invalidErrors.password) {
+			scrollToField(fieldOffsetsRef.current.password);
+			passwordInputRef.current?.focus();
+		}
+	};
+
 	const onSubmit = async (data: LoginFormData) => {
 		setLoginError(null);
 		try {
-			if (rememberEmail) {
-				await SecureStore.setItemAsync(
-					REMEMBERED_EMAIL_KEY,
-					data.email,
-				);
-			} else {
-				await SecureStore.deleteItemAsync(REMEMBERED_EMAIL_KEY);
-			}
 			await login(data);
-		} catch (err: any) {
-			setLoginError(
-				err?.response?.data?.message ?? 'Error al iniciar sesión.',
-			);
+
+			// Persist only the normalized email after authentication succeeds.
+			try {
+				if (rememberEmail) {
+					await SecureStore.setItemAsync(
+						REMEMBERED_EMAIL_KEY,
+						data.email,
+					);
+				} else {
+					await SecureStore.deleteItemAsync(REMEMBERED_EMAIL_KEY);
+				}
+			} catch (storageErr) {
+				console.error('Error al guardar correo recordado:', storageErr);
+			}
+		} catch (err: unknown) {
+			setLoginError(getLoginErrorMessage(err));
 		}
 	};
 
@@ -84,7 +153,9 @@ export default function AuthScreen() {
 			<DotBackground />
 			<KeyboardAvoidingView>
 				<ScrollView
+					ref={scrollViewRef}
 					className="flex-1"
+					keyboardShouldPersistTaps="handled"
 					contentContainerStyle={{
 						paddingBottom: insets.bottom + 20,
 					}}
@@ -114,56 +185,97 @@ export default function AuthScreen() {
 
 					{/* form */}
 					<Animated.View
-						layout={LinearTransition.springify()}
+						layout={
+							reduceMotion
+								? undefined
+								: LinearTransition.springify()
+						}
 						className="card w-full p-6"
 					>
-						<Controller
-							control={control}
-							name="email"
-							render={({
-								field: { onChange, onBlur, value },
-							}) => (
-								<Input hasError={!!errors.email}>
-									<Input.Label required>
-										Correo Electrónico
-									</Input.Label>
-									<Input.Container>
-										<Input.Icon name="mail-outline" />
-										<Input.Field
-											placeholder="Ingrese su correo electrónico"
-											autoComplete="email"
-											keyboardType="email-address"
-											autoCapitalize="none"
-											onChangeText={onChange}
-											onBlur={onBlur}
-											value={value}
-										/>
-									</Input.Container>
-									<Input.Error>
-										{errors.email?.message}
-									</Input.Error>
-								</Input>
-							)}
-						/>
+						<View
+							onLayout={(event) => {
+								fieldOffsetsRef.current.email =
+									event.nativeEvent.layout.y;
+							}}
+						>
+							<Controller
+								control={control}
+								name="email"
+								render={({
+									field: { onChange, onBlur, value },
+								}) => (
+									<Input hasError={!!errors.email}>
+										<Input.Label required>
+											Correo Electrónico
+										</Input.Label>
+										<Input.Container>
+											<Input.Icon name="mail-outline" />
+											<Input.Field
+												ref={emailInputRef}
+												placeholder="Ingrese su correo electrónico"
+												accessibilityLabel="Correo Electrónico"
+												autoComplete="email"
+												autoCorrect={false}
+												keyboardType="email-address"
+												autoCapitalize="none"
+												returnKeyType="next"
+												onSubmitEditing={() =>
+													passwordInputRef.current?.focus()
+												}
+												onChangeText={(text) => {
+													clearLoginError();
+													onChange(text);
+												}}
+												onBlur={onBlur}
+												value={value}
+											/>
+										</Input.Container>
+										<Input.Error>
+											{errors.email?.message}
+										</Input.Error>
+									</Input>
+								)}
+							/>
+						</View>
 
-						<Controller
-							control={control}
-							name="password"
-							render={({
-								field: { onChange, onBlur, value },
-							}) => (
-								<PasswordInput
-									icon="lock-closed-outline"
-									label="Contraseña"
-									placeholder="••••••••"
-									required
-									onChangeText={onChange}
-									onBlur={onBlur}
-									value={value}
-									error={errors.password?.message}
-								/>
-							)}
-						/>
+						<View
+							onLayout={(event) => {
+								fieldOffsetsRef.current.password =
+									event.nativeEvent.layout.y;
+							}}
+						>
+							<Controller
+								control={control}
+								name="password"
+								render={({
+									field: { onChange, onBlur, value },
+								}) => (
+									<PasswordInput
+										ref={passwordInputRef}
+										icon="lock-closed-outline"
+										label="Contraseña"
+										accessibilityLabel="Contraseña"
+										placeholder="••••••••"
+										autoComplete="current-password"
+										returnKeyType="go"
+										onSubmitEditing={() => {
+											void handleSubmit(
+												onSubmit,
+												onInvalid,
+											)();
+										}}
+										required
+										onChangeText={(text) => {
+											clearLoginError();
+											onChange(text);
+										}}
+										onBlur={onBlur}
+										value={value}
+										error={errors.password?.message}
+									/>
+								)}
+							/>
+						</View>
 
 						<Checkbox
 							label="Recordar mi correo"
@@ -173,10 +285,30 @@ export default function AuthScreen() {
 							}
 						/>
 
+						{loginError ? (
+							<View
+								accessibilityRole="alert"
+								accessibilityLiveRegion="assertive"
+								style={styles.errorBanner}
+							>
+								<Ionicons
+									name="alert-circle-outline"
+									size={20}
+									color={brand.danger ?? colors.onSurface}
+								/>
+								<StyledText
+									variant="labelBold"
+									style={styles.errorBannerText}
+								>
+									{loginError}
+								</StyledText>
+							</View>
+						) : null}
+
 						<Button
 							className="mt-6 mb-2 self-end"
 							disabled={isSubmitting}
-							onPress={handleSubmit(onSubmit)}
+							onPress={handleSubmit(onSubmit, onInvalid)}
 						>
 							<Button.Icon>
 								{isSubmitting ? (
@@ -196,9 +328,6 @@ export default function AuthScreen() {
 							</Button.Text>
 						</Button>
 
-						<Input.Error className="text-center">
-							{loginError}
-						</Input.Error>
 						<Link href="./register" asChild>
 							<Pressable
 								style={{

@@ -532,7 +532,16 @@ Verified on Linux:
 - `pnpm --filter reportes-web exec node --test tests/login-auth.test.mjs tests/service-schema.test.mjs`: **7/7 passed** (4 login-auth + 3 service-schema).
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/auth-smoke.spec.ts tests/e2e/auth-login.spec.ts --workers=1`: **12/12 passed (13.2s)** (after restricting `page.route('**/auth/login')` to `POST`, switching password locator to `#password`, clicking `label[for="remember-me"]`, and asserting the `/member` pathname instead of matching `?redirect=/member`).
-- Note: `apps/web/app/plugins/api.ts` calls `navigateTo('/auth/login')` on any `401`, which may strip `?redirect=` on failed sign-in attempts (follow-up candidate). Mobile Slice 2, live API checks, and screen-reader checks remain open; `UX-001` and `UX-002` stay open.
+- Note: `apps/web/app/plugins/api.ts` calls `navigateTo('/auth/login')` on any `401`, which may strip `?redirect=` on failed sign-in attempts (follow-up candidate). Merged into `origin/main` at `72a2d1b` (PR #72).
+
+### CUCSUR-UX-020 · Mobile sign-in validation and feedback (Slice 2)
+
+Branch `fix/cucsur-ux-020-mobile-signin` from `72a2d1b`. Updated `apps/mobile/src/schemas/auth.zod.ts` (`loginSchema.email` checks required non-empty before format, trims, lowercases, and validates UdeG domains), added `apps/mobile/src/utils/auth-error.ts` (`getLoginErrorMessage` distinguishing Axios `401`, `403`, `429`, `5xx`, network failures, and fallback errors in plain campus Spanish), updated `apps/mobile/src/components/forms/password-input.tsx` (visibility toggle `accessibilityRole="button"`, `accessibilityLabel`, `accessibilityState`, and 44x44 touch target), and updated `apps/mobile/src/app/auth.tsx` (explicit `mode: 'onTouched'` and `reValidateMode: 'onChange'`, `useReducedMotion()` guard on layout animation, focus and scroll to first invalid field on failed submit, `returnKeyType` chaining, inline `accessibilityRole="alert"` / `accessibilityLiveRegion="assertive"` banner above `Iniciar Sesión`, clearing stale `loginError` on edit, and persisting normalized `remembered_user_email` in `SecureStore` only after `login()` succeeds). Added `apps/mobile/tests/login-auth.test.mjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **55/55 passed** (incl. 4 new `login-auth.test.mjs`).
+- Android/iOS device QA (light/dark themes, keyboard, focus, TalkBack/VoiceOver, offline retry) and live API checks remain open; `UX-001` and `UX-002` stay open.
 
 ## Release blockers
 

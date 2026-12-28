@@ -4,8 +4,9 @@ export const loginSchema = z.object({
 	email: z
 		.string()
 		.trim()
+		.min(1, 'El correo electrónico es obligatorio.')
 		.toLowerCase()
-		.pipe(z.email('Ingrese un correo electrónico válido.'))
+		.pipe(z.email('Ingresa un correo electrónico válido.'))
 		.refine(
 			(val) =>
 				val.endsWith('@cucsur.udg.mx') ||
