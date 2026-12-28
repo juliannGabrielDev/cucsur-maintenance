@@ -439,6 +439,17 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **41/41 passed** (incl. 4 new tests in `tests/work-log-reopen.test.mjs`).
 - Android/iOS physical device/emulator runtime QA remains open before closing `UX-028` and `UX-029`.
+- Merged into `origin/main` at `d8dba5e` (PR #63).
+
+## CUCSUR-UX-035 · Web list controls: narrow filters, pagination ARIA, card semantics and archive copy (Slice 1)
+
+Branch `fix/cucsur-ux-035-web-list-controls` from `d8dba5e`. Updated `apps/web/app/components/Pagination.vue` with `<nav aria-label="Paginación">`, `aria-label` on prev/next/page buttons, `aria-current="page"`, and `aria-hidden="true"` on chevron icons. Refactored `apps/web/app/components/reports/ReportCard.vue` to eliminate nested interactive controls (`<article>` non-interactive with `<NuxtLink>` title and eye action link). Added reusable `apps/web/app/components/shared/ReportFiltersModal.vue` (`sm:hidden`) and wired it across all 8 web report list pages (`member/index.vue`, `head/index.vue`, `technician/index.vue`, `technician/history.vue`, `manager/reports/faults/{index,history}.vue`, `manager/reports/services/{index,history}.vue`). Added stats `<ErrorState>` + retry on `manager/reports/faults/index.vue` (`WEB-015`) and `manager/reports/services/index.vue` (`WEB-017`). Fixed `manager/reports/services/history.vue` (`WEB-018`) subtitle (`"solicitudes de servicio"`) and empty copy (`"cerradas, canceladas o rechazadas"`) on both manager history pages. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 2 `CUCSUR-UX-035` tests and updated the `CUCSUR-WEB-025` pagination selector to `'Página 2'`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **31/32 passed** (test #32 scoped to desktop `table`).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "CUCSUR-UX-035" --workers=1`: **2/2 passed (7.3s)**.
+- Live API check and Mobile Slice 2 (`MOB-012`/`MOB-013`) remain pending. `UX-019` stays open.
 
 ## Release blockers
 

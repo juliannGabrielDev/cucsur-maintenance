@@ -271,7 +271,7 @@
 
 		<!-- reports -->
 		<section class="reports">
-			<div class="mb-6">
+			<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 				<div class="input-group mb-0 w-full max-w-sm">
 					<label for="search" class="input-label">Buscar</label>
 					<div class="input-box">
@@ -287,6 +287,26 @@
 						/>
 					</div>
 				</div>
+				<ReportFiltersModal
+					v-model:status="statusFilter"
+					v-model:category="categoryFilter"
+					v-model:sede="sedeFilter"
+					v-model:impact="impactFilter"
+					v-model:start-date="startDateFilter"
+					v-model:end-date="endDateFilter"
+					:status-options="statusConfig"
+					:category-options="
+						activeTab === ReportType.FAULT
+							? faultCategoryConfig
+							: serviceCategoryConfig
+					"
+					:sede-options="CAMPUS_LABELS"
+					:impact-options="
+						activeTab === ReportType.FAULT ? IMPACT_LABELS : undefined
+					"
+					show-dates
+					@clear="clearAllFilters"
+				/>
 			</div>
 
 			<!-- Active filters query builder/summary -->

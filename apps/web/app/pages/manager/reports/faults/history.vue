@@ -242,20 +242,38 @@
 
 		<!-- filters & table -->
 		<section class="reports">
-			<div class="input-group mb-6 w-full max-w-sm">
-				<label for="search" class="input-label">Buscar</label>
-				<div class="input-box">
-					<span class="input-icon">
-						<Icon icon="ion:search-outline" :width="24" :height="24" />
-					</span>
-					<input
-						id="search"
-						v-model="searchInput"
-						type="text"
-						class="input-field"
-						placeholder="Buscar..."
-					/>
+			<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+				<div class="input-group mb-0 w-full max-w-sm">
+					<label for="search" class="input-label">Buscar</label>
+					<div class="input-box">
+						<span class="input-icon">
+							<Icon icon="ion:search-outline" :width="24" :height="24" />
+						</span>
+						<input
+							id="search"
+							v-model="searchInput"
+							type="text"
+							class="input-field"
+							placeholder="Buscar..."
+						/>
+					</div>
 				</div>
+				<ReportFiltersModal
+					v-model:status="statusFilter"
+					v-model:category="categoryFilter"
+					v-model:sede="sedeFilter"
+					v-model:priority="priorityFilter"
+					v-model:impact="impactFilter"
+					v-model:start-date="startDateFilter"
+					v-model:end-date="endDateFilter"
+					:status-options="statusConfig"
+					:category-options="categoryConfig"
+					:sede-options="CAMPUS_LABELS"
+					:priority-options="PRIORITY_LABELS"
+					:impact-options="IMPACT_LABELS"
+					show-dates
+					@clear="clearAllFilters"
+				/>
 			</div>
 
 			<!-- Active filters query builder/summary -->
@@ -412,7 +430,7 @@
 					:description="
 						hasActiveFilters
 							? 'Prueba modificando o eliminando los filtros seleccionados.'
-							: 'Las fallas resueltas, canceladas o rechazadas aparecerán en esta sección.'
+							: 'Las fallas cerradas, canceladas o rechazadas aparecerán en esta sección.'
 					"
 					:icon="'ion:archive-outline'"
 					:action-label="hasActiveFilters ? 'Limpiar filtros' : undefined"
@@ -543,7 +561,7 @@
 									:description="
 										hasActiveFilters
 											? 'Prueba modificando o eliminando los filtros seleccionados.'
-											: 'Las fallas resueltas, canceladas o rechazadas aparecerán en esta sección.'
+											: 'Las fallas cerradas, canceladas o rechazadas aparecerán en esta sección.'
 									"
 									:icon="'ion:archive-outline'"
 									:action-label="hasActiveFilters ? 'Limpiar filtros' : undefined"

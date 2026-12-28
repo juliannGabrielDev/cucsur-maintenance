@@ -48,17 +48,18 @@
 </script>
 
 <template>
-	<article
-		class="box box--clickable report-card"
-		role="button"
-		tabindex="0"
-		@click="navigateTo(reportUrl)"
-		@keydown.enter="navigateTo(reportUrl)"
-	>
+	<article class="box report-card">
 		<div class="report-card__body">
 			<header class="report-card__header">
 				<div class="report-card__heading">
-					<h3 class="report-card__title">{{ reporte.subject }}</h3>
+					<h3 class="report-card__title">
+						<NuxtLink
+							:to="reportUrl"
+							class="block truncate rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+						>
+							{{ reporte.subject }}
+						</NuxtLink>
+					</h3>
 					<p class="report-card__meta">
 						<template v-if="showDepartment && reporte.department?.name">
 							{{ reporte.department.name }} •
@@ -124,13 +125,14 @@
 
 		<footer class="report-card__footer">
 			<span class="report-card__footer-label">Acciones</span>
-			<button
+			<NuxtLink
+				:to="reportUrl"
 				class="btn btn--square report-card__action"
+				:aria-label="`Ver reporte: ${reporte.subject}`"
 				title="Ver información del reporte"
-				@click.stop="navigateTo(reportUrl)"
 			>
-				<Icon icon="ion:eye" />
-			</button>
+				<Icon icon="ion:eye" aria-hidden="true" />
+			</NuxtLink>
 		</footer>
 	</article>
 </template>
@@ -139,7 +141,7 @@
 	@reference "@/assets/css/main.css";
 
 	.report-card {
-		@apply flex cursor-pointer flex-col justify-between rounded-xl bg-surface-container-high p-4 transition-colors hover:bg-sch-hover;
+		@apply flex flex-col justify-between rounded-xl bg-surface-container-high p-4 transition-colors hover:bg-sch-hover;
 	}
 	.report-card__body {
 		@apply space-y-3;
