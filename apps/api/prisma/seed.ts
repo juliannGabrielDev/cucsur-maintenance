@@ -492,7 +492,32 @@ async function main() {
 	if (existingReports === 0) {
 		for (const report of reportsData) {
 			await prisma.report.create({
-				data: report as any,
+				data: {
+					...(report as any),
+					statusHistory: {
+						create: {
+							status: report.status,
+							comment: 'Estado inicial registrado en semilla.',
+							changedById: report.createdById,
+						},
+					},
+				},
+			});
+		}
+	} else {
+		const reportsWithoutHistory = await prisma.report.findMany({
+			where: { statusHistory: { none: {} } },
+			select: { id: true, status: true, createdById: true, createdAt: true },
+		});
+		for (const report of reportsWithoutHistory) {
+			await prisma.reportStatusHistory.create({
+				data: {
+					reportId: report.id,
+					status: report.status,
+					comment: 'Estado inicial registrado en semilla.',
+					changedById: report.createdById,
+					createdAt: report.createdAt,
+				},
 			});
 		}
 	}

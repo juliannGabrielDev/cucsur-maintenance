@@ -512,6 +512,17 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 				sendJson(currentReport);
 				return;
 			}
+			if (req.method === 'GET' && url.pathname.startsWith('/api/upload/evidence/')) {
+				const oneByOnePng = Buffer.from(
+					'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+					'base64',
+				);
+				res.statusCode = 200;
+				res.setHeader('Content-Type', 'image/png');
+				res.setHeader('Cache-Control', 'no-store');
+				res.end(oneByOnePng);
+				return;
+			}
 			if (
 				req.method === 'PATCH' &&
 				url.pathname === `/api/reports/${currentReport.id}/approve`
@@ -2364,6 +2375,162 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await expect(
 			page.locator('table').getByText('Las fallas cerradas, canceladas o rechazadas aparecerán en esta sección.'),
 		).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-036: owner/next-action banner, REJECTED recovery CTA, work-log attention badge, and service empty-evidence hiding', async ({
+		browser,
+	}) => {
+		// 1. Member views REJECTED fault -> final notice + "Reportar nueva falla" CTA
+		resetMockState(
+			{ ...users.member },
+			makeReport({
+				type: 'FAULT',
+				status: 'REJECTED',
+				createdById: users.member.id,
+				createdBy: users.member,
+				statusHistory: [
+					{
+						id: 'h-rej-1',
+						status: 'REJECTED',
+						comment: 'Falta evidencia del daño.',
+						createdAt: '2026-12-21T10:00:00.000Z',
+						changedBy: users.head,
+					},
+				],
+			}),
+		);
+
+		const memberCtx = await browser.newContext();
+		const mPage = await memberCtx.newPage();
+		await seedRoleCookies(memberCtx, users.member);
+		await mPage.goto('/member/reports/report-ux-022');
+
+		const memberGuidance = mPage.getByRole('region', {
+			name: 'Propietario y siguiente acción',
+		});
+		await expect(memberGuidance).toBeVisible();
+		await expect(memberGuidance).toContainText('estado definitivo');
+		await expect(memberGuidance).toContainText('El rechazo es definitivo');
+		await expect(memberGuidance.getByRole('link', { name: 'Reportar nueva falla' })).toHaveAttribute(
+			'href',
+			'/member/reports/new-fault',
+		);
+
+		// 2. Member views REJECTED SERVICE_REQUEST -> hides empty evidence placeholder & shows service recovery CTA
+		currentReport = makeReport({
+			type: 'SERVICE_REQUEST',
+			category: 'WATER',
+			status: 'REJECTED',
+			evidenceUrls: [],
+			createdById: users.member.id,
+			createdBy: users.member,
+		});
+		await mPage.goto('/member/reports/report-ux-022');
+		await expect(mPage.getByText('No se adjuntaron imágenes.')).toHaveCount(0);
+		await expect(mPage.getByText('Impacto considerado')).toHaveCount(0);
+		await expect(
+			mPage.getByRole('link', { name: 'Solicitar nuevo servicio' }),
+		).toHaveAttribute('href', '/member/reports/new-service');
+		await memberCtx.close();
+
+		// 3. Manager views APPROVED fault with workLogs -> guidance banner + requiresManagerAttention badge
+		resetMockState(
+			{ ...users.manager },
+			makeReport({
+				type: 'FAULT',
+				status: 'IN_PROGRESS',
+				assignedToId: users.technician.id,
+				assignedTo: users.technician,
+				workLogs: [
+					{
+						id: 'wl-urgent',
+						comment: 'Se requiere compra de refacción.',
+						requiresManagerAttention: true,
+						createdAt: '2026-12-22T12:00:00.000Z',
+						technician: users.technician,
+					},
+					{
+						id: 'wl-normal',
+						comment: 'Inspección inicial realizada.',
+						requiresManagerAttention: false,
+						createdAt: '2026-12-22T10:00:00.000Z',
+						technician: users.technician,
+					},
+				],
+			}),
+		);
+
+		const mgrCtx = await browser.newContext();
+		const mgrPage = await mgrCtx.newPage();
+		await seedRoleCookies(mgrCtx, users.manager);
+		await mgrPage.goto('/manager/reports/report-ux-022');
+
+		const mgrGuidance = mgrPage.getByRole('region', {
+			name: 'Propietario y siguiente acción',
+		});
+		await expect(mgrGuidance).toContainText(users.technician.name);
+		await expect(mgrGuidance).toContainText('Revisa la bitácora');
+
+		await mgrPage.getByRole('button', { name: /Bitácora/i }).click();
+		await expect(mgrPage.getByText('Se requiere compra de refacción.')).toBeVisible();
+		await expect(mgrPage.getByText('Atención prioritaria')).toHaveCount(1);
+
+		await mgrCtx.close();
+	});
+
+	test('CUCSUR-UX-036: transient HTTP 500 offers Reintentar and evidence lightbox supports keyboard dialog & focus return', async ({
+		browser,
+	}) => {
+		const evidencePath = '/upload/evidence/report-ux-022/11111111-1111-4111-8111-111111111111';
+		resetMockState(
+			{ ...users.member },
+			makeReport({
+				type: 'FAULT',
+				status: 'PENDING_APPROVAL',
+				evidenceUrls: [evidencePath],
+			}),
+		);
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		// HTTP 500 shows transient error with explicit Reintentar (distinct from 403/404)
+		reportViewStatusCode = 500;
+		await page.goto('/member/reports/report-ux-022');
+		const errAlert = page.getByRole('alert');
+		await expect(errAlert).toContainText('¡Chispas!');
+		await expect(errAlert.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+
+		// Recover from HTTP 500 via Reintentar
+		reportViewStatusCode = 200;
+		await errAlert.getByRole('button', { name: 'Reintentar' }).click();
+		const guidance = page.getByRole('region', { name: 'Propietario y siguiente acción' });
+		await expect(guidance).toContainText('Jefe de Departamento');
+
+		// HTTP 404 renders distinct not-found message
+		reportViewStatusCode = 404;
+		await page.goto('/member/reports/report-ux-022');
+		await expect(page.getByRole('alert')).toContainText('Reporte no encontrado.');
+
+		// Back to 200 and verify keyboard evidence thumbnail + dialog lightbox + Escape + focus return
+		reportViewStatusCode = 200;
+		await page.goto('/member/reports/report-ux-022');
+		const thumbBtn = page.getByRole('button', { name: 'Ver evidencia en tamaño completo' });
+		await expect(thumbBtn).toBeEnabled();
+		await thumbBtn.focus();
+		await page.keyboard.press('Enter');
+
+		const dialog = page.getByRole('dialog', { name: 'Vista previa de evidencia' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toHaveAttribute('aria-modal', 'true');
+		await expect(dialog.getByRole('button', { name: 'Cerrar vista previa' })).toBeFocused();
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(thumbBtn).toBeFocused();
 
 		await context.close();
 	});

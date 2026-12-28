@@ -206,9 +206,10 @@ model ReportStatusHistory {
 }
 
 model WorkLog {
-  id        String   @id @default(cuid())
-  comment   String
-  createdAt DateTime @default(now())
+  id                       String   @id @default(cuid())
+  comment                  String
+  requiresManagerAttention Boolean  @default(false)
+  createdAt                DateTime @default(now())
 
   reportId String
   report   Report @relation(fields: [reportId], references: [id])

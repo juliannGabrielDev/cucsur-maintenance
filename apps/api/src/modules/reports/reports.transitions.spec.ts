@@ -642,6 +642,42 @@ describe('ReportsService Transitions', () => {
 			expect(prisma.workLog.create).not.toHaveBeenCalled();
 		});
 
+		it('addWorkLog persists requiresManagerAttention flag (true and default false)', async () => {
+			prisma.report.findUnique.mockResolvedValue({
+				...dummyReport,
+				status: ReportStatus.IN_PROGRESS,
+				assignedToId: 'tech-assigned',
+			});
+
+			await service.addWorkLog(
+				'report-id-1',
+				{ comment: 'Se requiere refacción.', requiresManagerAttention: true },
+				{ id: 'tech-assigned', role: Role.TECHNICIAN } as ActiveUser,
+			);
+			expect(prisma.workLog.create).toHaveBeenLastCalledWith({
+				data: {
+					comment: 'Se requiere refacción.',
+					requiresManagerAttention: true,
+					reportId: 'report-id-1',
+					technicianId: 'tech-assigned',
+				},
+			});
+
+			await service.addWorkLog(
+				'report-id-1',
+				{ comment: 'Avance normal.' },
+				{ id: 'tech-assigned', role: Role.TECHNICIAN } as ActiveUser,
+			);
+			expect(prisma.workLog.create).toHaveBeenLastCalledWith({
+				data: {
+					comment: 'Avance normal.',
+					requiresManagerAttention: false,
+					reportId: 'report-id-1',
+					technicianId: 'tech-assigned',
+				},
+			});
+		});
+
 		it('close throws ConflictException when concurrent reopen changed status', async () => {
 			prisma.report.findUnique.mockResolvedValue({
 				...dummyReport,
