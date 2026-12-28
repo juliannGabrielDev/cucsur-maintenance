@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Design systems (`cucsur-web` + `cucsur-mobile`); maintainer sign-off.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` on `docs/cucsur-ds-019-form-feedback-pattern`, awaiting PR/merge; definition task — moves to `Done` upon merge).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Done` — merged on `origin/main` as PR #71, `86ac270`).
 - Priority and reason — Definition prerequisite unblocking **`CUCSUR-UX-020`** (`UX-001`, `UX-002` auth sign-in) and **`CUCSUR-UX-034`** (`UX-013`–`UX-016` fault/service submission feedback).
 
 ## Related audit findings
@@ -51,7 +51,7 @@ Core principles shared across both clients:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Docs | `docs/cucsur-ds-019-form-feedback-pattern` (from `c38e8fd`) | `git -c core.whitespace=cr-at-eol diff --check` | Documentation-only change; no app suites required. | Pending PR |
+| Docs | `docs/cucsur-ds-019-form-feedback-pattern` (from `c38e8fd`) | `git -c core.whitespace=cr-at-eol diff --check` | Documentation-only change; verified merged via `gh pr view 71` (`MERGED`). | PR #71 / `86ac270` |
 
 ## Follow-up tasks
 
