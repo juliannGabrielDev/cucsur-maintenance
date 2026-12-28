@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Ready`, unblocked by `CUCSUR-UX-022` merged on `origin/main`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Active` — Web Slice 1 verified locally on `fix/cucsur-ux-039-web-technician-work` awaiting PR/merge; Mobile Slice 2 pending). Unblocked by `CUCSUR-UX-022` merged on `origin/main`.
 - Priority and reason — P2 (`UX-028`, `UX-029`). Web `WorkLogModal` lacks label `for`, `maxlength`/counter, checkbox keyboard focus indicator, and save toast; mobile `AddWorkLogSheet` never resets state after save/close, rejects 1–4 char comments despite `CreateWorkLogDto` allowing 1–500, never clears errors on typing, and uses English `"manager"` copy; reopened jobs lack badges/callouts on both clients, and mobile `MOB-006` search lacks debounce and lists non-active statuses.
 
 ## Related audit findings
@@ -42,7 +42,11 @@ At `8e00477`:
 
 ## Affected files
 
+- `apps/web/app/utils/reopen.ts`
+- `apps/web/app/types/reports.types.ts`
 - `apps/web/app/components/reports/ReportDetail.vue`
+- `apps/web/app/components/reports/ReportCard.vue`
+- `apps/web/app/pages/technician/index.vue`
 - `apps/web/tests/e2e/report-role-actions.spec.ts`
 - `apps/mobile/src/components/reports/add-work-log-sheet.tsx`
 - `apps/mobile/src/app/(technician)/(tabs)/index.tsx`
@@ -58,9 +62,9 @@ At `8e00477`:
 
 ## Acceptance criteria
 
-- [ ] Given Technician opens `WorkLogModal` on web, then `<label for>` associates the textarea, `/500` counter is visible, `requiresManagerAttention` shows keyboard focus, and saving displays a toast.
+- [x] Given Technician opens `WorkLogModal` on web, then `<label for>` associates the textarea, `/500` counter is visible, `requiresManagerAttention` shows keyboard focus (`has-[:focus-visible]` computed `2px solid` outline), and saving displays a toast (distinguishing manager notification).
 - [ ] Given Technician submits a 1–4 char work log on mobile, then it matches API `CreateWorkLogDto` (1–500), clears errors on typing, resets on reopen, and uses Spanish copy.
-- [ ] Given a reopened `IN_PROGRESS` report has a reopen reason in history, then web and mobile show a top reopen-reason callout on report detail.
+- [x] Given a reopened `IN_PROGRESS` report has a reopen reason in history, then web shows a top reopen-reason callout on report detail (mobile pending Slice 2).
 - [ ] Given Technician filters `MOB-006`, then search is debounced and `Estado` chips only list `APPROVED`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`.
 
 ## Regression tests
@@ -72,9 +76,13 @@ At `8e00477`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | Pending | Build + Playwright | Pending | Pending |
+| Web | `fix/cucsur-ux-039-web-technician-work` (from `3ef0a99`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` (exit 0) + `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1` (30/30 passed, 44.5s) + `git -c core.whitespace=cr-at-eol diff --check apps/web` (clean) | `cucsur-reviewer`: **Approved with notes** (0 blocking). Applied fixes: gated `isReopened` on `Role.TECHNICIAN` in `ReportCard.vue`, switched checkbox ring to `has-[:focus-visible]:outline-2` (verified `2px solid` via `Tab`), cleared stale `workLogError` on typing, replaced undefined `btn--sm` with `btn--compact`, aligned copy (`"Atención prioritaria para Servicios Generales."`), added `aria-hidden="true"` on `ReportCard` icons, expanded E2E (whitespace, 1–4 char `"Ok."`, `Servicios` tab history badge, resolved negative case, exact selectors). Gaps: live `GET /reports/list` omits `statusHistory`/`isReopened` (badge renders defensively); `CreateWorkLogDto` lacks `@Transform(trim)`; live API check pending. | Pending PR |
 | Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
 
 ## Follow-up tasks
 
+- Optional API follow-ups noted by `cucsur-reviewer` on Slice 1:
+  - Compute and return `isReopened` from `ReportsService.findAll()` (`GET /reports/list`) so `WEB-008` / `ReportCard.vue` badges appear against the live API, and confirm whether reopen context should persist or clear across `RESOLVED -> IN_PROGRESS -> ASSIGNED -> IN_PROGRESS`.
+  - Add `@Transform(trim)` to `CreateWorkLogDto.comment` (`apps/api/src/modules/reports/dto/create-work-log.dto.ts`) to match `ReopenReportDto`.
+  - Global light-mode `--color-danger` contrast remains tracked under `CUCSUR-DS-029` (`UX-036`).
 - Remaining unblocked tasks after `CUCSUR-UX-039` include `CUCSUR-UX-035`, `CUCSUR-UX-036`, `CUCSUR-WEB-040`, and `CUCSUR-DS-042`.

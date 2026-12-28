@@ -21,6 +21,7 @@
 		SERVICE_CATEGORY_CONFIG,
 		STATUS_CONFIG,
 	} from '~/utils/labels';
+	import { isReopenedReport } from '~/utils/reopen';
 
 	definePageMeta({ layout: 'technician' });
 	useHead({ title: 'Inicio' });
@@ -706,6 +707,13 @@
 										bg-color="bg-brutalist-yellow"
 										text-color="text-zinc-900"
 									/>
+									<Chip
+										v-if="isReopenedReport(reporte)"
+										icon="ion:refresh-outline"
+										label="Reabierto"
+										bg-color="bg-secondary"
+										text-color="text-zinc-950"
+									/>
 								</div>
 							</td>
 							<td>{{ CAMPUS_LABELS[reporte.sede] || reporte.sede }}</td>
@@ -857,6 +865,13 @@
 										label="Vista previa · Sin asignar"
 										bg-color="bg-brutalist-yellow"
 										text-color="text-zinc-900"
+									/>
+									<Chip
+										v-if="isReopenedReport(reporte)"
+										icon="ion:refresh-outline"
+										label="Reabierto"
+										bg-color="bg-secondary"
+										text-color="text-zinc-950"
 									/>
 								</div>
 							</td>

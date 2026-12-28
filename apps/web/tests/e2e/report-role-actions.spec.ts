@@ -88,6 +88,9 @@ let approveStatusCode = 200;
 let technicianListStatusCode = 200;
 let priorityStatusCode = 200;
 let faultsStatsCalls = 0;
+let workLogStatusCode = 200;
+let workLogCalls = 0;
+let lastWorkLogPayload = null;
 let listStatusCode = 200;
 let lastListQuery = null;
 let listResponseOverride = null;
@@ -129,6 +132,9 @@ function resetMockState(user, report, technicians = []) {
 	technicianListStatusCode = 200;
 	priorityStatusCode = 200;
 	faultsStatsCalls = 0;
+	workLogStatusCode = 200;
+	workLogCalls = 0;
+	lastWorkLogPayload = null;
 	listStatusCode = 200;
 	lastListQuery = null;
 	listResponseOverride = null;
@@ -463,6 +469,22 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			if (req.method === 'PATCH' && /^\/api\/reports\/[^/]+\/reopen$/.test(url.pathname)) {
 				currentReport = { ...currentReport, status: 'IN_PROGRESS' };
 				sendJson({ success: true });
+				return;
+			}
+			if (req.method === 'POST' && /^\/api\/reports\/[^/]+\/logs$/.test(url.pathname)) {
+				let body = '';
+				req.on('data', (chunk) => {
+					body += chunk;
+				});
+				req.on('end', () => {
+					workLogCalls += 1;
+					if (workLogStatusCode >= 400) {
+						sendJson({ message: 'Error al registrar el trabajo.' }, workLogStatusCode);
+						return;
+					}
+					lastWorkLogPayload = body ? JSON.parse(body) : null;
+					sendJson({ success: true }, 201);
+				});
 				return;
 			}
 			if (
@@ -1914,5 +1936,331 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		).toBeVisible();
 
 		await context.close();
+	});
+
+	test('CUCSUR-UX-039: WorkLogModal exposes label/counter, checkbox focus-within, Escape reset, validation and save toast', async ({
+		browser,
+	}) => {
+		resetMockState(
+			{ ...users.technician },
+			makeReport({
+				status: 'IN_PROGRESS',
+				assignedToId: users.technician.id,
+				assignedTo: users.technician,
+			}),
+		);
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.technician);
+
+		await page.goto('/technician/reports/report-ux-022');
+		await page.getByRole('button', { name: 'Bitácora' }).click();
+		await page.getByRole('button', { name: 'Agregar Registro' }).click();
+
+		const dialog = page.getByRole('dialog', { name: 'Agregar Registro de Trabajo' });
+		await expect(dialog).toBeVisible();
+		const textarea = dialog.getByLabel(/Descripción/);
+		await expect(textarea).toHaveAttribute('id', 'workLogComment');
+		await expect(textarea).toHaveAttribute('maxlength', '500');
+		await expect(dialog.getByText('0/500')).toBeVisible();
+
+		// Empty and whitespace-only submits show inline validation without sending API requests
+		await dialog.getByRole('button', { name: 'Guardar' }).click();
+		await expect(dialog.locator('#workLogCommentError')).toContainText(
+			'La descripción del trabajo es obligatoria.',
+		);
+		await textarea.fill('   ');
+		await dialog.getByRole('button', { name: 'Guardar' }).click();
+		await expect(dialog.locator('#workLogCommentError')).toContainText(
+			'La descripción del trabajo es obligatoria.',
+		);
+		expect(workLogCalls).toBe(0);
+
+		// Typing clears error and updates counter
+		await textarea.fill('Se revisó la válvula principal.');
+		await expect(dialog.locator('#workLogCommentError')).toHaveCount(0);
+		await expect(dialog.getByText('31/500')).toBeVisible();
+
+		// Checkbox supports keyboard focus with visible focus-visible outline
+		const checkbox = dialog.getByLabel(/atención prioritaria/i);
+		await expect(checkbox).toHaveAttribute('id', 'workLogRequiresAttention');
+		await page.keyboard.press('Tab');
+		await expect(checkbox).toBeFocused();
+		const checkboxBox = checkbox.locator('..');
+		await expect(checkboxBox).toHaveCSS('outline-style', 'solid');
+		await expect(checkboxBox).toHaveCSS('outline-width', '2px');
+		await page.keyboard.press('Space');
+		await expect(checkbox).toBeChecked();
+
+		// Server HTTP 500 displays role="alert" banner; typing clears stale banner; Escape resets state on reopen
+		workLogStatusCode = 500;
+		await dialog.getByRole('button', { name: 'Guardar' }).click();
+		await expect(dialog.getByRole('alert')).toContainText('Error al registrar el trabajo.');
+		await textarea.fill('Se revisó la válvula nuevamente.');
+		await expect(dialog.getByRole('alert')).toHaveCount(0);
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'Agregar Registro' }).click();
+		await expect(dialog.getByLabel(/Descripción/)).toHaveValue('');
+		await expect(dialog.getByLabel(/atención prioritaria/i)).not.toBeChecked();
+		await expect(dialog.getByRole('alert')).toHaveCount(0);
+		await expect(dialog.getByText('0/500')).toBeVisible();
+
+		// Save short 1-4 char work log (matches CreateWorkLogDto 1-500) -> standard confirmation toast
+		workLogStatusCode = 200;
+		await dialog.getByLabel(/Descripción/).fill('Ok.');
+		await dialog.getByRole('button', { name: 'Guardar' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Registro de trabajo guardado correctamente.' }),
+		).toBeVisible();
+		expect(lastWorkLogPayload).toEqual({
+			comment: 'Ok.',
+			requiresManagerAttention: false,
+		});
+
+		// Save flagged work log -> toast highlights Servicios Generales notification
+		await page.getByRole('button', { name: 'Agregar Registro' }).click();
+		await expect(dialog).toBeVisible();
+		await dialog.getByLabel(/Descripción/).fill('Falta refacción especial.');
+		await dialog.getByText(/atención prioritaria/i).click();
+		await expect(dialog.getByLabel(/atención prioritaria/i)).toBeChecked();
+		await dialog.getByRole('button', { name: 'Guardar' }).click();
+		await expect(
+			page
+				.getByRole('status')
+				.filter({ hasText: 'Registro guardado. Se notificó a Servicios Generales.' }),
+		).toBeVisible();
+		expect(lastWorkLogPayload).toEqual({
+			comment: 'Falta refacción especial.',
+			requiresManagerAttention: true,
+		});
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-039: reopened IN_PROGRESS report shows top reopen callout on detail and Reabierto badge in lists', async ({
+		browser,
+	}) => {
+		// Negative case: normal ASSIGNED -> IN_PROGRESS must NOT show reopen callout
+		resetMockState(
+			{ ...users.technician },
+			makeReport({
+				status: 'IN_PROGRESS',
+				assignedToId: users.technician.id,
+				assignedTo: users.technician,
+				statusHistory: [
+					{
+						id: 'h-1',
+						status: 'ASSIGNED',
+						comment: 'Asignado al técnico.',
+						createdAt: '2026-12-20T10:00:00.000Z',
+						changedBy: { id: users.manager.id, name: users.manager.name },
+					},
+					{
+						id: 'h-2',
+						status: 'IN_PROGRESS',
+						comment: 'Iniciando inspección.',
+						createdAt: '2026-12-20T11:00:00.000Z',
+						changedBy: { id: users.technician.id, name: users.technician.name },
+					},
+				],
+			}),
+		);
+
+		const normalCtx = await browser.newContext();
+		const nPage = await normalCtx.newPage();
+		await seedRoleCookies(normalCtx, users.technician);
+		await nPage.goto('/technician/reports/report-ux-022');
+		await expect(nPage.getByRole('note', { name: 'Motivo de la reapertura' })).toHaveCount(0);
+		await normalCtx.close();
+
+		// Positive case: RESOLVED -> IN_PROGRESS shows top reopen callout
+		resetMockState(
+			{ ...users.technician },
+			makeReport({
+				status: 'IN_PROGRESS',
+				assignedToId: users.technician.id,
+				assignedTo: users.technician,
+				statusHistory: [
+					{
+						id: 'h-1',
+						status: 'RESOLVED',
+						comment: 'Se ajustó la llave.',
+						createdAt: '2026-12-20T12:00:00.000Z',
+						changedBy: { id: users.technician.id, name: users.technician.name },
+					},
+					{
+						id: 'h-2',
+						status: 'IN_PROGRESS',
+						comment: 'La fuga volvió a aparecer tras probar la presión.',
+						createdAt: '2026-12-21T09:00:00.000Z',
+						changedBy: { id: users.manager.id, name: users.manager.name },
+					},
+				],
+			}),
+		);
+
+		const reopenCtx = await browser.newContext();
+		const rPage = await reopenCtx.newPage();
+		await seedRoleCookies(reopenCtx, users.technician);
+		await rPage.goto('/technician/reports/report-ux-022');
+		const note = rPage.getByRole('note', { name: 'Motivo de la reapertura' });
+		await expect(note).toBeVisible();
+		await expect(note).toContainText('La fuga volvió a aparecer tras probar la presión.');
+		await expect(note).toContainText(`Reabierto por ${users.manager.name}`);
+		await reopenCtx.close();
+
+		// Negative case: previously reopened report now RESOLVED hides reopen callout
+		resetMockState(
+			{ ...users.technician },
+			makeReport({
+				status: 'RESOLVED',
+				assignedToId: users.technician.id,
+				assignedTo: users.technician,
+				statusHistory: [
+					{
+						id: 'h-1',
+						status: 'RESOLVED',
+						comment: 'Primer cierre.',
+						createdAt: '2026-12-20T12:00:00.000Z',
+						changedBy: { id: users.technician.id, name: users.technician.name },
+					},
+					{
+						id: 'h-2',
+						status: 'IN_PROGRESS',
+						comment: 'Persiste la fuga.',
+						createdAt: '2026-12-21T09:00:00.000Z',
+						changedBy: { id: users.manager.id, name: users.manager.name },
+					},
+					{
+						id: 'h-3',
+						status: 'RESOLVED',
+						comment: 'Reemplazada la pieza.',
+						createdAt: '2026-12-21T15:00:00.000Z',
+						changedBy: { id: users.technician.id, name: users.technician.name },
+					},
+				],
+			}),
+		);
+		const resolvedCtx = await browser.newContext();
+		const resPage = await resolvedCtx.newPage();
+		await seedRoleCookies(resolvedCtx, users.technician);
+		await resPage.goto('/technician/reports/report-ux-022');
+		await expect(resPage.getByRole('note', { name: 'Motivo de la reapertura' })).toHaveCount(0);
+		await resolvedCtx.close();
+
+		// List badge on desktop (Fallas + Servicios) and mobile ReportCard (flag + statusHistory)
+		resetMockState({ ...users.technician }, makeReport());
+		listResponseOverride = (params) => {
+			const type = params.get('type') || 'FAULT';
+			if (type === 'SERVICE_REQUEST') {
+				return {
+					data: [
+						makeReport({
+							id: 'svc-reopened-hist',
+							type: 'SERVICE_REQUEST',
+							category: 'FURNITURE',
+							subject: 'Servicio reabierto por historial',
+							status: 'IN_PROGRESS',
+							assignedToId: users.technician.id,
+							assignedTo: users.technician,
+							impact: undefined,
+							statusHistory: [
+								{
+									id: 'sh-1',
+									status: 'RESOLVED',
+									comment: 'Listo.',
+									createdAt: '2026-12-20T10:00:00.000Z',
+									changedBy: { id: users.technician.id, name: users.technician.name },
+								},
+								{
+									id: 'sh-2',
+									status: 'IN_PROGRESS',
+									comment: 'Falta ajuste.',
+									createdAt: '2026-12-20T12:00:00.000Z',
+									changedBy: { id: users.manager.id, name: users.manager.name },
+								},
+							],
+						}),
+					],
+					meta: { total: 1, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+				};
+			}
+			return {
+				data: [
+					makeReport({
+						id: 'flt-normal',
+						subject: 'Falla en curso normal',
+						status: 'IN_PROGRESS',
+						assignedToId: users.technician.id,
+						assignedTo: users.technician,
+					}),
+					makeReport({
+						id: 'flt-reopened',
+						subject: 'Falla reabierta',
+						status: 'IN_PROGRESS',
+						assignedToId: users.technician.id,
+						assignedTo: users.technician,
+						isReopened: true,
+					}),
+					makeReport({
+						id: 'flt-resolved',
+						subject: 'Falla resuelta tras reapertura',
+						status: 'RESOLVED',
+						assignedToId: users.technician.id,
+						assignedTo: users.technician,
+						isReopened: true,
+					}),
+				],
+				meta: { total: 3, page: 1, lastPage: 1, hasNextPage: false, hasPreviousPage: false },
+			};
+		};
+
+		const listCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+		const lPage = await listCtx.newPage();
+		await seedRoleCookies(listCtx, users.technician);
+		await lPage.goto('/technician');
+		await expect(
+			lPage.locator('tbody tr', { hasText: 'Falla en curso normal' }).getByText('Reabierto', { exact: true }),
+		).toHaveCount(0);
+		await expect(
+			lPage.locator('tbody tr', { hasText: 'Falla resuelta tras reapertura' }).getByText('Reabierto', { exact: true }),
+		).toHaveCount(0);
+		await expect(
+			lPage.locator('tbody tr', { hasText: 'Falla reabierta' }).getByText('Reabierto', { exact: true }),
+		).toBeVisible();
+		await lPage.getByRole('button', { name: 'Servicios' }).click();
+		await expect(
+			lPage.locator('tbody tr', { hasText: 'Servicio reabierto por historial' }).getByText('Reabierto', { exact: true }),
+		).toBeVisible();
+		await listCtx.close();
+
+		const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const mPage = await mobileCtx.newPage();
+		await seedRoleCookies(mobileCtx, users.technician);
+		await mPage.goto('/technician');
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Falla en curso normal' }).getByText('Reabierto', { exact: true }),
+		).toHaveCount(0);
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Falla resuelta tras reapertura' }).getByText('Reabierto', { exact: true }),
+		).toHaveCount(0);
+		await expect(
+			mPage.locator('article.report-card', { hasText: 'Falla reabierta' }).getByText('Reabierto', { exact: true }),
+		).toBeVisible();
+		await mobileCtx.close();
+
+		// Non-technician ReportCard does NOT show technician-only Reabierto badge (desktop/mobile parity)
+		const memberMobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const mmPage = await memberMobileCtx.newPage();
+		await seedRoleCookies(memberMobileCtx, users.member);
+		await mmPage.goto('/member');
+		await expect(
+			mmPage.locator('article.report-card', { hasText: 'Falla reabierta' }).getByText('Reabierto', { exact: true }),
+		).toHaveCount(0);
+		await memberMobileCtx.close();
 	});
 });

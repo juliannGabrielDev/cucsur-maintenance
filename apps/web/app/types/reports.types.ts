@@ -61,6 +61,7 @@ export type ApiReport = {
 	assignedToId: string | null;
 	createdBy: ApiUserSummary | null;
 	queuePreview?: boolean;
+	isReopened?: boolean;
 	department: ApiDepartmentSummary | null;
 	assignedTo: {
 		id: string;

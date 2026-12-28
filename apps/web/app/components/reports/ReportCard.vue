@@ -14,6 +14,7 @@
 		IMPACT_LABELS,
 		STATUS_CONFIG,
 	} from '~/utils/labels';
+	import { isReopenedReport } from '~/utils/reopen';
 
 	const authStore = useAuthStore();
 
@@ -31,6 +32,10 @@
 				(props.reporte?.status === ReportStatus.APPROVED &&
 					!props.reporte?.assignedToId &&
 					props.reporte?.createdById !== authStore.user?.id)),
+	);
+
+	const isReopened = computed(
+		() => authStore.userRole === Role.TECHNICIAN && isReopenedReport(props.reporte),
 	);
 
 	const reportUrl = computed(() => {
@@ -70,10 +75,14 @@
 				</span>
 			</header>
 
-			<div v-if="isTechnicianPreview" class="report-card__preview">
-				<span class="tag report-card__preview-badge">
-					<Icon icon="ion:eye-outline" class="shrink-0 text-xs" />
+			<div v-if="isTechnicianPreview || isReopened" class="report-card__preview">
+				<span v-if="isTechnicianPreview" class="tag report-card__preview-badge">
+					<Icon icon="ion:eye-outline" class="shrink-0 text-xs" aria-hidden="true" />
 					Vista previa · Sin asignar
+				</span>
+				<span v-if="isReopened" class="tag report-card__reopened-badge">
+					<Icon icon="ion:refresh-outline" class="shrink-0 text-xs" aria-hidden="true" />
+					Reabierto
 				</span>
 			</div>
 
@@ -155,6 +164,9 @@
 	}
 	.report-card__preview-badge {
 		@apply bg-brutalist-yellow text-xs font-bold text-zinc-900;
+	}
+	.report-card__reopened-badge {
+		@apply bg-secondary text-xs font-bold text-zinc-950;
 	}
 	.report-card__badges {
 		@apply flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800;
