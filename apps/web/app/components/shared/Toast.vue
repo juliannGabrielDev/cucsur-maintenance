@@ -144,4 +144,13 @@
 		transform: translateY(100%);
 		opacity: 0;
 	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.toast-enter-active,
+		.toast-leave-active,
+		.slide-down-enter-active,
+		.slide-down-leave-active {
+			transition: none;
+		}
+	}
 </style>

@@ -161,7 +161,7 @@
 </script>
 
 <template>
-	<div class="sticky top-0 z-200">
+	<header class="sticky top-0 z-200">
 		<div role="status" aria-atomic="true">
 			<Transition name="network">
 				<div v-if="isOffline || restored" class="network-slot">
@@ -231,7 +231,7 @@
 					<span class="sr-only">{{ mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú' }}</span>
 				</button>
 			</div>
-			<nav class="navbar__links text-caption shadow-low">
+			<nav aria-label="Navegación principal" class="navbar__links text-caption shadow-low">
 				<ul class="flex gap-2">
 					<slot />
 				</ul>
@@ -303,13 +303,13 @@
 				</div>
 			</div>
 		</div>
-	</div>
+	</header>
 
 	<!-- Menú móvil -->
 	<Transition
-		enter-active-class="transition-transform duration-300 ease-out"
+		enter-active-class="transition-transform duration-300 ease-out motion-reduce:transition-none"
 		enter-from-class="-translate-x-full"
-		leave-active-class="transition-transform duration-200 ease-in"
+		leave-active-class="transition-transform duration-200 ease-in motion-reduce:transition-none"
 		leave-to-class="-translate-x-full"
 	>
 		<div
@@ -321,7 +321,7 @@
 			aria-label="Menú de navegación"
 			class="mobile-menu"
 		>
-			<nav>
+			<nav aria-label="Menú móvil">
 				<ul class="mobile-menu__links" @click="closeMobileMenu(false)">
 					<slot />
 				</ul>

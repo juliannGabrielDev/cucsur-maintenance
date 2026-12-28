@@ -33,6 +33,7 @@
 
 <template>
 	<DotBackground class="min-h-dvh w-full">
+		<a href="#main-content" class="skip-link">Saltar al contenido principal</a>
 		<AppNavbar
 			home-href="/technician"
 			notifications-href="/technician/notifications"
@@ -58,9 +59,9 @@
 				</NuxtLink>
 			</li>
 		</AppNavbar>
-		<div class="mx-auto max-w-350 p-2 pt-4 sm:p-4 lg:p-6">
+		<main id="main-content" tabindex="-1" class="mx-auto max-w-350 p-2 pt-4 focus:outline-none sm:p-4 lg:p-6">
 			<slot />
-		</div>
+		</main>
 		<Footer />
 	</DotBackground>
 </template>

@@ -13,7 +13,8 @@
 	<DotBackground
 		class="flex min-h-dvh w-full flex-col items-center justify-center gap-4 p-4 pt-18 sm:p-6"
 	>
-		<div class="settings-button-container shadow-low">
+		<a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+		<header class="settings-button-container shadow-low">
 			<div ref="menuRef" class="relative">
 				<button class="btn btn--square" @click="menuOpen = !menuOpen">
 					<Icon icon="ion:settings" />
@@ -37,8 +38,10 @@
 					</div>
 				</Transition>
 			</div>
-		</div>
-		<slot />
+		</header>
+		<main id="main-content" tabindex="-1" class="flex w-full flex-col items-center justify-center focus:outline-none">
+			<slot />
+		</main>
 	</DotBackground>
 </template>
 

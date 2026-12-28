@@ -11,7 +11,8 @@
 
 <template>
 	<DotBackground class="bg">
-		<div class="navbar">
+		<a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+		<header class="navbar">
 			<nuxt-link to="/" class="navbar__icon-container shadow-low">
 				<Logo size-class="h-11 w-11" :with-shadow="false" />
 				<span class="sr-only">Inicio</span>
@@ -41,10 +42,10 @@
 					</Transition>
 				</div>
 			</div>
-		</div>
-		<div class="p-6">
+		</header>
+		<main id="main-content" tabindex="-1" class="p-6 focus:outline-none">
 			<slot />
-		</div>
+		</main>
 	</DotBackground>
 	<Footer />
 </template>

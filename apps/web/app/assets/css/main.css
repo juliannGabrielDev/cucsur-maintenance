@@ -138,11 +138,11 @@
 	}
 
 	select {
-		@apply rounded-xl border-2 border-outline bg-surface-container-high p-3 text-base shadow-[2px_2px_0px_0px_var(--color-shadow)] outline-0;
+		@apply rounded-xl border-2 border-outline bg-surface-container-high p-3 text-base shadow-[2px_2px_0px_0px_var(--color-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
 	}
 
 	input[type='date'] {
-		@apply cursor-pointer rounded-3xl border-2 bg-surface-container-high px-4 py-3 font-sans text-xs font-medium text-on-surface shadow-[2px_2px_0px_0px_var(--color-shadow)] outline-0 transition-all duration-100 ease-out select-none active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+		@apply cursor-pointer rounded-3xl border-2 bg-surface-container-high px-4 py-3 font-sans text-xs font-medium text-on-surface shadow-[2px_2px_0px_0px_var(--color-shadow)] transition-all duration-100 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-x-0.5 active:translate-y-0.5 active:shadow-none;
 	}
 }
 
@@ -163,6 +163,14 @@
 	.shadow-elevation-high,
 	.shadow-high {
 		box-shadow: var(--shadow-elevation-high);
+	}
+
+	/* Skip navigation link */
+	.skip-link {
+		@apply sr-only;
+	}
+	.skip-link:focus-visible {
+		@apply not-sr-only fixed top-3 left-3 z-500 rounded-xl border-2 border-outline bg-surface-container px-4 py-2 font-display text-sm font-bold text-on-surface shadow-[4px_4px_0px_0px_var(--color-shadow)] outline-2 outline-offset-2 outline-primary;
 	}
 
 	.text-h1 {
@@ -213,6 +221,9 @@
 		&:focus-within {
 			@apply bg-surface-field-focus;
 		}
+		&:has(:focus-visible) {
+			@apply outline-2 outline-offset-2 outline-primary;
+		}
 		&.input-box--error {
 			@apply border-danger;
 		}
@@ -232,7 +243,7 @@
 
 	/* Textarea */
 	.textarea {
-		@apply w-full rounded-xl border-2 border-outline bg-surface-container-high p-4 font-sans text-base font-medium text-on-surface outline-2 outline-primary transition-colors duration-150 outline-none placeholder:text-on-surface-variant;
+		@apply w-full rounded-xl border-2 border-outline bg-surface-container-high p-4 font-sans text-base font-medium text-on-surface transition-colors duration-150 placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
 		box-shadow: 2px 2px 0 0 var(--color-shadow);
 
 		&:focus-within {
@@ -247,7 +258,7 @@
 	/* Select */
 	.select {
 		appearance: base-select;
-		@apply cursor-pointer rounded-xl border-2 border-outline bg-surface-container-high p-3 font-sans text-base font-medium text-on-surface transition-colors duration-150 outline-none;
+		@apply cursor-pointer rounded-xl border-2 border-outline bg-surface-container-high p-3 font-sans text-base font-medium text-on-surface transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
 		box-shadow: 2px 2px 0 0 var(--color-shadow);
 
 		&:focus {
@@ -432,6 +443,29 @@ option,
 	cursor:
 		url('/cursors/pointer.svg') 11 5,
 		pointer !important;
+}
+
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:not(.input-field):focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role='button']:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
 
 /* --- Badge Block --- */

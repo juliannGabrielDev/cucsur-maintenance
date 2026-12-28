@@ -13,6 +13,9 @@ export default defineNuxtConfig({
 	compatibilityDate: '2025-07-15',
 	app: {
 		head: {
+			htmlAttrs: {
+				lang: 'es',
+			},
 			link: [
 				{
 					rel: 'icon',

@@ -21,8 +21,14 @@
 
 <template>
 	<DotBackground class="flex min-h-screen w-full flex-col items-center justify-center gap-4 p-6">
+		<main id="main-content" tabindex="-1" class="flex w-full flex-col items-center gap-4 focus:outline-none">
 		<div class="error-overview">
-			<img src="~/assets/images/emojis/alien_3d.webp" alt="Alien 3D" class="h-24 w-24" />
+			<img
+				src="~/assets/images/emojis/alien_3d.webp"
+				alt=""
+				aria-hidden="true"
+				class="h-24 w-24"
+			/>
 			<span class="status-code">{{ props.error.statusCode }}</span>
 			<h1 class="text-h2" v-if="props.error.statusCode === 404">
 				Esta página no existe o ya no está disponible.
@@ -185,6 +191,7 @@
 				Notificaciones
 			</nuxt-link>
 		</div>
+		</main>
 	</DotBackground>
 	<Footer />
 </template>

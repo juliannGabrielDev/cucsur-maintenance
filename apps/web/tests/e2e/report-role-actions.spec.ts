@@ -2727,7 +2727,7 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await page.goto('/manager/access-codes/new');
 
 		// Header typo fixed (no "..")
-		await expect(page.locator('header')).not.toContainText('..');
+		await expect(page.locator('main header')).not.toContainText('..');
 
 		const now = new Date();
 		const expectedMin = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -2758,6 +2758,107 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			'No se pudo generar la clave de registro. Inténtalo de nuevo.',
 		);
 		await expect(errAlert).not.toContainText(/backend|endpoint/i);
+
+		await context.close();
+	});
+
+	test('CUCSUR-DS-042: web exposes lang=es, single main landmark, header, skip link, labeled credits headers, and decorative 404 art', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+
+		// 1. /auth/login (auth layout)
+		await page.goto('/auth/login');
+		await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+		await expect(page.locator('main#main-content')).toHaveCount(1);
+		await expect(page.getByRole('banner')).toHaveCount(1);
+
+		// 2. /member (member layout + skip link + keyboard focus ring)
+		await seedRoleCookies(context, users.member);
+		await page.goto('/member');
+		await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+		await expect(page.locator('main#main-content')).toHaveCount(1);
+		await expect(page.getByRole('banner')).toHaveCount(1);
+		await expect(page.locator('nav[aria-label="Navegación principal"]')).toHaveCount(1);
+
+		// Press Tab to focus skip link and activate it
+		await page.keyboard.press('Tab');
+		const skipLink = page.getByRole('link', { name: 'Saltar al contenido principal' });
+		await expect(skipLink).toBeFocused();
+		const skipOutlineStyle = await skipLink.evaluate(
+			(el) => getComputedStyle(el).outlineStyle,
+		);
+		expect(skipOutlineStyle).not.toBe('none');
+		await page.keyboard.press('Enter');
+		await expect(page.locator('main#main-content')).toBeFocused();
+
+		// 3. /credits (default layout + non-empty <th> headers)
+		await page.goto('/credits');
+		await expect(page.locator('main#main-content')).toHaveCount(1);
+		await expect(page.getByRole('banner')).toHaveCount(1);
+		const thTexts = await page.locator('table th').allTextContents();
+		expect(thTexts.length).toBeGreaterThan(0);
+		for (const txt of thTexts) {
+			expect(txt.trim().length).toBeGreaterThan(0);
+		}
+
+		// 4. 404 error.vue (single main + decorative alien img alt="")
+		await page.goto('/member/nonexistent-route-404');
+		await expect(page.locator('main#main-content')).toHaveCount(1);
+		const decorativeImg = page.locator('.error-overview img');
+		await expect(decorativeImg).toHaveAttribute('alt', '');
+		await expect(decorativeImg).toHaveAttribute('aria-hidden', 'true');
+
+		await context.close();
+	});
+
+	test('CUCSUR-DS-042: Modal.vue traps Tab focus inside the dialog and restores focus to trigger on Escape', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		departmentFixture._count.reports = 0;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/departments/dept-1');
+		const trigger = page.getByRole('button', { name: 'Eliminar área' });
+		await trigger.focus();
+		await trigger.click();
+
+		const dialog = page.getByRole('dialog', { name: 'Eliminar área' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+		// Tab repeatedly inside dialog and ensure active element stays inside modal overlay
+		for (let i = 0; i < 6; i++) {
+			await page.keyboard.press('Tab');
+			const insideModal = await page.evaluate(() => {
+				const dialogEl = document.querySelector('[role="dialog"]');
+				const overlay = dialogEl?.parentElement;
+				return Boolean(overlay && overlay.contains(document.activeElement));
+			});
+			expect(insideModal).toBe(true);
+		}
+
+		// Shift+Tab also stays trapped inside modal overlay
+		for (let i = 0; i < 4; i++) {
+			await page.keyboard.press('Shift+Tab');
+			const insideModal = await page.evaluate(() => {
+				const dialogEl = document.querySelector('[role="dialog"]');
+				const overlay = dialogEl?.parentElement;
+				return Boolean(overlay && overlay.contains(document.activeElement));
+			});
+			expect(insideModal).toBe(true);
+		}
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(trigger).toBeFocused();
 
 		await context.close();
 	});
