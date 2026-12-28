@@ -418,7 +418,17 @@ Branch `fix/cucsur-ux-038-mobile-manager-controls` from `8e00477`. Updated `apps
 Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **37/37 passed**.
-- Android/iOS physical device/emulator runtime QA remains open before closing `UX-026` and `UX-027`.
+- Merged into `origin/main` at `3ef0a99` (PR #61). Android/iOS physical device/emulator runtime QA remains open before closing `UX-026` and `UX-027`.
+
+## CUCSUR-UX-039 · Web technician work, WorkLogModal accessibility and reopen visibility (Slice 1)
+
+Branch `fix/cucsur-ux-039-web-technician-work` from `3ef0a99`. Added `apps/web/app/utils/reopen.ts` (`getLatestReopenEntry`, `isReopenedReport`) to detect `RESOLVED -> IN_PROGRESS` reopen transitions without false positives on `ASSIGNED -> IN_PROGRESS`. Added optional `isReopened?: boolean` on `ApiReport` (`apps/web/app/types/reports.types.ts`). Updated `apps/web/app/components/reports/ReportDetail.vue` with a top `Motivo de la reapertura` callout (`role="note"`, `aria-label="Motivo de la reapertura"`), accessible `WorkLogModal` (`<label for="workLogComment">`, `maxlength="500"` + `/500` counter, `aria-required`/`aria-invalid`/`aria-describedby`, blur/submit validation clearing errors and stale `workLogError` on typing, `<label for="workLogRequiresAttention">` with `has-[:focus-visible]` `2px solid` outline, `@close` reset, `role="alert"` error banner, `btn--compact` trigger, aligned `"Atención prioritaria para Servicios Generales."` copy, and save toast distinguishing manager notification). Added defensive `Reabierto` badges (`bg-secondary text-zinc-950`) in `apps/web/app/pages/technician/index.vue` (Faults & Services tables) and `apps/web/app/components/reports/ReportCard.vue` (gated to `Role.TECHNICIAN` for desktop/mobile parity, with `aria-hidden="true"` icons). Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 2 `CUCSUR-UX-039` tests and `POST /api/reports/:id/logs` mock handler.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **30/30 passed (44.5s)** covering empty/whitespace rejection, 1–4 char `"Ok."` save, computed `2px solid` keyboard focus outline via `Tab`, `Escape` reset, error clearing on typing, both toast messages, `ASSIGNED -> IN_PROGRESS` and `RESOLVED` negative cases, `RESOLVED -> IN_PROGRESS` callout, desktop Faults/Servicios + mobile `ReportCard` `Reabierto` badges (flag and `statusHistory`), and Member parity suppression.
+- `git -c core.whitespace=cr-at-eol diff --check apps/web`: **clean**.
+- Independent review (`cucsur-reviewer`): **Approved with notes** (0 blocking; applied review fixes above). Remaining gaps: live `GET /reports/list` omits `statusHistory`/`isReopened` (follow-up API slice), `CreateWorkLogDto` lacks `@Transform(trim)`, live API check pending, and Mobile Slice 2 pending. `UX-028` and `UX-029` remain open.
 
 ## Release blockers
 

@@ -18,6 +18,7 @@
 		IMPACT_LABELS,
 		STATUS_LABELS,
 	} from '~/utils/labels';
+	import { getLatestReopenEntry } from '~/utils/reopen';
 
 	useHead({ title: 'Detalles del Reporte' });
 
@@ -90,6 +91,12 @@
 			.filter((entry) => entry.status === ReportStatus.REJECTED && entry.comment?.trim())
 			.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 		return rejectedEntries[0] ?? null;
+	});
+
+	const reopenReason = computed(() => {
+		if (report.value?.status !== ReportStatus.IN_PROGRESS) return null;
+		const entry = getLatestReopenEntry(report.value?.statusHistory);
+		return entry?.comment?.trim() ? entry : null;
 	});
 
 	function handleBack() {
@@ -667,33 +674,75 @@
 
 	const isWorkLogModalOpen = ref(false);
 	const workLogComment = ref('');
+	const workLogCommentError = ref('');
 	const workLogRequiresAttention = ref(false);
 	const workLogError = ref('');
 	const workLogLoading = ref(false);
 
-	function openWorkLogModal() {
+	function validateWorkLogComment(): string {
+		const trimmed = workLogComment.value.trim();
+		if (!trimmed) {
+			return 'La descripción del trabajo es obligatoria.';
+		}
+		if (trimmed.length > 500) {
+			return 'El comentario es muy largo, máximo 500 caracteres.';
+		}
+		return '';
+	}
+
+	watch(workLogComment, () => {
+		if (workLogCommentError.value) workLogCommentError.value = '';
+		if (workLogError.value) workLogError.value = '';
+	});
+
+	function resetWorkLogModalState() {
 		workLogComment.value = '';
+		workLogCommentError.value = '';
 		workLogRequiresAttention.value = false;
 		workLogError.value = '';
+	}
+
+	function openWorkLogModal() {
+		resetWorkLogModalState();
 		isWorkLogModalOpen.value = true;
 	}
 
+	function closeWorkLogModal() {
+		isWorkLogModalOpen.value = false;
+		resetWorkLogModalState();
+	}
+
 	async function handleAddWorkLog() {
-		if (!workLogComment.value.trim() || workLogLoading.value) return;
+		if (workLogLoading.value) return;
+
+		const validationMessage = validateWorkLogComment();
+		if (validationMessage) {
+			workLogCommentError.value = validationMessage;
+			return;
+		}
+
+		const trimmed = workLogComment.value.trim();
+		const requiresAttention = workLogRequiresAttention.value;
 
 		workLogLoading.value = true;
 		workLogError.value = '';
+		workLogCommentError.value = '';
 
 		try {
 			await $api(`/reports/${id}/logs`, {
 				method: 'POST',
 				body: {
-					comment: workLogComment.value.trim(),
-					requiresManagerAttention: workLogRequiresAttention.value,
+					comment: trimmed,
+					requiresManagerAttention: requiresAttention,
 				},
 			});
 			await refreshNuxtData(`report-detail-${id}`);
-			isWorkLogModalOpen.value = false;
+			closeWorkLogModal();
+			showToast(
+				requiresAttention
+					? 'Registro guardado. Se notificó a Servicios Generales.'
+					: 'Registro de trabajo guardado correctamente.',
+			);
 		} catch (err: any) {
 			console.error(err);
 			workLogError.value = err.data?.message || 'Error al registrar el trabajo.';
@@ -1060,6 +1109,35 @@
 
 				<!-- Right/Center Column: Description, History -->
 				<div class="space-y-8 lg:col-span-2">
+					<!-- Reopen Reason Callout -->
+					<section
+						v-if="report.status === ReportStatus.IN_PROGRESS && reopenReason"
+						class="rounded-2xl border-2 border-secondary bg-secondary/10 p-5"
+						role="note"
+						aria-label="Motivo de la reapertura"
+					>
+						<h3
+							class="mb-2 flex items-center gap-2 text-sm font-bold tracking-wider text-amber-800 uppercase dark:text-secondary"
+						>
+							<Icon
+								icon="ion:refresh-circle-outline"
+								width="20"
+								height="20"
+								aria-hidden="true"
+							/>
+							Motivo de la reapertura
+						</h3>
+						<p class="font-sans text-sm leading-relaxed text-on-surface">
+							{{ reopenReason.comment }}
+						</p>
+						<p
+							v-if="reopenReason.changedBy?.name"
+							class="mt-2 text-xs text-on-surface-variant"
+						>
+							Reabierto por {{ reopenReason.changedBy.name }}
+						</p>
+					</section>
+
 					<!-- Rejection Reason Callout -->
 					<section
 						v-if="report.status === ReportStatus.REJECTED && rejectionReason"
@@ -1379,7 +1457,7 @@
 							</h3>
 							<button
 								v-if="canAddWorkLog"
-								class="btn btn--sm"
+								class="btn btn--compact"
 								type="button"
 								@click="openWorkLogModal"
 							>
@@ -1850,7 +1928,12 @@
 		</template>
 	</Modal>
 
-	<Modal v-model="isWorkLogModalOpen" title="Agregar Registro de Trabajo" size="xl">
+	<Modal
+		v-model="isWorkLogModalOpen"
+		title="Agregar Registro de Trabajo"
+		size="xl"
+		@close="closeWorkLogModal"
+	>
 		<div class="space-y-4">
 			<p class="text-sm text-on-surface-variant">
 				Describe el avance, trabajo realizado o pendiente en este reporte.
@@ -1858,36 +1941,62 @@
 
 			<!-- Comment -->
 			<div class="input-group">
-				<label class="input-label">Descripción<span class="text-danger">*</span></label>
+				<div class="flex items-center justify-between gap-2">
+					<label for="workLogComment" class="input-label">
+						Descripción<span class="text-danger">*</span>
+					</label>
+					<span class="text-xs text-on-surface-variant">
+						{{ workLogComment.length }}/500
+					</span>
+				</div>
 				<textarea
 					v-model="workLogComment"
 					name="workLogComment"
 					id="workLogComment"
-					class="textarea min-h-35"
+					maxlength="500"
+					aria-required="true"
+					:aria-invalid="Boolean(workLogCommentError)"
+					:aria-describedby="workLogCommentError ? 'workLogCommentError' : undefined"
+					:class="['textarea', 'min-h-35', { 'textarea--error': workLogCommentError }]"
 					placeholder="EJ. En pausa a causa de..., se realizó lo siguiente..."
+					@blur="workLogCommentError = validateWorkLogComment()"
 				></textarea>
-				<span v-if="workLogComment.trim().length > 500" class="input-error mt-1">
-					El comentario es muy largo, máximo 500 caracteres.
+				<span
+					v-if="workLogCommentError"
+					id="workLogCommentError"
+					role="alert"
+					class="input-error mt-1"
+				>
+					{{ workLogCommentError }}
 				</span>
 			</div>
 
 			<!-- Requires Attention Checkbox -->
 			<div class="mb-2 flex items-center">
-				<label class="flex cursor-pointer items-center gap-2 select-none">
+				<label
+					for="workLogRequiresAttention"
+					class="flex cursor-pointer items-center gap-2 select-none"
+				>
 					<div
-						class="relative flex h-5 w-5 items-center justify-center rounded-md border-2 border-outline shadow-[2px_2px_0_0_var(--color-shadow)] transition-all duration-100 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none"
+						class="relative flex h-5 w-5 items-center justify-center rounded-md border-2 border-outline shadow-[2px_2px_0_0_var(--color-shadow)] transition-all duration-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none"
 					>
-						<input type="checkbox" v-model="workLogRequiresAttention" class="sr-only" />
+						<input
+							id="workLogRequiresAttention"
+							type="checkbox"
+							v-model="workLogRequiresAttention"
+							class="sr-only"
+						/>
 						<Icon
 							v-if="workLogRequiresAttention"
 							icon="ion:checkmark-sharp"
 							class="font-bold text-on-surface"
 							:width="14"
 							:height="14"
+							aria-hidden="true"
 						/>
 					</div>
 					<span class="text-sm font-semibold text-on-surface-variant"
-						>Asunto de atención prioritaria para el Administrador.</span
+						>Atención prioritaria para Servicios Generales.</span
 					>
 				</label>
 			</div>
@@ -1901,6 +2010,7 @@
 			>
 				<div
 					v-if="workLogError"
+					role="alert"
 					class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 				>
 					<div class="flex items-center gap-2">
@@ -1912,14 +2022,12 @@
 		</div>
 
 		<template #footer>
-			<button class="btn btn--nothing uppercase" @click="isWorkLogModalOpen = false">
+			<button class="btn btn--nothing uppercase" @click="closeWorkLogModal">
 				Cancelar
 			</button>
 			<button
 				class="btn uppercase"
-				:disabled="
-					!workLogComment.trim() || workLogComment.trim().length > 500 || workLogLoading
-				"
+				:disabled="workLogLoading"
 				@click="handleAddWorkLog"
 			>
 				{{ workLogLoading ? 'Guardando...' : 'Guardar' }}
