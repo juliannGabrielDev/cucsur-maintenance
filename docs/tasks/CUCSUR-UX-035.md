@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Active` — Web Slice 1 verified locally on `fix/cucsur-ux-035-web-list-controls` awaiting PR/merge; Mobile Slice 2 pending; unblocked by `CUCSUR-WEB-025` merged in PR #37 `bad99eb`).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web Slice 1 merged in PR #64 `2bdd0b2`; Mobile Slice 2 verified locally on `fix/cucsur-ux-035-mobile-list-controls` awaiting PR/merge; unblocked by `CUCSUR-WEB-025` merged in PR #37 `bad99eb`).
 - Priority and reason — P2 (`UX-019`). Narrow web viewports hide all column filters inside `hidden sm:block` tables; `Pagination.vue` lacks accessible names and `aria-current="page"`; `ReportCard.vue` nests `<button>` inside `<article role="button">`; `WEB-015`/`WEB-017` silently show `0` KPIs on stats HTTP 500; `WEB-018` subtitle says `"fallas"` and history empty states say `"resueltas"` instead of `"cerradas"`; mobile `MOB-012`/`MOB-013` mix active and archived reports.
 
 ## Related audit findings
@@ -27,12 +27,12 @@ At `d8dba5e`:
 - Narrow web viewports (`< sm`) provide a `Filtros` trigger opening a `Modal.vue` dialog (`ReportFiltersModal.vue`) with labeled `<select>` / date controls matching each page's active filter state, active filter count badge, and `Limpiar` action.
 - `WEB-015` and `WEB-017` render `<ErrorState>` with unified retry on stats HTTP 500 instead of false `0` KPIs.
 - `WEB-018` subtitle reads `"Historial completo de solicitudes de servicio cerradas, rechazadas o canceladas."` and `WEB-016`/`WEB-018` empty descriptions say `"cerradas, canceladas o rechazadas"`.
-- Mobile `MOB-012` and `MOB-013` separate active queues from archived (`CLOSED`/`CANCELLED`/`REJECTED`) history via an explicit switcher.
+- Mobile `MOB-012` and `MOB-013` keep active queues only (`PENDING_APPROVAL`, `APPROVED`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`) and link via a header `Historial` button to dedicated stack routes (`/reports/faults/history`, `/reports/services/history`) powered by a shared `ManagerReportHistoryScreen` (`CLOSED`, `CANCELLED`, `REJECTED`).
 
 ## Scope
 
 - **Slice 1 (Web):** `Pagination.vue`, `ReportCard.vue`, new `ReportFiltersModal.vue`, narrow filter trigger wiring across `member/index.vue`, `head/index.vue`, `technician/index.vue`, `technician/history.vue`, `manager/reports/faults/index.vue`, `manager/reports/faults/history.vue`, `manager/reports/services/index.vue`, `manager/reports/services/history.vue`; stats error handling on `WEB-015`/`WEB-017`; copy fixes on `WEB-016`/`WEB-018`; Playwright E2E regression tests.
-- **Slice 2 (Mobile):** `apps/mobile/src/app/(manager)/(tabs)/faults.tsx` and `services.tsx` active vs archived queue separation, `tsc --noEmit`, and unit tests.
+- **Slice 2 (Mobile):** `apps/mobile/src/utils/manager-queue.ts`, `apps/mobile/src/components/reports/manager-report-history.screen.tsx`, `apps/mobile/src/app/(manager)/reports/{faults,services}/history.tsx`, `(manager)/_layout.tsx`, and `(manager)/(tabs)/{faults,services}.tsx` (active-only queues + `Historial` button); `tsc --noEmit` and unit tests.
 
 ## Out of scope
 
@@ -58,8 +58,14 @@ At `d8dba5e`:
 - `apps/web/app/pages/manager/reports/services/index.vue`
 - `apps/web/app/pages/manager/reports/services/history.vue`
 - `apps/web/tests/e2e/report-role-actions.spec.ts`
+- `apps/mobile/src/utils/manager-queue.ts`
+- `apps/mobile/src/components/reports/manager-report-history.screen.tsx`
+- `apps/mobile/src/app/(manager)/_layout.tsx`
+- `apps/mobile/src/app/(manager)/reports/faults/history.tsx`
+- `apps/mobile/src/app/(manager)/reports/services/history.tsx`
 - `apps/mobile/src/app/(manager)/(tabs)/faults.tsx`
 - `apps/mobile/src/app/(manager)/(tabs)/services.tsx`
+- `apps/mobile/tests/manager-queue.test.mjs`
 - `docs/tasks/CUCSUR-UX-035.md`, `docs/tasks/UX_REMEDIATION.md`, `docs/PROJECT_STATUS.md`, `docs/HANDOFF.md`
 
 ## Implementation plan
@@ -76,7 +82,7 @@ At `d8dba5e`:
 - [x] Given a user opens a web report list at `390×844`, then the `Filtros` button opens a modal allowing filtering by status/category/sede/impact/priority/date (as applicable to the page).
 - [x] Given `WEB-015` or `WEB-017` stats return HTTP 500, then `<ErrorState>` is rendered instead of `0` KPIs and `Reintentar` recovers.
 - [x] Given a user visits `WEB-016`/`WEB-018`, then `WEB-018` subtitle says `"solicitudes de servicio"` and empty states say `"cerradas, canceladas o rechazadas"`.
-- [ ] Given a manager views `MOB-012`/`MOB-013`, then active and archived reports are separated cleanly.
+- [x] Given a manager views `MOB-012`/`MOB-013`, then active and archived reports are separated cleanly.
 
 ## Regression tests
 
@@ -87,8 +93,8 @@ At `d8dba5e`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | `fix/cucsur-ux-035-web-list-controls` (from `d8dba5e`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` (exit 0); `playwright test tests/e2e/report-role-actions.spec.ts --workers=1` (31/32 passed, fixed desktop table selector in test #32); `playwright test tests/e2e/report-role-actions.spec.ts -g "CUCSUR-UX-035" --workers=1` (2/2 passed, 7.3s) | Updated `CUCSUR-WEB-025` selector to accessible `Página 2`. Live API check and Mobile Slice 2 remain pending. | Pending PR |
-| Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
+| Web | `fix/cucsur-ux-035-web-list-controls` (from `d8dba5e`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` (exit 0); `playwright test tests/e2e/report-role-actions.spec.ts --workers=1` (31/32 passed, fixed desktop table selector in test #32); `playwright test tests/e2e/report-role-actions.spec.ts -g "CUCSUR-UX-035" --workers=1` (2/2 passed, 7.3s) | Updated `CUCSUR-WEB-025` selector to accessible `Página 2`. Live API check pending. | PR #64 / `2bdd0b2` |
+| Mobile | `fix/cucsur-ux-035-mobile-list-controls` (from `2bdd0b2`) | `pnpm --filter reportes-mobile exec tsc --noEmit` (0 diagnostics); `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` (44/44 passed incl. 3 new `manager-queue.test.mjs`) | Android/iOS physical device/emulator runtime QA pending. | Pending PR |
 
 ## Follow-up tasks
 

@@ -14,6 +14,8 @@ export default function ManagerLayout() {
 				<Stack.Screen name="notifications" />
 				<Stack.Screen name="users/[id]" />
 				<Stack.Screen name="departments/[id]" />
+				<Stack.Screen name="reports/faults/history" />
+				<Stack.Screen name="reports/services/history" />
 			</Stack>
 		</View>
 	);

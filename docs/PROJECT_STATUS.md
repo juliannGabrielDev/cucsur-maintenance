@@ -449,7 +449,17 @@ Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **31/32 passed** (test #32 scoped to desktop `table`).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "CUCSUR-UX-035" --workers=1`: **2/2 passed (7.3s)**.
-- Live API check and Mobile Slice 2 (`MOB-012`/`MOB-013`) remain pending. `UX-019` stays open.
+- Live API check remains open. `UX-019` stays open pending Android/iOS device QA.
+- Merged into `origin/main` at `2bdd0b2` (PR #64).
+
+### CUCSUR-UX-035 · Mobile manager active vs archived queue separation (Slice 2)
+
+Branch `fix/cucsur-ux-035-mobile-list-controls` from `2bdd0b2`. Added `apps/mobile/src/utils/manager-queue.ts` (`ACTIVE_MANAGER_STATUSES`, `HISTORY_MANAGER_STATUSES`, `getManagerQueueStatuses`, `resolveQueueModeForStatus`, `resolveManagerQueueStatusParam`), shared `apps/mobile/src/components/reports/manager-report-history.screen.tsx` (no operational KPIs, debounced search, archived-only status filter, `ErrorState`, `EmptyState`, pagination), and dedicated stack routes `apps/mobile/src/app/(manager)/reports/faults/history.tsx` and `services/history.tsx` (registered in `(manager)/_layout.tsx`, using `TopAppBar` back navigation). Kept `MOB-012` (`faults.tsx`) and `MOB-013` (`services.tsx`) strictly active-only with a header `Historial` button and deep-link redirection for archived statuses. Added `apps/mobile/tests/manager-queue.test.mjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **44/44 passed** (incl. 3 new tests in `tests/manager-queue.test.mjs`).
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-019`.
 
 ## Release blockers
 
