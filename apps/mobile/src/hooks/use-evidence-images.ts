@@ -1,3 +1,4 @@
+import { getEvidencePermissionMessage } from '@/utils/report-form';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
@@ -21,14 +22,8 @@ const compressAndResizeImage = async (
 			}
 		}
 
-		console.log(
-			'[compressAndResizeImage] Estimated size (MB):',
-			currentSizeInMb,
-		);
-
 		// If the photo is larger than 3MB, we automatically scale and compress it
 		if (currentSizeInMb > 3) {
-			// Pass 1: Resize to width 1600px, quality 0.7
 			let manipResult = await manipulateAsync(
 				currentUri,
 				[{ resize: { width: 1600 } }],
@@ -36,7 +31,6 @@ const compressAndResizeImage = async (
 			);
 			currentUri = manipResult.uri;
 
-			// Pass 2: If initial size was very large (> 6MB), resize down to 1200px, quality 0.5
 			if (currentSizeInMb > 6) {
 				manipResult = await manipulateAsync(
 					currentUri,
@@ -46,7 +40,6 @@ const compressAndResizeImage = async (
 				currentUri = manipResult.uri;
 			}
 
-			// Pass 3: If initial size was extreme (> 10MB), scale to 800px, quality 0.4
 			if (currentSizeInMb > 10) {
 				manipResult = await manipulateAsync(
 					currentUri,
@@ -56,7 +49,6 @@ const compressAndResizeImage = async (
 				currentUri = manipResult.uri;
 			}
 		} else {
-			// Optimize minor size images slightly to save upload speed (quality 0.8)
 			const manipResult = await manipulateAsync(currentUri, [], {
 				compress: 0.8,
 				format: SaveFormat.JPEG,
@@ -65,6 +57,7 @@ const compressAndResizeImage = async (
 		}
 	} catch (err) {
 		console.error('[compressAndResizeImage] Error compressing image:', err);
+		throw new Error('No se pudo procesar la imagen seleccionada.');
 	}
 
 	return currentUri;
@@ -73,13 +66,22 @@ const compressAndResizeImage = async (
 export function useEvidenceImages(maxImages = 2) {
 	const [evidenceImages, setEvidenceImages] = useState<string[]>([]);
 	const [isProcessing, setIsProcessing] = useState(false);
+	const [evidenceError, setEvidenceError] = useState<string | null>(null);
+
+	const clearEvidenceError = () => {
+		setEvidenceError(null);
+	};
 
 	const pickFromGallery = async () => {
 		if (evidenceImages.length >= maxImages) return;
+		setEvidenceError(null);
 
 		const permission =
 			await ImagePicker.requestMediaLibraryPermissionsAsync();
-		if (!permission.granted) return;
+		if (!permission.granted) {
+			setEvidenceError(getEvidencePermissionMessage('gallery'));
+			return;
+		}
 
 		const result = await ImagePicker.launchImageLibraryAsync({
 			mediaTypes: ['images'],
@@ -100,6 +102,10 @@ export function useEvidenceImages(maxImages = 2) {
 					const merged = [...currentImages, ...processedUris];
 					return merged.slice(0, maxImages);
 				});
+			} catch {
+				setEvidenceError(
+					'No se pudo procesar una imagen de la galería. Intenta con otra.',
+				);
 			} finally {
 				setIsProcessing(false);
 			}
@@ -108,9 +114,13 @@ export function useEvidenceImages(maxImages = 2) {
 
 	const takePhoto = async () => {
 		if (evidenceImages.length >= maxImages) return;
+		setEvidenceError(null);
 
 		const permission = await ImagePicker.requestCameraPermissionsAsync();
-		if (!permission.granted) return;
+		if (!permission.granted) {
+			setEvidenceError(getEvidencePermissionMessage('camera'));
+			return;
+		}
 
 		const result = await ImagePicker.launchCameraAsync({
 			mediaTypes: ['images'],
@@ -128,6 +138,10 @@ export function useEvidenceImages(maxImages = 2) {
 					const merged = [...currentImages, processedUri];
 					return merged.slice(0, maxImages);
 				});
+			} catch {
+				setEvidenceError(
+					'No se pudo procesar la foto tomada. Intenta nuevamente.',
+				);
 			} finally {
 				setIsProcessing(false);
 			}
@@ -135,17 +149,21 @@ export function useEvidenceImages(maxImages = 2) {
 	};
 
 	const removeEvidenceImage = (imageUri: string) => {
+		setEvidenceError(null);
 		setEvidenceImages((currentImages) =>
 			currentImages.filter((uri) => uri !== imageUri),
 		);
 	};
 
 	const clearEvidenceImages = () => {
+		setEvidenceError(null);
 		setEvidenceImages([]);
 	};
 
 	return {
 		evidenceImages,
+		evidenceError,
+		clearEvidenceError,
 		isProcessing,
 		pickFromGallery,
 		takePhoto,

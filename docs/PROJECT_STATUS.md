@@ -550,7 +550,16 @@ Branch `fix/cucsur-ux-034-web-submission-feedback` from `0cc0912`. Prepared `doc
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/service-description.spec.ts tests/e2e/submission-feedback.spec.ts --workers=1`: **7/7 passed (12.9s)**.
-- Mobile Slice 2 (`MOB-009`, `MOB-010`), live API checks, and screen-reader checks remain open; `UX-013`–`UX-016` stay open.
+- Mobile Slice 2 (`MOB-009`, `MOB-010`), live API checks, and screen-reader checks remain open; `UX-013`–`UX-016` stay open. Merged into `origin/main` at `3ab5c11` (PR #74).
+
+### CUCSUR-UX-034 · Mobile submission feedback (Slice 2)
+
+Branch `fix/cucsur-ux-034-mobile-submission-feedback` from `3ab5c11`. Added `apps/mobile/src/utils/report-form.ts` (`getReportLocationLabel`, `getEvidencePermissionMessage`, `isReportFormDirty`, `getReportSubmitErrorMessage`) and `apps/mobile/tests/submission-feedback.test.mjs`. Updated `apps/mobile/src/hooks/use-evidence-images.ts` to expose inline `evidenceError` on denied camera/gallery permissions and compression errors instead of failing silently. Updated `apps/mobile/src/components/reports/evidence-preview.tsx` with `accessibilityLabel="Cerrar vista previa"` / `accessibilityRole="button"` on close and `accessibilityLabel="Evidencia ampliada"` on the preview image. Updated `apps/mobile/src/components/reports/new-report-form.tsx` with `mode: 'onTouched'` + `reValidateMode: 'onChange'`, hiding `"Campos faltantes"` until a failed submit attempt, keeping submit enabled when invalid (disabled only while pending/processing), validating and focusing custom `"Otro"` / `"Otros materiales"` inputs, preserving `departmentId` after submit, compact `ErrorState` + `Reintentar` when Head `/departments/my` fails, `beforeRemove` unsaved-changes confirmation dialog, inline `evidenceError` and `submitError` (`accessibilityRole="alert"`), themed gallery button icon (`colors.onSurface`), accessible thumbnail/remove buttons, `"Edificio / Área"` on Services, and `"Considero que..."` typo fix.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **59/59 passed** (incl. 4 new `submission-feedback.test.mjs`).
+- Android/iOS device QA (permissions, light/dark themes, keyboard, focus, TalkBack/VoiceOver, preview modal) and live API checks remain open; `UX-013`–`UX-016` stay open. Note: mobile `useCreateReport` staged-`evidenceIds` reuse remains a minor follow-up.
 
 ## Release blockers
 

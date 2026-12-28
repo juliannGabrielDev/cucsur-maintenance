@@ -1,5 +1,6 @@
 import { Box } from '@/components/common/box';
 import { Button } from '@/components/common/button';
+import { ErrorState } from '@/components/common/error-state';
 import SectionTitle from '@/components/common/section-title';
 import StyledText from '@/components/common/styled-text';
 import { Input } from '@/components/forms/input';
@@ -45,19 +46,26 @@ import {
 	FAULT_CATEGORY_CONFIG,
 	SERVICE_CATEGORY_CONFIG,
 } from '@/utils/labels';
+import {
+	getReportLocationLabel,
+	getReportSubmitErrorMessage,
+	isReportFormDirty,
+} from '@/utils/report-form';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useMemo, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { Controller, type FieldErrors, useForm, useWatch } from 'react-hook-form';
 import {
+	Alert,
 	Image,
 	ImageBackground,
 	Pressable,
 	ScrollView,
 	StyleSheet,
+	TextInput,
 	View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -70,14 +78,15 @@ const LAST_SEDE_KEY = 'last_selected_sede';
 const OTHER_SUBJECT_OPTION = 'Otro';
 const OTHER_SERVICE_SUBJECT_OPTION = 'Otros materiales';
 
-const FIELD_LABELS: Record<string, string> = {
+const getFieldLabels = (isFault: boolean): Record<string, string> => ({
 	category: 'Categoría',
 	subject: 'Asunto',
+	departmentId: 'Área',
 	sede: 'Sede',
-	location: 'Edificio / Aula',
+	location: getReportLocationLabel(isFault),
 	description: 'Detalles',
 	impact: 'Impacto',
-};
+});
 
 const IMPACT_COLORS: Record<ImpactLevel, string> = {
 	[ImpactLevel.LOW]: brand.brutalistTeal,
@@ -92,10 +101,13 @@ const isOtherSubject = (sub: string, isFault: boolean) =>
 
 export default function NewReportForm({ reportType }: NewReportFormProps) {
 	const router = useRouter();
+	const navigation = useNavigation();
 	const user = useAuthStore((state) => state.user);
-	const { data: myDepartments = [] } = useMyDepartments(
-		user?.role === Role.DEPARTMENT_HEAD,
-	);
+	const {
+		data: myDepartments = [],
+		isError: isDepartmentsError,
+		refetch: refetchDepartments,
+	} = useMyDepartments(user?.role === Role.DEPARTMENT_HEAD);
 	const isMultiDepartmentHead =
 		user?.role === Role.DEPARTMENT_HEAD && myDepartments.length > 1;
 	const departmentOptions = useMemo(
@@ -112,10 +124,22 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 	const { colors } = useThemeColors();
 
 	const isFault = reportType === ReportType.FAULT;
+	const fieldLabels = useMemo(() => getFieldLabels(isFault), [isFault]);
 
 	const [isImageSheetOpen, setIsImageSheetOpen] = useState(false);
 	const [previewUri, setPreviewUri] = useState<string | null>(null);
 	const [otherSubject, setOtherSubject] = useState('');
+	const [otherSubjectError, setOtherSubjectError] = useState<string | null>(
+		null,
+	);
+	const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+	const [submitError, setSubmitError] = useState<string | null>(null);
+
+	const isSubmittingSuccessRef = useRef(false);
+	const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+	const otherSubjectInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+	const descriptionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+	const locationInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
 	const {
 		control,
@@ -125,7 +149,8 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 		formState: { errors },
 	} = useForm<CreateReportFormValues>({
 		resolver: zodResolver(CreateReportSchema),
-		mode: 'onChange',
+		mode: 'onTouched',
+		reValidateMode: 'onChange',
 		defaultValues: {
 			type: reportType,
 			category: undefined,
@@ -208,12 +233,65 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 
 	const {
 		evidenceImages,
+		evidenceError,
 		isProcessing,
 		pickFromGallery,
 		takePhoto,
 		removeEvidenceImage,
 		clearEvidenceImages,
 	} = useEvidenceImages(2);
+
+	const isDirty = useMemo(
+		() =>
+			isReportFormDirty({
+				category: watchedCategory,
+				subject: watchedSubject,
+				otherSubject,
+				description: formValues.description,
+				location: formValues.location,
+				evidenceCount: evidenceImages.length,
+				impact: formValues.impact,
+				defaultImpact: ImpactLevel.LOW,
+			}),
+		[
+			watchedCategory,
+			watchedSubject,
+			otherSubject,
+			formValues.description,
+			formValues.location,
+			formValues.impact,
+			evidenceImages.length,
+		],
+	);
+
+	useEffect(() => {
+		type BeforeRemoveEvent = {
+			preventDefault: () => void;
+			data: { action: Parameters<typeof navigation.dispatch>[0] };
+		};
+		const addListener = navigation.addListener as unknown as (
+			type: 'beforeRemove',
+			callback: (event: BeforeRemoveEvent) => void,
+		) => () => void;
+
+		const unsubscribe = addListener('beforeRemove', (event) => {
+			if (!isDirty || isSubmittingSuccessRef.current) return;
+			event.preventDefault();
+			Alert.alert(
+				'Tienes cambios sin guardar',
+				'¿Seguro que quieres salir? Se perderán los datos ingresados.',
+				[
+					{ text: 'Seguir editando', style: 'cancel' },
+					{
+						text: 'Salir sin guardar',
+						style: 'destructive',
+						onPress: () => navigation.dispatch(event.data.action),
+					},
+				],
+			);
+		});
+		return unsubscribe;
+	}, [navigation, isDirty]);
 
 	const missingFields = useMemo(() => {
 		const missing = new Set<string>();
@@ -233,7 +311,53 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 		return Array.from(missing);
 	}, [formValues, watchedSubject, otherSubject, isFault]);
 
+	const clearSubmitFeedback = () => {
+		if (submitError) setSubmitError(null);
+	};
+
+	const onInvalid = (invalidErrors: FieldErrors<CreateReportFormValues>) => {
+		setHasAttemptedSubmit(true);
+		clearSubmitFeedback();
+
+		if (isOtherSubject(watchedSubject, isFault) && !otherSubject.trim()) {
+			setOtherSubjectError(
+				isFault
+					? 'Describe brevemente el asunto de la falla.'
+					: 'Describe qué material o servicio necesitas.',
+			);
+		}
+
+		if (invalidErrors.category || invalidErrors.subject) {
+			scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+		} else if (
+			isOtherSubject(watchedSubject, isFault) &&
+			!otherSubject.trim()
+		) {
+			otherSubjectInputRef.current?.focus();
+		} else if (invalidErrors.description) {
+			descriptionInputRef.current?.focus();
+		} else if (invalidErrors.location) {
+			locationInputRef.current?.focus();
+		} else {
+			scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+		}
+	};
+
 	const onSubmit = (values: CreateReportFormValues) => {
+		setHasAttemptedSubmit(true);
+		setSubmitError(null);
+
+		if (isOtherSubject(values.subject, isFault) && !otherSubject.trim()) {
+			setOtherSubjectError(
+				isFault
+					? 'Describe brevemente el asunto de la falla.'
+					: 'Describe qué material o servicio necesitas.',
+			);
+			otherSubjectInputRef.current?.focus();
+			return;
+		}
+		setOtherSubjectError(null);
+
 		if (!values.category) return;
 		const finalSubject = isOtherSubject(values.subject, isFault)
 			? otherSubject.trim()
@@ -268,7 +392,9 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 			{ data: payload, evidenceUris: isFault ? evidenceImages : [] },
 			{
 				onSuccess: (response) => {
+					isSubmittingSuccessRef.current = true;
 					const currentSede = values.sede;
+					const currentDepartmentId = values.departmentId;
 					reset({
 						type: reportType,
 						category: undefined,
@@ -278,11 +404,17 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 						description: '',
 						evidenceUrls: [],
 						impact: ImpactLevel.LOW,
+						departmentId: currentDepartmentId,
 					});
 					setOtherSubject('');
+					setOtherSubjectError(null);
+					setHasAttemptedSubmit(false);
 					clearEvidenceImages();
 
 					router.push(`/reports/${response.id}`);
+				},
+				onError: (err) => {
+					setSubmitError(getReportSubmitErrorMessage(err, isFault));
 				},
 			},
 		);
@@ -313,7 +445,9 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 	return (
 		<KeyboardAvoidingView>
 			<ScrollView
+				ref={scrollViewRef}
 				className="flex-1"
+				keyboardShouldPersistTaps="handled"
 				contentContainerStyle={[
 					screenStyles.screen,
 					styles.screenContent,
@@ -522,7 +656,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 								isFault,
 							) && (
 								<View style={styles.customInputContainer}>
-									<Input>
+									<Input hasError={!!otherSubjectError}>
 										<Input.Label required>
 											{isFault
 												? 'Especifique la falla'
@@ -531,17 +665,27 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 										<Input.Container>
 											<Input.Icon name="create-outline" />
 											<Input.Field
+												ref={otherSubjectInputRef}
 												placeholder={
 													isFault
 														? 'Describe brevemente el asunto de la falla...'
 														: 'Describe qué material o servicio necesitas...'
 												}
 												value={otherSubject}
-												onChangeText={
-													setOtherSubject
-												}
+												onChangeText={(text) => {
+													clearSubmitFeedback();
+													if (otherSubjectError) {
+														setOtherSubjectError(null);
+													}
+													setOtherSubject(text);
+												}}
 											/>
 										</Input.Container>
+										{otherSubjectError && (
+											<Input.Error>
+												{otherSubjectError}
+											</Input.Error>
+										)}
 									</Input>
 								</View>
 							)}
@@ -560,13 +704,17 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 								<Input.Container>
 									<Input.Icon name="chatbubble-ellipses-outline" />
 									<Input.Field
+										ref={descriptionInputRef}
 										placeholder={
 											isFault
 												? 'Describe el problema...'
 												: 'Describe lo que necesitas con mayor detalle...'
 										}
 										value={value}
-										onChangeText={onChange}
+										onChangeText={(text) => {
+											clearSubmitFeedback();
+											onChange(text);
+										}}
 										onBlur={onBlur}
 										multiline
 										numberOfLines={4}
@@ -590,6 +738,17 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 				<View
 					style={[sharedStyles.card, styles.card, styles.whereCard]}
 				>
+					{user?.role === Role.DEPARTMENT_HEAD && isDepartmentsError && (
+						<ErrorState
+							compact
+							title="No pudimos cargar tus áreas"
+							description="Reintenta para seleccionar un departamento."
+							onRetry={() => {
+								void refetchDepartments();
+							}}
+						/>
+					)}
+
 					{isMultiDepartmentHead && (
 						<Controller
 							control={control}
@@ -652,20 +811,22 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 						}) => (
 							<Input hasError={!!error}>
 								<Input.Label required>
-									{isFault
-										? 'Edificio / Aula'
-										: 'Edificio / Área'}
+									{getReportLocationLabel(isFault)}
 								</Input.Label>
 								<Input.Container>
 									<Input.Icon name="location-outline" />
 									<Input.Field
+										ref={locationInputRef}
 										placeholder={
 											isFault
 												? 'EJ. Edificio C, Aula 4'
 												: 'Ej. Pasillo norte, planta baja'
 										}
 										value={value}
-										onChangeText={onChange}
+										onChangeText={(text) => {
+											clearSubmitFeedback();
+											onChange(text);
+										}}
 										onBlur={onBlur}
 									/>
 								</Input.Container>
@@ -761,7 +922,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 											<Ionicons
 												name="images-outline"
 												size={22}
-												color="white"
+												color={colors.onSurface}
 											/>
 										</Button.Icon>
 										<Button.Text className="uppercase">
@@ -771,14 +932,25 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 								</View>
 							</BottomSheet>
 
+							{evidenceError ? (
+								<StyledText
+									accessibilityRole="alert"
+									style={styles.formError}
+								>
+									{evidenceError}
+								</StyledText>
+							) : null}
+
 							{evidenceImages.length > 0 && (
 								<View style={styles.evidenceRow}>
-									{evidenceImages.map((imageUri) => (
+									{evidenceImages.map((imageUri, index) => (
 										<View
 											key={imageUri}
 											style={styles.evidenceThumbnail}
 										>
 											<Pressable
+												accessibilityRole="button"
+												accessibilityLabel={`Ampliar evidencia ${index + 1}`}
 												style={styles.evidenceThumbnail}
 												onPress={() => {
 													haptics.light();
@@ -792,6 +964,8 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 												/>
 											</Pressable>
 											<Pressable
+												accessibilityRole="button"
+												accessibilityLabel={`Eliminar evidencia ${index + 1}`}
 												onPress={() => {
 													haptics.light();
 													removeEvidenceImage(
@@ -818,7 +992,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 						</View>
 
 						<SectionTitle
-							title="Consideró que..."
+							title="Considero que..."
 							subtitle="¿Esta falla impide las actividades normales?"
 							indicatorClassName="bg-brutalist-pink"
 						/>
@@ -929,8 +1103,11 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 					</>
 				)}
 
-				{missingFields.length > 0 && (
-					<View style={[sharedStyles.card, { gap: spacing.sp3 }]}>
+				{hasAttemptedSubmit && missingFields.length > 0 && (
+					<View
+						accessibilityRole="alert"
+						style={[sharedStyles.card, { gap: spacing.sp3 }]}
+					>
 						<View style={styles.missingHeader}>
 							<StyledText variant="bodyBold">
 								Campos faltantes
@@ -945,7 +1122,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 										color={brand.brutalistRed}
 									/>
 									<StyledText variant="bodyMedium">
-										{FIELD_LABELS[key] ?? key}
+										{fieldLabels[key] ?? key}
 									</StyledText>
 								</View>
 							))}
@@ -953,13 +1130,32 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 					</View>
 				)}
 
+				{submitError ? (
+					<View
+						accessibilityRole="alert"
+						accessibilityLiveRegion="assertive"
+						style={styles.submitErrorBanner}
+					>
+						<Ionicons
+							name="alert-circle-outline"
+							size={20}
+							color={brand.danger}
+						/>
+						<StyledText
+							variant="labelBold"
+							style={styles.submitErrorText}
+						>
+							{submitError}
+						</StyledText>
+					</View>
+				) : null}
+
 				<View style={styles.submitContainer}>
 					<Button
 						variant="primary"
-						onPress={handleSubmit(onSubmit)}
+						onPress={handleSubmit(onSubmit, onInvalid)}
 						disabled={
-							missingFields.length > 0 ||
-							createReportMutation.isPending
+							createReportMutation.isPending || isProcessing
 						}
 					>
 						{createReportMutation.isPending ? (
@@ -1162,6 +1358,20 @@ const createStyles = (colors: ThemeColors) =>
 			flexDirection: 'row',
 			alignItems: 'center',
 			gap: spacing.sp2,
+		},
+		submitErrorBanner: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: spacing.sp2,
+			padding: spacing.sp3,
+			borderRadius: rounded.lg,
+			borderWidth: 2,
+			borderColor: brand.danger,
+			backgroundColor: 'rgba(255, 107, 107, 0.12)',
+		},
+		submitErrorText: {
+			flex: 1,
+			color: brand.danger,
 		},
 		submitContainer: {
 			alignItems: 'flex-end',
