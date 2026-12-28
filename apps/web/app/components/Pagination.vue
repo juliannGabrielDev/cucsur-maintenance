@@ -42,20 +42,33 @@
 </script>
 
 <template>
-	<div class="my-6 flex flex-wrap items-center justify-end gap-2">
+	<nav
+		aria-label="Paginación"
+		class="my-6 flex flex-wrap items-center justify-end gap-2"
+	>
 		<button
+			type="button"
+			aria-label="Página anterior"
 			class="btn btn--square"
 			:class="{ 'btn--disabled': !hasPreviousPage }"
 			:disabled="!hasPreviousPage || pending"
 			@click="currentPage--"
 		>
-			<Icon icon="ion:chevron-back" />
+			<Icon icon="ion:chevron-back" aria-hidden="true" />
 		</button>
 
 		<template v-for="(p, index) in visiblePages" :key="index">
-			<span v-if="p === '...'" class="px-2 font-bold text-on-surface-variant">...</span>
+			<span
+				v-if="p === '...'"
+				aria-hidden="true"
+				class="px-2 font-bold text-on-surface-variant"
+				>...</span
+			>
 			<button
 				v-else
+				type="button"
+				:aria-label="`Página ${p}`"
+				:aria-current="p === currentPage ? 'page' : undefined"
 				class="btn btn--square h-10 w-10 p-0 text-base"
 				:class="
 					p === currentPage
@@ -70,12 +83,14 @@
 		</template>
 
 		<button
+			type="button"
+			aria-label="Página siguiente"
 			class="btn btn--square"
 			:class="{ 'btn--disabled': !hasNextPage }"
 			:disabled="!hasNextPage || pending"
 			@click="currentPage++"
 		>
-			<Icon icon="ion:chevron-forward" />
+			<Icon icon="ion:chevron-forward" aria-hidden="true" />
 		</button>
-	</div>
+	</nav>
 </template>

@@ -815,7 +815,7 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 		// Pagination renders real <Pagination> and loads page 2
 		await expect(page.locator('base-pagination')).toHaveCount(0);
-		await page.getByRole('button', { name: '2', exact: true }).click();
+		await page.getByRole('button', { name: 'Página 2' }).click();
 		await expect(page.getByRole('cell', { name: 'Trabajo histórico página 2' })).toBeVisible();
 
 		await context.close();
@@ -2262,5 +2262,109 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			mmPage.locator('article.report-card', { hasText: 'Falla reabierta' }).getByText('Reabierto', { exact: true }),
 		).toHaveCount(0);
 		await memberMobileCtx.close();
+	});
+
+	test('CUCSUR-UX-035: Pagination exposes ARIA labels and aria-current, and ReportCard avoids nested interactive controls', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.member }, makeReport());
+		listResponseOverride = (params) => {
+			const pageNum = Number(params.get('page') || '1');
+			return {
+				data: [
+					makeReport({
+						id: `rep-p${pageNum}`,
+						subject: `Reporte página ${pageNum}`,
+						status: 'PENDING_APPROVAL',
+					}),
+				],
+				meta: {
+					total: 2,
+					page: pageNum,
+					lastPage: 2,
+					hasNextPage: pageNum < 2,
+					hasPreviousPage: pageNum > 1,
+				},
+			};
+		};
+
+		const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.member);
+
+		await page.goto('/member');
+		const card = page.locator('article.report-card', { hasText: 'Reporte página 1' });
+		await expect(card).toBeVisible();
+		await expect(card).not.toHaveAttribute('role', 'button');
+		await expect(card.locator('button')).toHaveCount(0);
+		await expect(card.getByRole('link', { name: 'Ver reporte: Reporte página 1' })).toHaveAttribute(
+			'href',
+			'/member/reports/rep-p1',
+		);
+
+		const nav = page.getByRole('navigation', { name: 'Paginación' });
+		await expect(nav.getByRole('button', { name: 'Página anterior' })).toBeDisabled();
+		await expect(nav.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-current', 'page');
+		await expect(nav.getByRole('button', { name: 'Página 2' })).not.toHaveAttribute('aria-current', 'page');
+
+		await nav.getByRole('button', { name: 'Página siguiente' }).click();
+		await expect(page).toHaveURL(/page=2/);
+		await expect(nav.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-current', 'page');
+
+		// Narrow viewport filter modal
+		await page.getByRole('button', { name: /Filtros/ }).click();
+		const filterDialog = page.getByRole('dialog', { name: 'Filtrar reportes' });
+		await expect(filterDialog).toBeVisible();
+		await filterDialog.getByLabel('Sede').selectOption('CUCSUR_AUTLAN');
+		await filterDialog.getByRole('button', { name: 'Listo' }).click();
+		await expect(filterDialog).toHaveCount(0);
+		await expect(page).toHaveURL(/sede=CUCSUR_AUTLAN/);
+		await expect(page.getByRole('button', { name: 'Filtros (1 activos)' })).toBeVisible();
+
+		await page.getByRole('button', { name: 'Filtros (1 activos)' }).click();
+		await filterDialog.getByRole('button', { name: 'Limpiar' }).click();
+		await filterDialog.getByRole('button', { name: 'Listo' }).click();
+		await expect(page.getByRole('button', { name: 'Filtros' })).toBeVisible();
+
+		await context.close();
+	});
+
+	test('CUCSUR-UX-035: WEB-015/WEB-017 show ErrorState on stats HTTP 500 and WEB-016/WEB-018 use accurate archive copy', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		faultsStatsStatusCode = 500;
+		servicesStatsStatusCode = 500;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/reports/faults');
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toBeVisible();
+		faultsStatsStatusCode = 200;
+		await page.getByRole('button', { name: /Reintentar/i }).first().click();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toHaveCount(0);
+
+		await page.goto('/manager/reports/services');
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toBeVisible();
+		servicesStatsStatusCode = 200;
+		await page.getByRole('button', { name: /Reintentar/i }).first().click();
+		await expect(page.getByText('No se pudieron cargar las estadísticas')).toHaveCount(0);
+
+		await page.goto('/manager/reports/services/history');
+		await expect(
+			page.getByText('Historial completo de solicitudes de servicio cerradas, rechazadas o canceladas.'),
+		).toBeVisible();
+		await expect(
+			page.locator('table').getByText('Las solicitudes cerradas, canceladas o rechazadas aparecerán en esta sección.'),
+		).toBeVisible();
+
+		await page.goto('/manager/reports/faults/history');
+		await expect(
+			page.locator('table').getByText('Las fallas cerradas, canceladas o rechazadas aparecerán en esta sección.'),
+		).toBeVisible();
+
+		await context.close();
 	});
 });
