@@ -1,6 +1,7 @@
 import Avatar from '@/components/common/avatar';
 import { Button } from '@/components/common/button';
 import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
 import { FilterChip, FilterChipRow } from '@/components/common/filter-chip';
 import { Pagination } from '@/components/common/pagination';
 import Skeleton from '@/components/common/skeleton';
@@ -9,6 +10,7 @@ import { Tag } from '@/components/common/tag';
 import { Input } from '@/components/forms/input';
 import BottomSheet from '@/components/ui/bottom-sheets';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useHaptics } from '@/hooks/use-haptics';
 import { spacing, useStyles, type ThemeColors } from '@/hooks/use-theme';
 import { useListUsers } from '@/hooks/use-users';
 import { createSharedStyles } from '@/styles/common';
@@ -42,6 +44,7 @@ function AssignTechnicianForm({
 }: Omit<AssignTechnicianSheetProps, 'isOpen'>) {
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const haptics = useHaptics();
 
 	// ==========================================
 	// filters
@@ -65,7 +68,7 @@ function AssignTechnicianForm({
 	// ==========================================
 	// fetch
 	// ==========================================
-	const { data, isLoading } = useListUsers({
+	const { data, isLoading, isError, refetch } = useListUsers({
 		page,
 		role: Role.TECHNICIAN,
 		isActive: true,
@@ -90,6 +93,7 @@ function AssignTechnicianForm({
 
 	const handleSelectTechnician = (techId: string, isCurrent: boolean) => {
 		if (isCurrent) return;
+		haptics.selection();
 		setError(undefined);
 		setSelectedTechnicianId(selectedTechnicianId === techId ? null : techId);
 	};
@@ -179,6 +183,13 @@ function AssignTechnicianForm({
 							borderRadius={12}
 						/>
 					</>
+				) : isError ? (
+					<ErrorState
+						compact
+						title="No se pudieron cargar los técnicos"
+						description="Ocurrió un problema al consultar el personal disponible. Intenta nuevamente."
+						onRetry={() => refetch()}
+					/>
 				) : technicians.length === 0 ? (
 					<EmptyState
 						icon="build"
@@ -272,7 +283,7 @@ function AssignTechnicianForm({
 				)}
 			</ScrollView>
 
-			{meta && meta.lastPage > 1 && (
+			{!isError && meta && meta.lastPage > 1 && (
 				<Pagination
 					page={page}
 					lastPage={meta.lastPage}
@@ -285,12 +296,18 @@ function AssignTechnicianForm({
 
 			{/* Comment */}
 			<Input hasError={!!error}>
-				<Input.Label>Comentario (opcional)</Input.Label>
+				<View style={styles.labelRow}>
+					<Input.Label className="mb-0">Comentario (opcional)</Input.Label>
+					<StyledText variant="caption" muted>
+						{comment.length}/500
+					</StyledText>
+				</View>
 				<Input.Container>
 					<Input.Icon name="chatbox-ellipses-outline" />
 					<Input.Field
 						value={comment}
 						onChangeText={handleCommentChange}
+						maxLength={500}
 						multiline
 						placeholder="Escribe un comentario (5 a 500 caracteres)..."
 						editable={!isPending}
@@ -388,6 +405,13 @@ const createStyles = (colors: ThemeColors) =>
 		currentTag: {
 			backgroundColor: colors.surfaceContainerHighest,
 			color: colors.onSurface,
+		},
+		labelRow: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			justifyContent: 'space-between',
+			gap: spacing.sp2,
+			marginBottom: spacing.sp2,
 		},
 		buttonGroup: {
 			flexDirection: 'row',

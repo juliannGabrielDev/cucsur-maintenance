@@ -1409,7 +1409,8 @@ test('campus pilot', async (t) => {
 				specialties: ['PLUMBING'],
 			});
 
-			// /users/technician/list: MANAGER only and minimal fields
+			// /users/technician/list: MANAGER only and minimized directory fields
+			// (email + avatar intentionally allowed for MANAGER assignment modal per CUCSUR-UX-038)
 			const techList = await api
 				.get('/api/users/technician/list')
 				.auth(a08Manager.token, { type: 'bearer' })
@@ -1418,8 +1419,9 @@ test('campus pilot', async (t) => {
 			const foundTech = techList.body.data.find((u) => u.id === a08Tech.id);
 			assert.ok(foundTech);
 			assert.equal(foundTech.password, undefined);
-			assert.equal(foundTech.email, undefined);
 			assert.equal(foundTech.departmentId, undefined);
+			assert.equal(foundTech.email, a08Tech.email);
+			assert.ok('avatar' in foundTech);
 			for (const denied of [a08Head, a08MemberA, a08Tech]) {
 				await api
 					.get('/api/users/technician/list')
