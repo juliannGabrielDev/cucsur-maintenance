@@ -437,6 +437,11 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			if (url.pathname === '/api/users/technician/list') {
 				technicianListCalls += 1;
 				lastTechnicianListQuery = url.searchParams.toString();
+				// Mirror API TechnicianFiltersDto (forbidNonWhitelisted: isActive is not accepted)
+				if (url.searchParams.has('isActive')) {
+					sendJson({ message: ['property isActive should not exist'] }, 400);
+					return;
+				}
 				if (technicianListStatusCode >= 400) {
 					sendJson({ message: 'Technicians unavailable' }, technicianListStatusCode);
 					return;
@@ -654,7 +659,7 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 
 		await page.goto(`/manager/reports/${assignedReport.id}`);
 		await expect(page.getByRole('heading', { name: assignedReport.subject })).toBeVisible();
-		expect(lastTechnicianListQuery).toContain('isActive=true');
+		expect(lastTechnicianListQuery).not.toContain('isActive');
 
 		await page.getByTitle('Reasignar técnico').click();
 		await expect(page.getByRole('heading', { name: 'Reasignar Técnico' })).toBeVisible();
