@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Design systems & client engineering (`cucsur-web` / `cucsur-mobile`); independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web Slice 1 verified locally on `fix/cucsur-ds-042-web-a11y-structure`, awaiting PR/merge; Mobile Slice 2 next).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web Slice 1 merged in PR #69 `a657e03`; Mobile Slice 2 verified locally on `fix/cucsur-ds-042-mobile-a11y-structure`, awaiting PR/merge).
 - Priority and reason — P2 (`UX-037`). Keyboard, screen-reader and motion-sensitive users across all 36 web surfaces and 24 mobile surfaces hit missing language/landmarks/skip links, stripped focus outlines, modal focus traps without return, unguarded transitions/animations, and native custom pressables without `accessibilityRole`/`accessibilityState`.
 
 ## Related audit findings
@@ -69,7 +69,7 @@ At `origin/main` (`ba2e26f`, after PR #68 `CUCSUR-WEB-040`):
 - [x] Given a user opens any `Modal.vue` dialog, then `Tab`/`Shift+Tab` stays trapped within the dialog and `Escape`/close restores focus to the triggering element.
 - [x] Given `prefers-reduced-motion: reduce` is active on web, then global CSS, `Modal.vue`, `Toast.vue` and `AppNavbar.vue` disable/minimize animations and transitions.
 - [x] Given `credits.vue` and `error.vue`, then `credits.vue` uses `text-on-surface` with non-empty `<th>` headers and `error.vue` marks decorative art as `alt=""` `aria-hidden="true"`.
-- [ ] Given mobile Slice 2, then `Button` and pressable `Box` expose `accessibilityRole="button"` and `accessibilityState`, animations honor OS Reduce Motion, and `ActionText` supports enlarged font scaling without overlap.
+- [x] Given mobile Slice 2, then `Button` and pressable `Box` expose `accessibilityRole="button"` and `accessibilityState`, animations honor OS Reduce Motion, and `ActionText` supports enlarged font scaling without overlap.
 
 ## Regression tests
 
@@ -80,8 +80,8 @@ At `origin/main` (`ba2e26f`, after PR #68 `CUCSUR-WEB-040`):
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web (Slice 1) | `fix/cucsur-ds-042-web-a11y-structure` (from `ba2e26f`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `playwright test tests/e2e/report-role-actions.spec.ts --workers=1`; `playwright test ... -g "access-codes/new|CUCSUR-DS-042" --workers=1`; `git -c core.whitespace=cr-at-eol diff --check` | Build **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Full run: 37/40 passed (test #38 updated from `locator('header')` to `locator('main header')` after adding `<header>` banner). Focused rerun (`access-codes/new|CUCSUR-DS-042`, checking `getByRole('banner')`): **3/3 passed (4.5s)**. Whitespace clean. Full-page `axe-core` and screen-reader (NVDA/VoiceOver) runs remain open. | Pending PR |
-| Mobile (Slice 2) | Pending | `tsc` + `node --test` | Pending | Pending |
+| Web (Slice 1) | `fix/cucsur-ds-042-web-a11y-structure` (from `ba2e26f`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `playwright test tests/e2e/report-role-actions.spec.ts --workers=1`; `playwright test ... -g "access-codes/new|CUCSUR-DS-042" --workers=1`; `git -c core.whitespace=cr-at-eol diff --check` | Build **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Full run: 37/40 passed (test #38 updated from `locator('header')` to `locator('main header')` after adding `<header>` banner). Focused rerun (`access-codes/new|CUCSUR-DS-042`, checking `getByRole('banner')`): **3/3 passed (4.5s)**. Whitespace clean. Full-page `axe-core` and screen-reader (NVDA/VoiceOver) runs remain open. | PR #69 / `a657e03` |
+| Mobile (Slice 2) | `fix/cucsur-ds-042-mobile-a11y-structure` (from `a657e03`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`; `git -c core.whitespace=cr-at-eol diff --check` | `tsc --noEmit` **exit 0** (0 diagnostics); unit tests **51/51 passed** (incl. 4 new `a11y.test.mjs`). Whitespace clean. Android/iOS TalkBack/VoiceOver, OS Reduce Motion and 200% font-scaling device QA remain open. | Pending PR |
 
 ## Follow-up tasks
 

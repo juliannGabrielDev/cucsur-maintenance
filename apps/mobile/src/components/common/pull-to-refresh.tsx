@@ -12,6 +12,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
 	useAnimatedStyle,
+	useReducedMotion,
 	useSharedValue,
 	withSpring,
 	withTiming,
@@ -37,6 +38,7 @@ export function PullToRefresh({
 	className,
 }: PullToRefreshProps) {
 	const styles = useStyles((c) => createStyles(c));
+	const reduceMotion = useReducedMotion();
 	const translateY = useSharedValue(0);
 	const scrollY = useSharedValue(0);
 	const startY = useSharedValue(0);
@@ -110,26 +112,34 @@ export function PullToRefresh({
 			if (refreshing) return;
 			hasTriggeredHaptic.value = false;
 			if (translateY.value >= PULL_THRESHOLD) {
-				translateY.value = withSpring(REFRESH_HEIGHT, {
-					damping: 15,
-					stiffness: 150,
-				});
+				translateY.value = reduceMotion
+					? REFRESH_HEIGHT
+					: withSpring(REFRESH_HEIGHT, {
+							damping: 15,
+							stiffness: 150,
+						});
 				scheduleOnRN(executeRefresh);
 			} else {
-				translateY.value = withTiming(0, { duration: 250 });
+				translateY.value = reduceMotion
+					? 0
+					: withTiming(0, { duration: 250 });
 			}
 		});
 
 	useEffect(() => {
 		if (!refreshing) {
-			translateY.value = withTiming(0, { duration: 300 });
+			translateY.value = reduceMotion
+				? 0
+				: withTiming(0, { duration: 300 });
 		} else {
-			translateY.value = withSpring(REFRESH_HEIGHT, {
-				damping: 15,
-				stiffness: 150,
-			});
+			translateY.value = reduceMotion
+				? REFRESH_HEIGHT
+				: withSpring(REFRESH_HEIGHT, {
+						damping: 15,
+						stiffness: 150,
+					});
 		}
-	}, [refreshing, translateY]);
+	}, [refreshing, reduceMotion, translateY]);
 
 	const indicatorAnimatedStyle = useAnimatedStyle(() => {
 		const progress = Math.min(translateY.value / PULL_THRESHOLD, 1);

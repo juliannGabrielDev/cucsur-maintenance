@@ -507,6 +507,17 @@ Verified on Linux:
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "access-codes/new|CUCSUR-DS-042" --workers=1`: **3/3 passed (4.5s)**.
 - `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
 - Mobile Slice 2, full-page `axe-core` and screen-reader (NVDA/VoiceOver) runs remain open. `UX-037` stays open.
+- Merged into `origin/main` at `a657e03` (PR #69).
+
+### CUCSUR-DS-042 · Mobile accessible structure (Slice 2)
+
+Branch `fix/cucsur-ds-042-mobile-a11y-structure` from `a657e03`. Added `apps/mobile/src/utils/a11y.ts` (`getButtonAccessibilityProps`, `getBoxAccessibilityProps`, `getScalableLineHeight`) and `apps/mobile/tests/a11y.test.mjs`. Wired `accessible={true}`, `accessibilityRole="button"` and `accessibilityState` into `Button` (`button.tsx`) and pressable `Box` (`box.tsx`) without making static `Box` cards opaque to screen readers. Wired `useReducedMotion` (from `react-native-reanimated`) into `Button`, `Button.Spinner` (also adding `cancelAnimation` cleanup), `Box`, `Skeleton` (static `0.55` opacity when Reduce Motion is enabled), and `PullToRefresh` (instant offset updates without spring/timing). Updated `ActionText` (`action-text.tsx`) to scale `lineHeight` dynamically via `useWindowDimensions().fontScale` instead of fixed `24`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **51/51 passed** (incl. 4 new `a11y.test.mjs`).
+- `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
+- Android/iOS TalkBack/VoiceOver, OS Reduce Motion and 200% font-scaling device QA remain open. `UX-037` stays open.
 
 ## Release blockers
 
