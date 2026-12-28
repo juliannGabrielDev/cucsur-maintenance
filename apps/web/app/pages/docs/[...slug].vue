@@ -7,7 +7,7 @@
 </script>
 
 <template>
-	<main class="mx-auto max-w-4xl px-4 py-8">
+	<div class="mx-auto max-w-4xl px-4 py-8">
 		<NuxtLink to="/" class="mb-4 inline-block text-sm text-blue-600 hover:underline">
 			← Volver al inicio
 		</NuxtLink>
@@ -19,7 +19,7 @@
 				<p class="mt-2 text-gray-600">El archivo que buscas no existe o fue movido.</p>
 			</div>
 		</article>
-	</main>
+	</div>
 </template>
 
 <style scoped>

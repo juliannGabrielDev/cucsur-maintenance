@@ -495,6 +495,18 @@ Verified on Linux:
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "CUCSUR-WEB-040" --workers=1`: **4/4 passed (8.7s)** after fixing the route/button locator.
 - `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
 - Live API check pending; `UX-031` stays open until integrated and verified.
+- Merged into `origin/main` at `ba2e26f` (PR #68) after updating UI copy to `"Eliminar área"` (`4/4` `CUCSUR-WEB-040` Playwright rerun, `6.5s`).
+
+## CUCSUR-DS-042 · Web accessible structure (Slice 1)
+
+Branch `fix/cucsur-ds-042-web-a11y-structure` from `ba2e26f`. Added `htmlAttrs: { lang: 'es' }` in `apps/web/nuxt.config.ts`. Updated `apps/web/app/assets/css/main.css` with `.skip-link`, `:focus-visible` outlines (including `.input-box:has(:focus-visible)` and controls), and global `@media (prefers-reduced-motion: reduce)`. Upgraded `AppNavbar.vue` (`<header>`, `aria-label` on `<nav>`, `motion-reduce:transition-none` on drawer), all 6 layouts (`member`, `head`, `manager`, `technician`, `default`, `auth`) with `"Saltar al contenido principal"` skip link + `<main id="main-content" tabindex="-1">` + `<header>` (replacing nested `<main>` inside `login.vue`, `verify-email.vue`, and `docs/[...slug].vue`), and `error.vue` (`<main>` + decorative `alt=""` `aria-hidden="true"`). Upgraded `Modal.vue` (19 consumers) with initial dialog focus, `Tab`/`Shift+Tab` focus trap, focus return to triggering element on close, and reduced-motion CSS. Added reduced-motion CSS to `Toast.vue`. Updated `pages/credits.vue` (`text-on-surface`, `Descripción` header). Added 2 `CUCSUR-DS-042` Playwright E2E regression tests in `apps/web/tests/e2e/report-role-actions.spec.ts` and updated test #38 to `locator('main header')`.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **37/40 passed** (test #38 updated to `main header` after adding `<header>` banner).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "access-codes/new|CUCSUR-DS-042" --workers=1`: **3/3 passed (4.5s)**.
+- `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
+- Mobile Slice 2, full-page `axe-core` and screen-reader (NVDA/VoiceOver) runs remain open. `UX-037` stays open.
 
 ## Release blockers
 

@@ -76,7 +76,7 @@
 </script>
 
 <template>
-	<main class="verify-card">
+	<section class="verify-card">
 		<div class="verify-card__header">
 			<img
 				src="~/assets/images/logo.png"
@@ -175,7 +175,7 @@
 				</div>
 			</form>
 		</div>
-	</main>
+	</section>
 </template>
 
 <style scoped>

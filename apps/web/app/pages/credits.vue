@@ -6,9 +6,7 @@
 
 <template>
 	<div class="mx-auto max-w-4xl">
-		<h1
-			class="mb-6 text-center text-6xl font-black text-zinc-800 sm:text-7xl dark:text-zinc-200"
-		>
+		<h1 class="mb-6 text-center text-6xl font-black text-on-surface sm:text-7xl">
 			Créditos
 		</h1>
 		<div class="table-wrapper mb-6">
@@ -72,7 +70,7 @@
 				<thead>
 					<tr>
 						<th>Github</th>
-						<th></th>
+						<th>Descripción</th>
 					</tr>
 				</thead>
 				<tbody>

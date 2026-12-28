@@ -78,7 +78,7 @@
 </script>
 
 <template>
-	<main class="login shadow-low">
+	<section class="login shadow-low">
 		<div class="login__image">
 			<img src="~assets/images/banner-1.webp" alt="CUCSur Mantenimiento" />
 		</div>
@@ -221,7 +221,7 @@
 				</button>
 			</form>
 		</div>
-	</main>
+	</section>
 </template>
 
 <style scoped>

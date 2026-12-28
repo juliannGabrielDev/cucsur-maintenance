@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`); independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` on `fix/cucsur-web-040-exports-import-codes`, awaiting PR/merge).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — merged in PR #68 `ba2e26f`; live API check pending).
 - Priority and reason — P2 (`UX-031`). Manager export (`WEB-015`–`WEB-018`), department Excel import/delete (`WEB-030`, `WEB-031`), and access-code creation (`WEB-033`) currently drop active table date filters, fail silently on Blob HTTP 500 errors, hide the file input from keyboard Tab navigation, omit department deletion UI, allow past expiry dates, contain copy/validation typos, and retain orphan stub/selector routes.
 
 ## Related audit findings
