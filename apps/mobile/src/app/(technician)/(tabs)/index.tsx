@@ -16,6 +16,7 @@ import ReportCard, {
 	ReportCardListSkeleton,
 } from '@/components/reports/report-card';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
 import { useFaultsStats, useServicesStats } from '@/hooks/use-stats';
 import { spacing, ThemeColors, useStyles } from '@/hooks/use-theme';
@@ -41,6 +42,13 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+const ACTIVE_TECHNICIAN_QUEUE_STATUSES: ReportStatus[] = [
+	ReportStatus.APPROVED,
+	ReportStatus.ASSIGNED,
+	ReportStatus.IN_PROGRESS,
+	ReportStatus.RESOLVED,
+];
+
 export default function TechnicianHome() {
 	const user = useAuthStore((state) => state.user);
 
@@ -56,6 +64,7 @@ export default function TechnicianHome() {
 	// fetch set up
 	// ==========================================
 	const [search, setSearch] = useState('');
+	const debouncedSearch = useDebounce(search, 500);
 	const [page, setPage] = useState(1);
 	const [selectedReportType, setSelectedReportType] = useState<ReportType>(
 		ReportType.FAULT,
@@ -153,7 +162,7 @@ export default function TechnicianHome() {
 		isRefetching: isReportsRefetching,
 	} = useListReports({
 		page,
-		search,
+		search: debouncedSearch,
 		type: selectedReportType,
 		status: selectedStatus ?? 'ASSIGNED,IN_PROGRESS,RESOLVED,APPROVED',
 		category: selectedCategory,
@@ -303,7 +312,7 @@ export default function TechnicianHome() {
 						totalResults={meta?.total}
 					>
 						<FilterChipGroup label="Estado:">
-							{(Object.keys(STATUS_CONFIG) as ReportStatus[]).map(
+							{ACTIVE_TECHNICIAN_QUEUE_STATUSES.map(
 								(s) => (
 									<FilterChip
 										key={s}
