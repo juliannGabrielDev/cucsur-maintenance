@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Client engineering (`cucsur-web` + `cucsur-mobile`); design and accessibility review.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Slice 1 web ready on `fix/cucsur-ux-034-web-submission-feedback`; Slice 2 mobile pending).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Slice 1 web merged as PR #74 `3ab5c11`; Slice 2 mobile ready on `fix/cucsur-ux-034-mobile-submission-feedback`; device/live QA open).
 - Priority and reason — P2 (`UX-013`, `UX-014`, `UX-015`, `UX-016`). Core report creation UX across all four roles, applying the approved [CUCSUR-DS-019](CUCSUR-DS-019.md) form validation and feedback pattern.
 
 ## Related audit findings
@@ -95,10 +95,11 @@ At `0cc0912` (`main`):
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Slice 1 · Web | `fix/cucsur-ux-034-web-submission-feedback` (from `0cc0912`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `playwright test tests/e2e/service-description.spec.ts tests/e2e/submission-feedback.spec.ts --workers=1` | Production build **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **7/7 passed (12.9s)**. Live API and screen-reader checks remain open. | Pending PR |
-| Slice 2 · Mobile | Pending | Pending | Pending | Pending |
+| Slice 1 · Web | `fix/cucsur-ux-034-web-submission-feedback` (from `0cc0912`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `playwright test tests/e2e/service-description.spec.ts tests/e2e/submission-feedback.spec.ts --workers=1` | Production build **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **7/7 passed (12.9s)**. Merged via `gh pr view 74`. | PR #74 / `3ab5c11` |
+| Slice 2 · Mobile | `fix/cucsur-ux-034-mobile-submission-feedback` (from `3ab5c11`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` **exit 0** (0 diagnostics); Node unit tests **59/59 passed** (incl. 4 new `submission-feedback.test.mjs`). Android/iOS device QA remains open. | Pending PR |
 
 ## Follow-up tasks
 
-- After Slice 1 merges, implement **Slice 2 · Mobile** on `fix/cucsur-ux-034-mobile-submission-feedback`.
-- Keep `UX-013`–`UX-016` open until mobile slice, device QA, and live API checks complete.
+- After Slice 2 merges, all non-deferred UX remediation tasks are in `Review` (awaiting Android/iOS device QA, live API checks, and screen-reader runs). `CUCSUR-DS-029` (contrast) remains deferred.
+- Note: mobile `useCreateReport()` uploads images inside `mutationFn` (staged-`evidenceIds` reuse on mobile retry remains a minor follow-up if needed).
+- Keep `UX-013`–`UX-016` open until device QA and live verification pass.

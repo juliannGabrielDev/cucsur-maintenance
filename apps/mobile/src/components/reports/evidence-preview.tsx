@@ -82,6 +82,8 @@ export function EvidencePreviewModal({
 						<IconButton
 							variant="nothing"
 							size="sm"
+							accessibilityRole="button"
+							accessibilityLabel="Cerrar vista previa"
 							style={styles.closeButton}
 							onPress={onClose}
 						>
@@ -93,6 +95,7 @@ export function EvidencePreviewModal({
 								<Image
 									key={source.uri}
 									source={source}
+									accessibilityLabel="Evidencia ampliada"
 									cachePolicy="none"
 									style={[
 										styles.image,
