@@ -428,7 +428,17 @@ Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **30/30 passed (44.5s)** covering empty/whitespace rejection, 1–4 char `"Ok."` save, computed `2px solid` keyboard focus outline via `Tab`, `Escape` reset, error clearing on typing, both toast messages, `ASSIGNED -> IN_PROGRESS` and `RESOLVED` negative cases, `RESOLVED -> IN_PROGRESS` callout, desktop Faults/Servicios + mobile `ReportCard` `Reabierto` badges (flag and `statusHistory`), and Member parity suppression.
 - `git -c core.whitespace=cr-at-eol diff --check apps/web`: **clean**.
-- Independent review (`cucsur-reviewer`): **Approved with notes** (0 blocking; applied review fixes above). Remaining gaps: live `GET /reports/list` omits `statusHistory`/`isReopened` (follow-up API slice), `CreateWorkLogDto` lacks `@Transform(trim)`, live API check pending, and Mobile Slice 2 pending. `UX-028` and `UX-029` remain open.
+- Independent review (`cucsur-reviewer`): **Approved with notes** (0 blocking; applied review fixes above). Remaining gaps: live `GET /reports/list` omits `statusHistory`/`isReopened` (follow-up API slice), `CreateWorkLogDto` lacks `@Transform(trim)`, live API check pending, and `UX-028`/`UX-029` remain open pending device QA.
+- Merged into `origin/main` at `466a200` (PR #62).
+
+### CUCSUR-UX-039 · Mobile work-log sheet, active queue filters and reopen callout (Slice 2)
+
+Branch `fix/cucsur-ux-039-mobile-technician-work` from `466a200`. Added `apps/mobile/src/utils/work-log.ts` (`WORK_LOG_MAX_LENGTH = 500`, `validateWorkLogComment` matching API `CreateWorkLogDto` 1–500 trimmed chars) and `apps/mobile/src/utils/reopen-reason.ts` (`getLatestReopenReason` detecting the latest `RESOLVED -> IN_PROGRESS` transition with non-blank comment). Updated `apps/mobile/src/components/reports/add-work-log-sheet.tsx` to remount `AddWorkLogForm` when opened/closed (resetting `comment`, `requiresManagerAttention`, and `error`), clear errors on typing, add `maxLength={500}` + aligned counter, enable submit on empty tap to show inline `accessibilityRole="alert"` validation, and replace `"Requiere atención del manager"` with `"Atención prioritaria para Servicios Generales"`. Updated `apps/mobile/src/app/(technician)/(tabs)/index.tsx` to debounce search (`useDebounce(search, 500)`) and restrict `Estado` filter chips to `ACTIVE_TECHNICIAN_QUEUE_STATUSES` (`APPROVED`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`). Updated `apps/mobile/src/components/reports/report-details.tsx` with the top `Motivo de la reapertura` callout (accessible contrast in light `#b45309` and dark `brand.secondary`). Added `apps/mobile/tests/work-log-reopen.test.mjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **41/41 passed** (incl. 4 new tests in `tests/work-log-reopen.test.mjs`).
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-028` and `UX-029`.
 
 ## Release blockers
 

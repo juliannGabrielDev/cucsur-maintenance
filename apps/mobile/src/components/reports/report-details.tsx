@@ -21,6 +21,7 @@ import {
 	STATUS_CONFIG,
 } from '@/utils/labels';
 import { getLatestRejectionReason } from '@/utils/rejection-reason';
+import { getLatestReopenReason } from '@/utils/reopen-reason';
 import { getReportActionPermissions } from '@/utils/report-actions';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -203,6 +204,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const { colors, isDark } = useThemeColors();
 	const rejectionAccentColor = isDark ? brand.danger : '#b91c1c';
+	const reopenAccentColor = isDark ? brand.secondary : '#b45309';
 
 	// ==========================================
 	// config
@@ -276,6 +278,10 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	// ====================================================================================
 	const rejectionReason = useMemo(
 		() => getLatestRejectionReason(report.status, report.statusHistory),
+		[report.status, report.statusHistory],
+	);
+	const reopenReason = useMemo(
+		() => getLatestReopenReason(report.status, report.statusHistory),
 		[report.status, report.statusHistory],
 	);
 
@@ -540,6 +546,37 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					</StyledText>
 				</View>
 			</View>
+
+			{reopenReason && (
+				<View
+					style={styles.reopenCallout}
+					accessibilityRole="text"
+					accessibilityLabel={`Motivo de la reapertura: ${reopenReason.comment}${reopenReason.changedBy?.name ? `. Reabierto por ${reopenReason.changedBy.name}` : ''}`}
+				>
+					<View style={styles.rejectionHeader}>
+						<Ionicons
+							name="refresh-circle-outline"
+							size={18}
+							color={reopenAccentColor}
+						/>
+						<StyledText
+							variant="captionBold"
+							uppercase
+							style={{ color: reopenAccentColor }}
+						>
+							Motivo de la reapertura
+						</StyledText>
+					</View>
+					<StyledText variant="body">
+						{reopenReason.comment}
+					</StyledText>
+					{reopenReason.changedBy?.name ? (
+						<StyledText variant="caption" muted>
+							Reabierto por {reopenReason.changedBy.name}
+						</StyledText>
+					) : null}
+				</View>
+			)}
 
 			{rejectionReason && (
 				<View
@@ -1339,6 +1376,14 @@ const createStyles = (colors: ThemeColors) =>
 			borderWidth: 2,
 			borderColor: brand.danger,
 			backgroundColor: 'rgba(255, 107, 107, 0.12)',
+		},
+		reopenCallout: {
+			gap: spacing.sp1,
+			padding: spacing.sp4,
+			borderRadius: rounded.lg,
+			borderWidth: 2,
+			borderColor: brand.secondary,
+			backgroundColor: 'rgba(255, 159, 28, 0.12)',
 		},
 		rejectionHeader: {
 			flexDirection: 'row',
