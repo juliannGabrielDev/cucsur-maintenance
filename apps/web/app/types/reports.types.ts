@@ -34,6 +34,7 @@ export type ApiWorkLogItem = {
 	id: string;
 	comment: string;
 	createdAt: string;
+	requiresManagerAttention?: boolean;
 	technician: {
 		id: string;
 		name: string;

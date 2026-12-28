@@ -840,6 +840,7 @@ export class ReportsService {
 								select: {
 									id: true,
 									comment: true,
+									requiresManagerAttention: true,
 									createdAt: true,
 									technician: {
 										select: {
@@ -1058,6 +1059,9 @@ export class ReportsService {
 			await tx.workLog.create({
 				data: {
 					comment: dto.comment,
+					requiresManagerAttention: Boolean(
+						dto.requiresManagerAttention,
+					),
 					reportId,
 					technicianId: user.id,
 				},

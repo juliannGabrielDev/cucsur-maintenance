@@ -16,9 +16,11 @@
 		CAMPUS_LABELS,
 		getCategoryConfig,
 		IMPACT_LABELS,
+		PRIORITY_LABELS,
 		STATUS_LABELS,
 	} from '~/utils/labels';
 	import { getLatestReopenEntry } from '~/utils/reopen';
+	import { getReportGuidance, type ReportGuidanceTone } from '~/utils/report-guidance';
 
 	useHead({ title: 'Detalles del Reporte' });
 
@@ -31,6 +33,7 @@
 		data: report,
 		pending,
 		error,
+		refresh,
 	} = await useAsyncData<ApiReport>(`report-detail-${id}`, () => $api(`/reports/${id}/view`));
 
 	const activeNavbarHrefOverride = useState<string | null>(
@@ -74,15 +77,30 @@
 		return { label: 'Mis Reportes', path: '/member' };
 	});
 
-	const isForbiddenError = computed(() => {
+	const errorStatusCode = computed(() => {
 		const err = error.value as {
 			statusCode?: number;
 			status?: number;
 			response?: { status?: number };
 		} | null;
-		const status = err?.statusCode ?? err?.status ?? err?.response?.status;
-		return status === 403;
+		return err?.statusCode ?? err?.status ?? err?.response?.status ?? null;
 	});
+
+	const isForbiddenError = computed(() => errorStatusCode.value === 403);
+	const isNotFoundError = computed(() => errorStatusCode.value === 404);
+
+	const reportGuidance = computed(() => {
+		if (!report.value) return null;
+		return getReportGuidance(report.value, authStore.user?.role, authStore.user?.id);
+	});
+
+	const guidanceBadgeClasses: Record<ReportGuidanceTone, string> = {
+		warning: 'bg-brutalist-yellow text-zinc-950',
+		info: 'bg-primary text-white',
+		success: 'bg-brutalist-green text-zinc-950',
+		danger: 'bg-danger text-white',
+		neutral: 'bg-zinc-500 text-white',
+	};
 
 	const rejectionReason = computed(() => {
 		const history = report.value?.statusHistory;
@@ -121,21 +139,40 @@
 	const imageErrors = ref<Record<string, boolean>>({});
 	const evidenceImages = ref<Record<string, string>>({});
 	const previewUrl = ref<string | null>(null);
+	const previewCloseBtnRef = ref<HTMLButtonElement | null>(null);
+	const lastFocusedThumbnail = ref<HTMLButtonElement | null>(null);
 
-	const openPreview = (url: string | undefined) => {
-		if (url) {
-			previewUrl.value = evidenceImages.value[url] ?? null;
-		}
+	const openPreview = (url: string | undefined, event?: Event) => {
+		if (!url) return;
+		const blobUrl = evidenceImages.value[url];
+		if (!blobUrl) return;
+		lastFocusedThumbnail.value = (event?.currentTarget as HTMLButtonElement | null) ?? null;
+		previewUrl.value = blobUrl;
+		nextTick(() => {
+			previewCloseBtnRef.value?.focus();
+		});
 	};
 
 	const closePreview = () => {
+		const opener = lastFocusedThumbnail.value;
 		previewUrl.value = null;
+		lastFocusedThumbnail.value = null;
+		if (opener) {
+			nextTick(() => {
+				opener.focus();
+			});
+		}
 	};
 
 	if (import.meta.client) {
 		useEventListener('keydown', (e: KeyboardEvent) => {
-			if (e.key === 'Escape' && previewUrl.value) {
+			if (!previewUrl.value) return;
+			if (e.key === 'Escape') {
+				e.preventDefault();
 				closePreview();
+			} else if (e.key === 'Tab') {
+				e.preventDefault();
+				previewCloseBtnRef.value?.focus();
 			}
 		});
 	}
@@ -794,28 +831,66 @@
 		</section>
 
 		<section
+			v-else-if="isNotFoundError"
+			role="alert"
+			class="mx-auto flex max-w-xl flex-col items-center gap-4 p-8 text-center"
+		>
+			<img src="~/assets/images/emojis/hole_3d.png" alt="No encontrado" class="h-24 w-24" />
+			<span class="chispas">404</span>
+			<h2>Reporte no encontrado.</h2>
+			<p class="error-description">
+				No encontramos la información de este reporte o el enlace ya no es válido.
+			</p>
+			<NuxtLink
+				:to="parentRoute.path"
+				class="btn btn--primary mt-4 cursor-pointer uppercase"
+			>
+				<Icon icon="ion:arrow-back" aria-hidden="true" />
+				Volver a {{ parentRoute.label }}
+			</NuxtLink>
+		</section>
+
+		<section
 			v-else-if="error"
+			role="alert"
 			class="mx-auto flex max-w-xl flex-col items-center gap-4 p-8 text-center"
 		>
 			<img src="~/assets/images/emojis/hole_3d.png" alt="Error" class="h-24 w-24" />
 			<span class="chispas">¡Chispas!</span>
 			<h2>Algo salió mal.</h2>
 			<p class="error-description">
-				No pudimos cargar la información de este reporte o no tienes permisos para verlo.
+				No pudimos cargar la información de este reporte en este momento. Intenta de nuevo.
 			</p>
-			<button
-				type="button"
-				@click="handleBack"
-				class="btn btn--primary mt-4 cursor-pointer uppercase"
-			>
-				<Icon icon="ion:arrow-back" />
-				Volver a {{ parentRoute.label }}
-			</button>
+			<div class="mt-4 flex flex-wrap justify-center gap-3">
+				<button
+					type="button"
+					@click="refresh()"
+					class="btn btn--danger cursor-pointer uppercase"
+				>
+					<Icon icon="ion:refresh-outline" aria-hidden="true" />
+					Reintentar
+				</button>
+				<button
+					type="button"
+					@click="handleBack"
+					class="btn btn--nothing cursor-pointer uppercase"
+				>
+					<Icon icon="ion:arrow-back" aria-hidden="true" />
+					Volver a {{ parentRoute.label }}
+				</button>
+			</div>
 		</section>
 
 		<div v-else-if="report" class="space-y-8">
 			<!-- Evidence Preview Stack -->
-			<div v-if="!report.queuePreview" class="images">
+			<div
+				v-if="
+					!report.queuePreview &&
+					(report.type === ReportType.FAULT ||
+						(report.evidenceUrls && report.evidenceUrls.length > 0))
+				"
+				class="images"
+			>
 				<!-- No images state -->
 				<div
 					v-if="!report.evidenceUrls || report.evidenceUrls.length === 0"
@@ -828,10 +903,13 @@
 				<!-- Stacked images state (2 or more) -->
 				<div v-else-if="report.evidenceUrls.length >= 2" class="relative h-32 w-45">
 					<!-- First image -->
-					<div
+					<button
 						v-if="!hasImageError(report.evidenceUrls[0])"
+						type="button"
 						class="images__card images__card--ok left-0 -rotate-[5deg]"
-						@click="openPreview(report.evidenceUrls[0])"
+						:disabled="!evidenceImages[report.evidenceUrls[0]]"
+						aria-label="Ver evidencia 1 en tamaño completo"
+						@click="openPreview(report.evidenceUrls[0], $event)"
 					>
 						<img
 							:src="evidenceImages[report.evidenceUrls[0]]"
@@ -839,17 +917,20 @@
 							alt="Evidencia 1"
 							class="size-full object-cover"
 						/>
-					</div>
+					</button>
 					<div v-else class="images__card images__card--error left-0 -rotate-[5deg]">
 						<Icon icon="ion:images-outline" class="images__icon" width="24" />
 						<p class="text-caption">No se pudo cargar.</p>
 					</div>
 
 					<!-- Second image -->
-					<div
+					<button
 						v-if="!hasImageError(report.evidenceUrls[1])"
+						type="button"
 						class="images__card images__card--ok right-0 rotate-15"
-						@click="openPreview(report.evidenceUrls[1])"
+						:disabled="!evidenceImages[report.evidenceUrls[1]]"
+						aria-label="Ver evidencia 2 en tamaño completo"
+						@click="openPreview(report.evidenceUrls[1], $event)"
 					>
 						<img
 							:src="evidenceImages[report.evidenceUrls[1]]"
@@ -857,7 +938,7 @@
 							alt="Evidencia 2"
 							class="size-full object-cover"
 						/>
-					</div>
+					</button>
 					<div v-else class="images__card images__card--error right-0 rotate-15">
 						<Icon icon="ion:images-outline" class="images__icon" width="24" />
 						<p class="text-caption">No se pudo cargar.</p>
@@ -866,10 +947,13 @@
 
 				<!-- Single image state -->
 				<div v-else-if="report.evidenceUrls.length === 1" class="relative size-32">
-					<div
+					<button
 						v-if="!hasImageError(report.evidenceUrls[0])"
+						type="button"
 						class="images__card images__card--ok inset-0"
-						@click="openPreview(report.evidenceUrls[0])"
+						:disabled="!evidenceImages[report.evidenceUrls[0]]"
+						aria-label="Ver evidencia en tamaño completo"
+						@click="openPreview(report.evidenceUrls[0], $event)"
 					>
 						<img
 							:src="evidenceImages[report.evidenceUrls[0]]"
@@ -877,7 +961,7 @@
 							alt="Evidencia"
 							class="size-full object-cover"
 						/>
-					</div>
+					</button>
 					<div v-else class="images__card images__card--error inset-0">
 						<Icon icon="ion:images-outline" class="images__icon" width="24" />
 						<p class="text-caption">No se pudo cargar la imagen.</p>
@@ -966,6 +1050,56 @@
 					</span>
 				</div>
 			</div>
+
+			<!-- Owner & Next Action Guidance (Tier 1 soft container + Tier 3 .box accent) -->
+			<section
+				v-if="reportGuidance"
+				role="region"
+				aria-label="Propietario y siguiente acción"
+				class="flex flex-col gap-4 rounded-3xl bg-surface-container p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6"
+			>
+				<div class="flex items-start gap-4">
+					<div
+						class="box flex shrink-0 items-center justify-center p-2.5 text-xl"
+						:class="guidanceBadgeClasses[reportGuidance.tone]"
+					>
+						<Icon
+							:icon="
+								reportGuidance.tone === 'danger'
+									? 'ion:alert-circle-outline'
+									: reportGuidance.tone === 'success'
+										? 'ion:checkmark-circle-outline'
+										: reportGuidance.tone === 'warning'
+											? 'ion:time-outline'
+											: 'ion:compass-outline'
+							"
+							aria-hidden="true"
+						/>
+					</div>
+					<div class="min-w-0 space-y-1">
+						<p
+							class="text-xs font-medium tracking-wider text-on-surface-variant uppercase"
+						>
+							Propietario actual
+						</p>
+						<p class="font-display text-base font-bold text-on-surface">
+							{{ reportGuidance.owner }}
+						</p>
+						<p class="font-sans text-sm leading-relaxed text-on-surface-variant">
+							<span class="font-semibold text-on-surface">Siguiente acción:</span>
+							{{ reportGuidance.nextAction }}
+						</p>
+					</div>
+				</div>
+				<NuxtLink
+					v-if="reportGuidance.recoveryCta"
+					:to="reportGuidance.recoveryCta.to"
+					class="btn btn--primary btn--compact shrink-0 self-start uppercase sm:self-center"
+				>
+					<Icon icon="ion:add-circle-outline" width="16" height="16" aria-hidden="true" />
+					{{ reportGuidance.recoveryCta.label }}
+				</NuxtLink>
+			</section>
 
 			<!-- Grid Details and History -->
 			<section class="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
@@ -1366,8 +1500,7 @@
 					<section
 						v-if="
 							(!isManagerOrTechnician || activeTab === 'history') &&
-							report.statusHistory &&
-							report.statusHistory.length > 0
+							!report.queuePreview
 						"
 						class="space-y-6"
 					>
@@ -1377,10 +1510,10 @@
 						</h3>
 
 						<div
+							v-if="report.statusHistory && report.statusHistory.length > 0"
 							class="relative ml-4 space-y-4 border-l-2 border-dashed border-outline/20 py-2 pl-8"
 						>
 							<div
-								v-if="report.statusHistory"
 								v-for="history in report.statusHistory"
 								:key="history.id"
 								class="box mr-0.5 bg-surface-container-high"
@@ -1443,6 +1576,19 @@
 								</div>
 							</div>
 						</div>
+						<div
+							v-else
+							role="status"
+							aria-live="polite"
+							class="flex flex-col items-center justify-center gap-3 rounded-3xl bg-surface-container p-8 text-center text-sm font-medium text-on-surface-variant shadow-sm"
+						>
+							<Icon
+								icon="ion:git-branch-outline"
+								class="animate-none text-3xl text-on-surface-variant/50"
+								aria-hidden="true"
+							/>
+							<span>No hay registros en el historial de este reporte.</span>
+						</div>
 					</section>
 
 					<!-- Work Logs Section -->
@@ -1488,6 +1634,17 @@
 								<!-- Timeline Content -->
 								<div class="flex flex-col gap-1.5">
 									<div class="flex flex-wrap items-center gap-2.5">
+										<span
+											v-if="log.requiresManagerAttention"
+											class="tag bg-secondary text-xs font-bold text-zinc-950"
+										>
+											<Icon
+												icon="ion:alert-circle-outline"
+												class="shrink-0 text-sm"
+												aria-hidden="true"
+											/>
+											Atención prioritaria
+										</span>
 										<span class="text-xs font-medium text-on-surface-variant">
 											{{ formattedDate(log.createdAt) }}
 										</span>
@@ -1524,11 +1681,14 @@
 						</div>
 						<div
 							v-else
-							class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-outline-variant p-8 text-center text-sm font-medium text-on-surface-variant"
+							role="status"
+							aria-live="polite"
+							class="flex flex-col items-center justify-center gap-3 rounded-3xl bg-surface-container p-8 text-center text-sm font-medium text-on-surface-variant shadow-sm"
 						>
 							<Icon
 								icon="ion:journal-outline"
 								class="animate-none text-3xl text-on-surface-variant/50"
+								aria-hidden="true"
 							/>
 							<span>No hay registros de trabajo en la bitácora de este reporte.</span>
 						</div>
@@ -2037,16 +2197,24 @@
 
 	<Teleport to="body">
 		<Transition name="fade">
-			<div v-if="previewUrl" class="preview-overlay" @click.self="closePreview">
+			<div
+				v-if="previewUrl"
+				role="dialog"
+				aria-modal="true"
+				aria-label="Vista previa de evidencia"
+				class="preview-overlay"
+				@click.self="closePreview"
+			>
 				<button
+					ref="previewCloseBtnRef"
 					class="preview-close btn btn--nothing btn--square"
 					type="button"
-					aria-label="Cerrar"
+					aria-label="Cerrar vista previa"
 					@click="closePreview"
 				>
-					<Icon icon="ion:close" width="20px" height="20px" />
+					<Icon icon="ion:close" width="20px" height="20px" aria-hidden="true" />
 				</button>
-				<img :src="previewUrl" alt="Vista previa" class="preview-img" />
+				<img :src="previewUrl" alt="Vista previa de evidencia" class="preview-img" />
 			</div>
 		</Transition>
 	</Teleport>
@@ -2070,20 +2238,20 @@
 		@apply absolute top-0 size-32 justify-center p-4 text-center;
 	}
 	.images__card--ok {
-		@apply absolute top-0 size-32 cursor-pointer overflow-hidden border-solid border-outline transition-transform duration-200 ease-in-out;
+		@apply absolute top-0 size-32 appearance-none cursor-pointer overflow-hidden border-solid border-outline p-0 transition-transform duration-200 ease-in-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-70;
 
 		&:first-child {
 			@apply z-10;
 		}
 
-		&:hover {
+		&:hover:not(:disabled) {
 			@apply scale-105;
 
 			&:nth-of-type(2) {
 				@apply z-15;
 			}
 		}
-		&:active {
+		&:active:not(:disabled) {
 			@apply scale-100;
 		}
 	}

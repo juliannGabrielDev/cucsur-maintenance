@@ -460,6 +460,19 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **44/44 passed** (incl. 3 new tests in `tests/manager-queue.test.mjs`).
 - Android/iOS physical device/emulator runtime QA remains open before closing `UX-019`.
+- Merged into `origin/main` at `27f3f5d` (PR #65). Prepared successor brief `docs/tasks/CUCSUR-UX-036.md` (`Ready`, not started).
+
+## CUCSUR-UX-036 · Web + API report comprehension (Slice 1)
+
+Branch `fix/cucsur-ux-036-web-report-comprehension` from `27f3f5d`. Added `requiresManagerAttention Boolean @default(false)` on `model WorkLog` (`apps/api/prisma/schema.prisma`) with migration `20261228041200_add_work_log_requires_attention`, persisted it in `ReportsService.addWorkLog`, selected it in `findOne`, and added unit assertions in `reports.transitions.spec.ts`. Added `apps/web/app/utils/report-guidance.ts` (`getNewReportPath`, `getReportGuidance`) and `requiresManagerAttention?: boolean` on `ApiWorkLogItem` in `apps/web/app/types/reports.types.ts`. Updated `apps/web/app/components/reports/ReportDetail.vue` with a Soft Neo-Brutalist Tier 1 `Propietario actual / Siguiente acción` card (`rounded-3xl bg-surface-container shadow-sm` + Tier 3 `.box` badge, `role="region"`), final-rejection explanation and recovery CTA (`Reportar nueva falla` / `Solicitar nuevo servicio`) for members/creators on `REJECTED` reports, `Atención prioritaria` badge on flagged work logs, hiding the empty `"No se adjuntaron imágenes."` placeholder on `SERVICE_REQUEST`, distinct `404` vs transient `500` error states with explicit `Reintentar` (`refresh()`), and keyboard-accessible `<button>` evidence thumbnails opening a `role="dialog"` `aria-modal="true"` lightbox with `Escape` close, `Tab` trap, and focus return. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with a mock PNG evidence route and 2 `CUCSUR-UX-036` tests.
+
+Verified on Linux:
+- `pnpm --filter reportes-backend exec prisma generate && pnpm --filter reportes-backend test && pnpm --filter reportes-backend build`: **15/15 suites, 143/143 passed**, build **exit 0**.
+- `pnpm --filter reportes-backend exec prisma migrate deploy && pnpm --filter reportes-backend exec prisma migrate status`: applied `20261228041200_add_work_log_requires_attention` locally (**20/20**, `Database schema is up to date!`).
+- `apps/api/prisma/seed.ts`: seeded reports now create an initial `statusHistory` row and idempotently backfill existing reports with none (`pnpm --filter reportes-backend exec prisma db seed` exit 0); `ReportDetail.vue` adds a Tier 1 soft opaque empty state for both `Historial` and `Bitácora`.
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **34/34 passed (45.4s)**; `-g "CUCSUR-UX-036"` rerun after Soft Neo-Brutalist card tweak: **2/2 passed (3.9s)**.
+- Deployed PostgreSQL migration apply, Mobile Slice 2, and live API check remain pending. `UX-020`, `UX-021`, and `UX-039` stay open.
 
 ## Release blockers
 
