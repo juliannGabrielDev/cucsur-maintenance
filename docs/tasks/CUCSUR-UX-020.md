@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Client engineering (`cucsur-web` + `cucsur-mobile`); design and accessibility review.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Slice 1 web merged as PR #72 `72a2d1b`; Slice 2 mobile ready on `fix/cucsur-ux-020-mobile-signin`; device/live QA open).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — both slices merged on `origin/main`: Web PR #72 `72a2d1b`, Mobile PR #73 `0cc0912`; device/live QA open).
 - Priority and reason — P2 (`UX-001`, `UX-002`). Directly affects every user entering the application and applies the approved [CUCSUR-DS-019](CUCSUR-DS-019.md) form validation and feedback pattern.
 
 ## Related audit findings
@@ -106,7 +106,7 @@ Both clients implement [CUCSUR-DS-019](CUCSUR-DS-019.md) on sign-in:
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
 | Slice 1 · Web | `fix/cucsur-ux-020-web-signin` (from `86ac270`) | `node --test tests/login-auth.test.mjs tests/service-schema.test.mjs`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `playwright test tests/e2e/auth-smoke.spec.ts tests/e2e/auth-login.spec.ts --workers=1` | Unit tests **7/7 passed**; production build **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1); Playwright **12/12 passed (13.2s)**. Note: `apps/web/app/plugins/api.ts` calls `navigateTo('/auth/login')` on any `401`, which may strip `?redirect=` during a failed login attempt (follow-up candidate). Merged via `gh pr view 72`. | PR #72 / `72a2d1b` |
-| Slice 2 · Mobile | `fix/cucsur-ux-020-mobile-signin` (from `72a2d1b`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` **exit 0** (0 diagnostics); Node unit tests **55/55 passed** (incl. 4 new `login-auth.test.mjs`). Android/iOS device QA (light/dark themes, keyboard/focus, TalkBack/VoiceOver, offline retry) remains open. | Pending PR |
+| Slice 2 · Mobile | `fix/cucsur-ux-020-mobile-signin` (from `72a2d1b`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` **exit 0** (0 diagnostics); Node unit tests **55/55 passed** (incl. 4 new `login-auth.test.mjs`). Android/iOS device QA remains open. Merged via `gh pr view 73`. | PR #73 / `0cc0912` |
 
 ## Follow-up tasks
 
