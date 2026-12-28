@@ -407,8 +407,18 @@ Branch `fix/cucsur-ux-038-web-manager-controls` from `3e279fb`. Updated `apps/we
 
 Verified on Linux:
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
-- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **28/28 passed (32.9s)**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **28/28 passed (33.6s)**.
 - Live API check and Mobile Slice 2 remain open. `UX-026` and `UX-027` stay open.
+- Web merged via PR #58 (`4767075`), PR #59 (`8f9f5fc`, dropped unsupported `isActive` query param on `/users/technician/list`), and PR #60 (`8e00477`, added `email`/`avatar` + email search to `findTechnicians()` and redesigned assign modal with Soft Neo-Brutalist list + chip dropdown).
+
+### CUCSUR-UX-038 · Mobile assign technician sheet polish (Slice 2)
+
+Branch `fix/cucsur-ux-038-mobile-manager-controls` from `8e00477`. Updated `apps/mobile/src/components/reports/assign-technician-sheet.tsx` with `maxLength={500}`, aligned `{comment.length}/500` counter (`Input.Label className="mb-0"`), `ErrorState` + retry when `useListUsers` fails, and `haptics.selection()` on technician selection. Prepared successor brief `docs/tasks/CUCSUR-UX-039.md` (`Ready`, not started).
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **37/37 passed**.
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-026` and `UX-027`.
 
 ## Release blockers
 

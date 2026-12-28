@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web Slice 1 verified locally on `fix/cucsur-ux-038-web-manager-controls`; Mobile Slice 2 next).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review`: Web PR #58 `4767075`, PR #59 `8f9f5fc`, and PR #60 `8e00477` merged on `origin/main`; Mobile Slice 2 verified locally on `fix/cucsur-ux-038-mobile-manager-controls`).
 - Priority and reason — P2 (`UX-026`, `UX-027`). Manager assignment/reopen/decision modals on `WEB-022` have keyboard/ARIA barriers, premature 1-char errors, unreachable empty-reopen validation, shared `errorMessage` leaks on `Escape`, and missing load-error/toast feedback; inline priority selects on `WEB-015` duplicate `id="priority"`, lack `aria-label`, call `alert()` on HTTP 500, leave stats stale, and `#priority` stays enabled on terminal reports (`WEB-022`).
 
 ## Related audit findings
@@ -41,13 +41,16 @@ At `4c3551b`:
 
 ## Affected files
 
+- `apps/api/src/modules/users/users.service.ts`
+- `apps/api/src/modules/users/users.service.spec.ts`
+- `apps/api/test/pilot.e2e.cjs`
 - `apps/web/app/assets/css/main.css`
 - `apps/web/app/pages/manager/reports/[id].vue`
 - `apps/web/app/components/reports/ReportDetail.vue`
 - `apps/web/app/pages/manager/reports/faults/index.vue`
 - `apps/web/tests/e2e/report-role-actions.spec.ts`
 - `apps/mobile/src/components/reports/assign-technician-sheet.tsx`
-- `docs/tasks/CUCSUR-UX-038.md`, `docs/tasks/UX_REMEDIATION.md`, `docs/PROJECT_STATUS.md`, `docs/HANDOFF.md`
+- `docs/tasks/CUCSUR-UX-038.md`, `docs/tasks/CUCSUR-UX-039.md`, `docs/tasks/UX_REMEDIATION.md`, `docs/PROJECT_STATUS.md`, `docs/HANDOFF.md`
 
 ## Implementation plan
 
@@ -74,9 +77,9 @@ At `4c3551b`:
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web | `3e279fb` (`fix/cucsur-ux-038-web-manager-controls`) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1` | Build exit 0 (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1). Playwright `report-role-actions.spec.ts` **28/28 passed (32.9s)** covering isolated Manager Approve/Reject modal errors on `Escape`, blur/submit validation, technicians load-error + retry, `aria-pressed` specialty pills, non-premature assign comment validation, reachable empty `Reabrir` validation + `"motivo"` copy + `/500` counter + toasts, terminal priority lock on `WEB-022`, and unique labeled inline priority selects without `alert()` + stats refresh on `WEB-015`. Live API check and Mobile Slice 2 pending. | Pending PR |
-| Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
+| Web | `3e279fb` (`fix/cucsur-ux-038-web-manager-controls`, follow-ups) | `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`; API Jest + build | Build exit 0, Playwright **28/28 passed (33.6s)**, API Jest **15/15 (142/142)**. PR #58 (`4767075`): isolated modals, `.textarea--error`, blur/submit validation, `ErrorState` retry, `aria-pressed`, empty `Reabrir` validation + counters + toasts, terminal priority lock, unique labeled inline priority selects without `alert()` + stats refresh. PR #59 (`8f9f5fc`): dropped unsupported `isActive` query param on `/users/technician/list`. PR #60 (`8e00477`): added `email`/`avatar` + email search to `findTechnicians()` and redesigned assign modal with Soft Neo-Brutalist list + `TableColumnFilter`-style specialty chip dropdown. Live API check pending. | PR #58 (`4767075`) · PR #59 (`8f9f5fc`) · PR #60 (`8e00477`) |
+| Mobile | `8e00477` (`fix/cucsur-ux-038-mobile-manager-controls`) | `pnpm --filter reportes-mobile exec tsc --noEmit`; `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` exit 0 (0 diagnostics); `node --test` **37/37 passed**. Added `maxLength={500}` + aligned `{comment.length}/500` counter, `ErrorState` + retry when `useListUsers` fails, and `haptics.selection()` on technician selection in `assign-technician-sheet.tsx`. Android/iOS device QA pending. | Pending PR |
 
 ## Follow-up tasks
 
-- Next eligible tasks after `CUCSUR-UX-038` include `CUCSUR-UX-039` (Technician work), `CUCSUR-UX-035` (List controls), and `CUCSUR-WEB-040` (Exports and codes).
+- Successor brief [CUCSUR-UX-039](CUCSUR-UX-039.md) is prepared (`Ready`, not started).
