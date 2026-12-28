@@ -192,3 +192,44 @@ These tokens are legacy and are being removed:
 | **DotBackground**        | `src/components/ui/dot-background.tsx`         | Background pattern overlay with subtle brutalist dots.      |
 | **KeyboardAvoidingView** | `src/components/ui/keyboard-avoiding-view.tsx` | Form keyboard offset wrapper for iOS and Android.           |
 | **TopAppBar**            | `src/components/ui/top-app-bar.tsx`            | Header bar with back button and screen title.               |
+
+---
+
+## 5. Form Validation & Feedback Pattern (`CUCSUR-DS-019`)
+
+Apply this pattern across authentication (`MOB-001`, `MOB-002`), report creation (`MOB-009`, `MOB-010`), and bottom-sheet action forms (`ReportTransitionSheet`, `AssignTechnicianSheet`, `AddWorkLogSheet`).
+
+### 1. Timing ("Neutral First Entry, Reward Early")
+
+- **React Hook Form mode:** Use `mode: 'onTouched'` (or submit-first `mode: 'onSubmit'` with `reValidateMode: 'onChange'`). Do **not** use `mode: 'onChange'` to display errors on initial mount or first keystroke.
+- **No premature missing-field cards:** Never render a red `"Campos faltantes"` summary before the user attempts submission.
+
+### 2. Submit Button State
+
+- **Keep `<Button>` enabled when invalid:** Do **not** disable primary submit solely because form validation fails (`!isValid`). Let users tap submit to surface actionable field errors and haptics (`haptics.light()`).
+- **Only disable while in flight:** Show `Button.Spinner` (honoring OS Reduce Motion) and `disabled={isSubmitting}` only while the mutation is running.
+
+### 3. Focus, Scroll & Announcements
+
+- On failed submit validation, **scroll to and focus the first invalid field** (when a `TextInput` ref is available) so the error is visible above the keyboard.
+- Field errors render via `<Input.Error>` with `accessibilityRole="alert"` directly below the field.
+- Form-level errors (401/403/409/500/network) render in a dedicated inline banner (`accessibilityRole="alert"`) above the submit button. Avoid blocking `Alert` popups for recoverable field/submission errors.
+
+### 4. Stale Error Clearing, Preservation & Dependent Lookups
+
+- **Clear stale errors on typing:** Editing a field clears any stale form-level rejection message (e.g., login failure or transition-sheet error).
+- **Preserve input and staged evidence:** Failed submits never clear text fields, selected department, or already-uploaded `evidenceIds`; retries reuse uploaded IDs without duplicate uploads.
+- **Permission & lookup failures:** Denied camera/gallery permissions must show an inline explanation (with actionable copy on how to enable permission). Failed `/departments/my` fetches render `ErrorState` with `Reintentar` instead of hiding the selector.
+
+### 5. Confirmation & Unsaved Changes
+
+- **Successful creation:** Navigate to the created report detail screen so the creator sees folio, status, and current owner immediately.
+- **Unsaved changes:** Warn before dismissing or navigating back from dirty creation forms (including Manager stack routes).
+
+### Concrete Examples
+
+- **Sign-in (`MOB-001`, `src/app/auth.tsx`):**
+  - Keep email/password neutral while typing initially.
+  - Validate on blur/submit; focus email if invalid; announce API `401` in an inline `accessibilityRole="alert"` banner above `Iniciar sesión`, clearing it when the user edits either field.
+- **Report creation (`MOB-009`, `MOB-010`, `new-report-form.tsx`):**
+  - Submit stays enabled on load; remove premature `"Campos faltantes"` banner on initial mount; explain denied photo permissions inline; reuse uploaded `evidenceIds` across retries; use plain Spanish copy (`"Considero que..."`).

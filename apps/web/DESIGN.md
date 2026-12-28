@@ -311,3 +311,54 @@ Consistent user feedback when data is missing, operations fail, or actions compl
   - **Accessibility:** `role="alert"` and `aria-live="assertive"`.
 - **Toast (`Toast.vue`):** Fixed bottom-right alert (`rounded-xl border-2 border-outline bg-surface-container-high shadow-medium`) with `role="status"`, `aria-live="polite"`, `aria-atomic="true"`, optional countdown/action button, and labeled dismiss button.
 - **Anti "Box in a Box" Rule:** Do not wrap `EmptyState` or `ErrorState` in an extra `.box` when placed inside an existing table or soft section container. Use clean centered padding (`py-10`).
+
+## Form Validation & Feedback Pattern (`CUCSUR-DS-019`)
+
+Use this pattern across authentication (`WEB-001`), report/service creation (`WEB-011`, `WEB-012`), admin forms, and modal decision forms so keyboard and screen-reader users get predictable, accessible feedback.
+
+### 1. Timing ("Neutral First Entry, Reward Early")
+
+- **Initial mount & first input:** Leave fields visually neutral while the user is typing for the first time (avoid `validateOnModelUpdate` errors on the first character, such as showing an invalid-email error at `j`).
+- **When to validate:** Validate each field on **blur** (once touched) or on **submit** (`novalidate` on `<form>`).
+- **After an error appears:** Re-validate or clear that field's error **immediately on input** once it becomes valid so users get immediate confirmation.
+- **No premature summary cards:** Never render a missing-fields error box before the user interacts or submits.
+
+### 2. Submit Button State
+
+- **Keep submit enabled when invalid:** Do **not** bind `:disabled="!meta.valid"` to primary submit buttons. Disabled buttons hide why submission is blocked and stop keyboard users from triggering helpful inline errors.
+- **Only disable while submitting:** Disable and show loading feedback only while the network request is in flight (`isSubmitting` / `loading`).
+
+### 3. Focus Management & Keyboard Flow
+
+- On a failed submit validation, move focus to the **first invalid control** (`el.focus()`). Do not leave focus stranded on the submit button.
+- Dynamically mounted conditional inputs (such as `"Otro"` / `"Otros materiales"` custom subject fields) must have an explicit `<label for="...">` (or `aria-label`) and predictable focus order.
+
+### 4. Field-Level vs. Form-Level Errors
+
+| Error scope | Examples | Placement | Accessibility contract |
+| --- | --- | --- | --- |
+| **Field-level** | Missing required value, invalid email format, min/max length, server `400` mapped to a field | Directly below the input (`.input-error`) | `aria-invalid="true"`, `aria-describedby="<field>-error"`, error element with `id="<field>-error"` and `role="alert"`; add `.input-box--error` / `.textarea--error` |
+| **Form-level** | `401` invalid credentials, `403` permission denied, `409` conflict, `500` server failure, network/timeout error | Dedicated banner above submit buttons (`rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger`) | `role="alert"`; plain campus Spanish copy (never mention `"backend"`, `"endpoint"`, or raw English API codes) |
+
+- **Never use `window.alert()`:** All validation, upload, and API errors render inline or in `Toast.vue` (`role="status"`, `aria-live="polite"`).
+
+### 5. Stale Error Clearing, Input Preservation & Dependent Lookups
+
+- **Clear stale form rejections on edit:** Editing any field clears stale form-level rejection banners (e.g., wrong-password error on `/auth/login`).
+- **Preserve input and uploaded evidence:** Never reset form fields or discard already-uploaded `evidenceIds` after a failed submit. Retrying `POST /reports/create` must reuse staged `evidenceIds` instead of re-uploading images.
+- **Dependent lookups (e.g., `/departments/my`):** If a required dropdown fails to load, keep the section visible and show an inline `role="alert"` error with a `Reintentar` button instead of silently hiding the control.
+
+### 6. Confirmation & Unsaved Changes
+
+- **Successful creation:** Navigate to the created record (`/{prefix}/reports/:id`) so the creator immediately sees folio, status, and next owner, paired with a polite `Toast.vue` confirmation when helpful.
+- **Dirty forms:** Warn before silently discarding partial input on navigation away (when feasible without blocking intentional cancel/reset actions).
+
+### Concrete Examples
+
+- **Sign-in (`WEB-001`, `/auth/login`):**
+  - Typing `j` shows **no** error.
+  - Blurring `j` or clicking `Acceder` shows `"Ingresa un correo electrónico válido."` linked via `aria-describedby="email-error"` and focuses `#email`.
+  - A `401` shows `"El correo electrónico o la contraseña son incorrectos."` in a `role="alert"` banner above `Acceder`; typing in email or password clears that banner immediately.
+- **Fault / service creation (`WEB-011`, `WEB-012`):**
+  - Primary submit stays enabled on load; clicking it with empty required fields marks each invalid field and focuses the first one.
+  - An upload or `500` error renders inline (`role="alert"`) and preserves all fields and previously uploaded `evidenceIds`.

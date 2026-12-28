@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Design systems & client engineering (`cucsur-web` / `cucsur-mobile`); independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web Slice 1 merged in PR #69 `a657e03`; Mobile Slice 2 verified locally on `fix/cucsur-ds-042-mobile-a11y-structure`, awaiting PR/merge).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web Slice 1 merged in PR #69 `a657e03`; Mobile Slice 2 merged in PR #70 `c38e8fd`; device/axe/screen-reader QA open).
 - Priority and reason — P2 (`UX-037`). Keyboard, screen-reader and motion-sensitive users across all 36 web surfaces and 24 mobile surfaces hit missing language/landmarks/skip links, stripped focus outlines, modal focus traps without return, unguarded transitions/animations, and native custom pressables without `accessibilityRole`/`accessibilityState`.
 
 ## Related audit findings
