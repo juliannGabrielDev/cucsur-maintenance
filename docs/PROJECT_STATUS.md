@@ -472,7 +472,17 @@ Verified on Linux:
 - `apps/api/prisma/seed.ts`: seeded reports now create an initial `statusHistory` row and idempotently backfill existing reports with none (`pnpm --filter reportes-backend exec prisma db seed` exit 0); `ReportDetail.vue` adds a Tier 1 soft opaque empty state for both `Historial` and `Bitácora`.
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
 - `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **34/34 passed (45.4s)**; `-g "CUCSUR-UX-036"` rerun after Soft Neo-Brutalist card tweak: **2/2 passed (3.9s)**.
-- Deployed PostgreSQL migration apply, Mobile Slice 2, and live API check remain pending. `UX-020`, `UX-021`, and `UX-039` stay open.
+- Deployed PostgreSQL migration apply, live API check, and Android/iOS device QA remain open. `UX-020`, `UX-021`, and `UX-039` stay open.
+- Merged into `origin/main` at `4164f42` (PR #66).
+
+### CUCSUR-UX-036 · Mobile report comprehension (Slice 2)
+
+Branch `fix/cucsur-ux-036-mobile-report-comprehension` from `4164f42`. Added `apps/mobile/src/utils/report-guidance.ts` (`getNewReportHref`, `getReportGuidance`) and `apps/mobile/tests/report-guidance.test.mjs`. Updated `apps/mobile/src/components/reports/report-details.tsx` with a Soft Neo-Brutalist `Propietario actual / Siguiente acción` card (opaque `sharedStyles.card` + brutalist icon badge, no nested `<Box>`), `REJECTED` member/creator recovery CTA (`Reportar nueva falla` / `Solicitar nuevo servicio`), `Atención prioritaria` badge on flagged work logs in `Bitácora`, hiding empty evidence and `Impacto` on `SERVICE_REQUEST`, and displaying `Plazo SLA` when `slaDeadline` is present. Confirmed `report-details.screen.tsx` already separates HTTP `403`, retryable errors (`ErrorState`), and `404`.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **47/47 passed** (incl. 3 new `report-guidance.test.mjs`).
+- Android/iOS physical device/emulator runtime QA remains open before closing `UX-020`, `UX-021`, and `UX-039`.
 
 ## Release blockers
 
