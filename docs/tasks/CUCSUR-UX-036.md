@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Web engineering (`cucsur-web`) for Slice 1; mobile engineering (`cucsur-mobile`) for Slice 2; independent review via `cucsur-reviewer`.
-- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web + API Slice 1 verified locally on `fix/cucsur-ux-036-web-report-comprehension`, awaiting PR/merge).
+- Live status — [UX remediation board](UX_REMEDIATION.md) (`Review` — Web + API Slice 1 merged in PR #66 `4164f42`; Mobile Slice 2 verified locally on `fix/cucsur-ux-036-mobile-report-comprehension`, awaiting PR/merge).
 - Priority and reason — P2 (`UX-020`, `UX-021`, `UX-039`). Report detail views (`WEB-019`–`WEB-022`, `MOB-014`–`MOB-017`) still omit an explicit current-owner / next-action banner and a recovery CTA on final `REJECTED` reports, hide `requiresManagerAttention` on work logs, show fault-only empty image/impact blocks on `SERVICE_REQUEST`, omit `slaDeadline` on mobile, and lack retry on transient 500 errors and keyboard/dialog accessibility on web evidence previews.
 
 ## Related audit findings
@@ -83,8 +83,8 @@ At `origin/main` (after PR #65):
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Web + API | `fix/cucsur-ux-036-web-report-comprehension` | API: `prisma generate`, `prisma migrate deploy` (local `20/20` applied), `jest` (**15/15 suites, 143/143 passed**), `nest build` (exit 0). Web: `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` (exit 0); Playwright `report-role-actions.spec.ts` (**34/34 passed, 45.4s**) and `-g "CUCSUR-UX-036"` rerun after Soft Neo-Brutalist banner tweak (**2/2 passed, 3.9s**). Deployed PostgreSQL migration and live API check open. | Pending PR |
-| Mobile | Pending | `tsc --noEmit` + `node --test` | Pending | Pending |
+| Web + API | `fix/cucsur-ux-036-web-report-comprehension` | API: `prisma generate`, `prisma migrate deploy` (local `20/20` applied), `jest` (**15/15 suites, 143/143 passed**), `nest build` (exit 0). Web: `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build` (exit 0); Playwright `report-role-actions.spec.ts` (**34/34 passed, 45.4s**) and `-g "CUCSUR-UX-036"` rerun after Soft Neo-Brutalist banner tweak (**2/2 passed, 3.9s**). Deployed PostgreSQL migration and live API check open. | PR #66 / `4164f42` |
+| Mobile | `fix/cucsur-ux-036-mobile-report-comprehension` | `pnpm --filter reportes-mobile exec tsc --noEmit` (**0 diagnostics**); `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` (**47/47 passed**, incl. 3 new `report-guidance.test.mjs`). Added `report-guidance.ts`, Soft Neo-Brutalist owner/next-action card, `REJECTED` recovery CTA, `Atención prioritaria` work-log badge, empty-evidence & `Impacto` hiding on `SERVICE_REQUEST`, and `slaDeadline` row. Android/iOS QA pending. | Pending PR |
 
 ## Follow-up tasks
 

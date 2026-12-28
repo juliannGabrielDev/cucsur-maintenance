@@ -23,6 +23,10 @@ import {
 import { getLatestRejectionReason } from '@/utils/rejection-reason';
 import { getLatestReopenReason } from '@/utils/reopen-reason';
 import { getReportActionPermissions } from '@/utils/report-actions';
+import {
+	getReportGuidance,
+	type ReportGuidanceTone,
+} from '@/utils/report-guidance';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
@@ -209,6 +213,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	// ==========================================
 	// config
 	// ==========================================
+	const router = useRouter();
 	const { user } = useAuthStore();
 	const [activeTab, setActiveTab] = useState<ReportDetailsTab>('history');
 
@@ -284,15 +289,52 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 		() => getLatestReopenReason(report.status, report.statusHistory),
 		[report.status, report.statusHistory],
 	);
+	const guidance = useMemo(
+		() => getReportGuidance(report, user?.role, user?.id),
+		[report, user?.role, user?.id],
+	);
+	const guidanceBadgeStyle: Record<
+		ReportGuidanceTone,
+		{ bg: string; fg: string; icon: 'time-outline' | 'compass-outline' | 'checkmark-circle-outline' | 'alert-circle-outline' }
+	> = {
+		warning: {
+			bg: brand.brutalistYellow,
+			fg: '#18181b',
+			icon: 'time-outline',
+		},
+		info: {
+			bg: brand.primary,
+			fg: '#ffffff',
+			icon: 'compass-outline',
+		},
+		success: {
+			bg: brand.brutalistGreen,
+			fg: '#18181b',
+			icon: 'checkmark-circle-outline',
+		},
+		danger: {
+			bg: brand.danger,
+			fg: '#ffffff',
+			icon: 'alert-circle-outline',
+		},
+		neutral: {
+			bg: brand.cancel,
+			fg: '#ffffff',
+			icon: 'compass-outline',
+		},
+	};
+	const activeGuidanceBadge = guidanceBadgeStyle[guidance.tone];
 
 	return (
 		<View style={styles.container}>
-			{!report.queuePreview && (
-				<EvidenceImages
-					key={`${report.id}/${user?.id}`}
-					urls={report.evidenceUrls}
-				/>
-			)}
+			{!report.queuePreview &&
+				(report.type === ReportType.FAULT ||
+					report.evidenceUrls.length > 0) && (
+					<EvidenceImages
+						key={`${report.id}/${user?.id}`}
+						urls={report.evidenceUrls}
+					/>
+				)}
 
 			<Box contentStyle={styles.header}>
 				<View style={[commonStyles.rowBetween, { gap: spacing.sp3 }]}>
@@ -433,6 +475,62 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				/>
 			</Box>
 
+			{/* Propietario actual / Siguiente acción (soft card + brutalist icon badge) */}
+			<View
+				className="shadow-sm"
+				style={[sharedStyles.card, styles.guidanceCard]}
+				accessibilityLabel={`Propietario actual: ${guidance.owner}. Siguiente acción: ${guidance.nextAction}`}
+			>
+				<View style={styles.guidanceRow}>
+					<View
+						style={[
+							styles.guidanceBadge,
+							{ backgroundColor: activeGuidanceBadge.bg },
+						]}
+					>
+						<Ionicons
+							name={activeGuidanceBadge.icon}
+							size={20}
+							color={activeGuidanceBadge.fg}
+						/>
+					</View>
+					<View style={styles.guidanceContent}>
+						<StyledText variant="captionBold" uppercase muted>
+							Propietario actual
+						</StyledText>
+						<StyledText variant="labelBold">
+							{guidance.owner}
+						</StyledText>
+						<StyledText variant="label" muted>
+							<StyledText variant="labelBold">
+								Siguiente acción:
+							</StyledText>{' '}
+							{guidance.nextAction}
+						</StyledText>
+					</View>
+				</View>
+				{guidance.recoveryCta ? (
+					<View style={{ alignSelf: 'flex-start' }}>
+						<Button
+							onPress={() =>
+								router.push(guidance.recoveryCta!.href as Href)
+							}
+						>
+							<Button.Icon>
+								<Ionicons
+									name="add-circle-outline"
+									size={18}
+									color="#ffffff"
+								/>
+							</Button.Icon>
+							<Button.Text className="uppercase">
+								{guidance.recoveryCta.label}
+							</Button.Text>
+						</Button>
+					</View>
+				) : null}
+			</View>
+
 			<SectionTitle
 				title="Detalles"
 				indicatorStyle={{
@@ -499,16 +597,24 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					<StyledText>{report.location}</StyledText>
 				</View>
 
-				<View style={sharedStyles.divider} />
+				{report.type === ReportType.FAULT && (
+					<>
+						<View style={sharedStyles.divider} />
 
-				<View style={commonStyles.rowBetween}>
-					<StyledText variant="bodyBold">Impacto</StyledText>
-					<Tag
-						label={IMPACT_CONFIG[report.impact].label}
-						backgroundColor={IMPACT_CONFIG[report.impact].color}
-						textColor={IMPACT_CONFIG[report.impact].textColor}
-					/>
-				</View>
+						<View style={commonStyles.rowBetween}>
+							<StyledText variant="bodyBold">Impacto</StyledText>
+							<Tag
+								label={IMPACT_CONFIG[report.impact].label}
+								backgroundColor={
+									IMPACT_CONFIG[report.impact].color
+								}
+								textColor={
+									IMPACT_CONFIG[report.impact].textColor
+								}
+							/>
+						</View>
+					</>
+				)}
 
 				<View style={sharedStyles.divider} />
 
@@ -545,6 +651,29 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						{formatReportDate(report.createdAt)}
 					</StyledText>
 				</View>
+
+				{report.slaDeadline && (
+					<>
+						<View style={sharedStyles.divider} />
+
+						<View
+							style={[
+								commonStyles.rowBetween,
+								{ gap: spacing.sp2 },
+							]}
+						>
+							<StyledText variant="bodyBold">
+								Plazo SLA
+							</StyledText>
+							<StyledText
+								variant="labelBold"
+								style={{ color: rejectionAccentColor }}
+							>
+								{formatReportDate(report.slaDeadline)}
+							</StyledText>
+						</View>
+					</>
+				)}
 			</View>
 
 			{reopenReason && (
@@ -943,7 +1072,20 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						key={workLog.id}
 						contentStyle={styles.historyItemCard}
 					>
-						<View style={commonStyles.rowCenter}>
+						<View
+							style={[
+								commonStyles.rowCenter,
+								{ flexWrap: 'wrap', gap: spacing.sp2 },
+							]}
+						>
+							{workLog.requiresManagerAttention ? (
+								<Tag
+									label="Atención prioritaria"
+									backgroundColor={brand.secondary}
+									textColor="#18181b"
+									icon="alert-circle-outline"
+								/>
+							) : null}
 							<StyledText variant="captionBold" muted>
 								{formatReportDate(workLog.createdAt)}
 							</StyledText>
@@ -1388,6 +1530,32 @@ const createStyles = (colors: ThemeColors) =>
 		rejectionHeader: {
 			flexDirection: 'row',
 			alignItems: 'center',
+			gap: spacing.sp1,
+		},
+		guidanceCard: {
+			gap: spacing.sp3,
+		},
+		guidanceRow: {
+			flexDirection: 'row',
+			alignItems: 'flex-start',
+			gap: spacing.sp3,
+		},
+		guidanceBadge: {
+			width: 40,
+			height: 40,
+			borderRadius: rounded.lg,
+			borderWidth: 2,
+			borderColor: colors.outline,
+			alignItems: 'center',
+			justifyContent: 'center',
+			shadowColor: colors.shadow,
+			shadowOffset: { width: 2, height: 2 },
+			shadowOpacity: 1,
+			shadowRadius: 0,
+			elevation: 2,
+		},
+		guidanceContent: {
+			flex: 1,
 			gap: spacing.sp1,
 		},
 	});
