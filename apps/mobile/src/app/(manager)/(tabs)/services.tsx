@@ -1,3 +1,4 @@
+import { Button } from '@/components/common/button';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { FilterChip, FilterChipGroup } from '@/components/common/filter-chip';
@@ -18,7 +19,8 @@ import { brand, rounded } from '@/constants/theme';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
 import { useServicesStats } from '@/hooks/use-stats';
-import { spacing, useStyles } from '@/hooks/use-theme';
+import { spacing, useStyles, useThemeColors } from '@/hooks/use-theme';
+import { Ionicons } from '@expo/vector-icons';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
 import {
 	Campus,
@@ -42,7 +44,12 @@ import {
 	parseManagerTabSedeParam,
 	parseManagerTabStatusParam,
 } from '@/utils/manager-home';
-import { useLocalSearchParams } from 'expo-router';
+import {
+	ACTIVE_MANAGER_STATUSES,
+	resolveManagerQueueStatusParam,
+	resolveQueueModeForStatus,
+} from '@/utils/manager-queue';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,8 +59,10 @@ export default function ManagerServices() {
 	// styles
 	// ==========================================
 	const insets = useSafeAreaInsets();
+	const router = useRouter();
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const { colors } = useThemeColors();
 
 	// ==========================================
 	// fetch set up
@@ -71,7 +80,15 @@ export default function ManagerServices() {
 
 	const [selectedStatus, setSelectedStatus] = useState<
 		ReportStatus | typeof IN_ATTENTION_STATUS_PARAM | undefined
-	>(() => parseManagerTabStatusParam(params.status) as any);
+	>(() => {
+		const parsed = parseManagerTabStatusParam(params.status) as
+			| ReportStatus
+			| typeof IN_ATTENTION_STATUS_PARAM
+			| undefined;
+		return resolveQueueModeForStatus(parsed) === 'history'
+			? undefined
+			: parsed;
+	});
 	const [selectedCategory, setSelectedCategory] = useState<
 		ServiceCategory | undefined
 	>(undefined);
@@ -89,12 +106,15 @@ export default function ManagerServices() {
 		if (!params.t && !params.status && !params.sede && !params.period) {
 			return;
 		}
-		setSelectedStatus(
-			parseManagerTabStatusParam(params.status) as
-				| ReportStatus
-				| typeof IN_ATTENTION_STATUS_PARAM
-				| undefined,
-		);
+		const parsedStatus = parseManagerTabStatusParam(params.status) as
+			| ReportStatus
+			| typeof IN_ATTENTION_STATUS_PARAM
+			| undefined;
+		if (resolveQueueModeForStatus(parsedStatus) === 'history') {
+			router.push('/reports/services/history');
+			return;
+		}
+		setSelectedStatus(parsedStatus);
 		setSelectedSede(
 			parseManagerTabSedeParam(params.sede) as Campus | undefined,
 		);
@@ -208,7 +228,7 @@ export default function ManagerServices() {
 		page,
 		search: debouncedSearch || undefined,
 		type: ReportType.SERVICE_REQUEST,
-		status: selectedStatus,
+		status: resolveManagerQueueStatusParam('active', selectedStatus),
 		category: selectedCategory,
 		sede: selectedSede,
 		priority: selectedPriority,
@@ -257,6 +277,25 @@ export default function ManagerServices() {
 						>
 							Esto es lo que los usuarios solicitan en el CUCSur.
 						</StyledText>
+						<View style={{ alignItems: 'center', marginTop: spacing.sp3 }}>
+							<Button
+								variant="nothing"
+								onPress={() =>
+									router.push('/reports/services/history')
+								}
+							>
+								<Button.Icon>
+									<Ionicons
+										name="time-outline"
+										size={18}
+										color={colors.onSurface}
+									/>
+								</Button.Icon>
+								<Button.Text className="uppercase">
+									Historial
+								</Button.Text>
+							</Button>
+						</View>
 					</View>
 
 					{/* Stats */}
@@ -324,7 +363,7 @@ export default function ManagerServices() {
 						totalResults={meta?.total}
 					>
 						<FilterChipGroup label="Estado:">
-							{(Object.keys(STATUS_CONFIG) as ReportStatus[]).map(
+							{ACTIVE_MANAGER_STATUSES.map(
 								(s) => (
 									<FilterChip
 										key={s}
