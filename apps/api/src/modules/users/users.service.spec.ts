@@ -339,6 +339,8 @@ describe('UsersService - changeRole', () => {
 					select: {
 						id: true,
 						name: true,
+						email: true,
+						avatar: true,
 						specialties: true,
 						isActive: true,
 					},

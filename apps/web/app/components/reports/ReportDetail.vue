@@ -1,6 +1,6 @@
 <script setup lang="ts">
 	import { Icon } from '@iconify/vue';
-	import { useEventListener } from '@vueuse/core';
+	import { onClickOutside, useEventListener } from '@vueuse/core';
 	import { useRoute, useRouter } from 'vue-router';
 	import { formatDateShort } from '~/lib/utils';
 	import { useAuthStore } from '~/stores/auth';
@@ -471,6 +471,24 @@
 	const assignSearch = ref('');
 	const assignPage = ref(1);
 	const assignSpecialty = ref<string>(''); // Empty string represents 'All'
+	const isSpecialtyMenuOpen = ref(false);
+	const specialtyDropdownRef = ref<HTMLElement | null>(null);
+
+	onClickOutside(specialtyDropdownRef, () => {
+		isSpecialtyMenuOpen.value = false;
+	});
+
+	const selectedSpecialtyConfig = computed(() =>
+		assignSpecialty.value
+			? TECHNICIAN_SPECIALTY_CONFIG[assignSpecialty.value as TechnicianSpecialty]
+			: null,
+	);
+
+	function selectAssignSpecialty(key: string) {
+		assignSpecialty.value = key;
+		assignPage.value = 1;
+		isSpecialtyMenuOpen.value = false;
+	}
 	const assignComment = ref('');
 	const assignCommentError = ref('');
 	const assignError = ref('');
@@ -541,6 +559,7 @@
 		assignSearch.value = '';
 		assignPage.value = 1;
 		assignSpecialty.value = '';
+		isSpecialtyMenuOpen.value = false;
 	}
 
 	function isCurrentAssignee(tech: any) {
@@ -1539,67 +1558,128 @@
 				}}
 			</p>
 
-			<!-- Filtro de Especialidad -->
-			<div class="flex flex-wrap gap-2 py-1">
-				<button
-					type="button"
-					class="pill animate-none font-bold"
-					:aria-pressed="!assignSpecialty"
-					:class="[
-						!assignSpecialty
-							? 'bg-inverse-surface-container-high text-inverse-on-surface'
-							: 'border-outline bg-surface-container-high',
-					]"
-					@click="
-						assignSpecialty = '';
-						assignPage = 1;
-					"
-				>
-					Todos
-				</button>
-				<button
-					v-for="(config, key) in TECHNICIAN_SPECIALTY_CONFIG"
-					:key="key"
-					type="button"
-					:aria-pressed="assignSpecialty === key"
-					class="pill inline-flex items-center gap-1 border-2 border-outline font-bold"
-					:style="
-						assignSpecialty === key
-							? {
-									backgroundColor: config.color,
-									color: config.textColor,
-									boxShadow: '2px 2px 0px 0px var(--color-shadow)',
-								}
-							: undefined
-					"
-					@click="
-						assignSpecialty = key;
-						assignPage = 1;
-					"
-				>
-					<Icon :icon="config.icon" class="text-sm" />
-					{{ config.label }}
-				</button>
-			</div>
+			<!-- Search + Specialty filter (aligned single row, TableColumnFilter-style dropdown) -->
+			<div class="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+				<div class="input-group mb-0 min-w-0 flex-1">
+					<label for="assignSearchInput" class="sr-only">Buscar técnico</label>
+					<div class="input-box h-full">
+						<span class="input-icon">
+							<Icon icon="ion:search-outline" :width="20" :height="20" />
+						</span>
+						<input
+							id="assignSearchInput"
+							v-model="assignSearchInput"
+							type="text"
+							class="input-field"
+							placeholder="Buscar por nombre o correo..."
+						/>
+					</div>
+				</div>
 
-			<!-- Search bar -->
-			<div class="input-group">
-				<label for="assignSearchInput" class="sr-only">Buscar técnico</label>
-				<div class="input-box">
-					<span class="input-icon">
-						<Icon icon="ion:search-outline" :width="24" :height="24" />
-					</span>
-					<input
-						id="assignSearchInput"
-						v-model="assignSearchInput"
-						type="text"
-						class="input-field"
-						placeholder="Buscar técnico por nombre o correo..."
-					/>
+				<div ref="specialtyDropdownRef" class="relative shrink-0">
+					<button
+						type="button"
+						aria-haspopup="listbox"
+						:aria-expanded="isSpecialtyMenuOpen"
+						aria-label="Filtrar por especialidad"
+						class="inline-flex h-full min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-2 border-outline px-4 font-display text-sm font-bold shadow-[2px_2px_0px_0px_var(--color-shadow)] transition-transform active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:w-auto"
+						:class="
+							selectedSpecialtyConfig
+								? ''
+								: 'bg-surface-container-high text-on-surface hover:bg-sch-hover'
+						"
+						:style="
+							selectedSpecialtyConfig
+								? {
+										backgroundColor: selectedSpecialtyConfig.color,
+										color: selectedSpecialtyConfig.textColor,
+									}
+								: undefined
+						"
+						@click="isSpecialtyMenuOpen = !isSpecialtyMenuOpen"
+						@keydown.escape.stop="isSpecialtyMenuOpen = false"
+					>
+						<span class="inline-flex items-center gap-1.5">
+							<Icon
+								:icon="
+									selectedSpecialtyConfig
+										? selectedSpecialtyConfig.icon
+										: 'ion:funnel-outline'
+								"
+								class="shrink-0 text-base"
+								aria-hidden="true"
+							/>
+							<span>{{ selectedSpecialtyConfig?.label || 'Especialidad' }}</span>
+						</span>
+						<Icon
+							icon="ion:chevron-down-outline"
+							class="shrink-0 text-sm transition-transform"
+							:class="{ 'rotate-180': isSpecialtyMenuOpen }"
+							aria-hidden="true"
+						/>
+					</button>
+
+					<Transition
+						enter-active-class="transition duration-150 ease-out"
+						enter-from-class="scale-95 -translate-y-1 opacity-0"
+						leave-active-class="transition duration-100 ease-in"
+						leave-to-class="scale-95 -translate-y-1 opacity-0"
+					>
+						<div
+							v-if="isSpecialtyMenuOpen"
+							role="listbox"
+							aria-label="Especialidades"
+							class="absolute right-0 z-50 mt-2 w-60 origin-top-right rounded-2xl bg-surface-container-high p-2.5 shadow-lg focus:outline-none"
+							@keydown.escape.stop="isSpecialtyMenuOpen = false"
+						>
+							<div class="flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-1">
+								<button
+									type="button"
+									role="option"
+									:aria-selected="!assignSpecialty"
+									class="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold text-on-surface transition-colors hover:bg-surface"
+									@click="selectAssignSpecialty('')"
+								>
+									<span>Todos (Mostrar todo)</span>
+									<Icon
+										v-if="!assignSpecialty"
+										icon="ion:checkmark-circle"
+										class="shrink-0 text-base text-on-surface"
+										aria-hidden="true"
+									/>
+								</button>
+
+								<hr class="my-0.5 border-outline/10" />
+
+								<button
+									v-for="(config, key) in TECHNICIAN_SPECIALTY_CONFIG"
+									:key="key"
+									type="button"
+									role="option"
+									:aria-selected="assignSpecialty === key"
+									class="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left transition-colors hover:bg-surface"
+									@click="selectAssignSpecialty(key)"
+								>
+									<Chip
+										:icon="config.icon"
+										:label="config.label"
+										:bg-color="config.color"
+										:text-color="config.textColor"
+									/>
+									<Icon
+										v-if="assignSpecialty === key"
+										icon="ion:checkmark-circle"
+										class="shrink-0 text-base text-on-surface"
+										aria-hidden="true"
+									/>
+								</button>
+							</div>
+						</div>
+					</Transition>
 				</div>
 			</div>
 
-			<!-- List -->
+			<!-- List (Tier 1 Soft container, hairline dividers, zero nested boxes) -->
 			<ErrorState
 				v-if="techniciansError"
 				title="No se pudieron cargar los técnicos"
@@ -1608,17 +1688,20 @@
 			/>
 			<div
 				v-else-if="techniciansPending && technicians.length === 0"
-				class="animate-pulse py-8 text-center font-medium text-on-surface-variant"
+				class="animate-pulse rounded-2xl bg-surface-container py-8 text-center text-sm font-medium text-on-surface-variant shadow-sm"
 			>
 				Cargando técnicos...
 			</div>
 			<div
 				v-else-if="technicians.length === 0"
-				class="py-8 text-center font-medium text-on-surface-variant"
+				class="rounded-2xl bg-surface-container py-8 text-center text-sm font-medium text-on-surface-variant shadow-sm"
 			>
 				No se encontraron técnicos con los filtros aplicados.
 			</div>
-			<div v-else class="max-h-72 overflow-y-auto pr-1">
+			<div
+				v-else
+				class="max-h-72 divide-y divide-on-surface/10 overflow-x-hidden overflow-y-auto rounded-2xl bg-surface-container shadow-sm"
+			>
 				<button
 					v-for="tech in technicians"
 					:key="tech.id"
@@ -1626,27 +1709,31 @@
 					:disabled="isCurrentAssignee(tech)"
 					:aria-disabled="isCurrentAssignee(tech) || undefined"
 					:aria-pressed="selectedTechnician?.id === tech.id"
-					class="box mb-2 flex w-full flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-container-high p-3 text-left transition-colors"
+					class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
 					:class="{
-						'cursor-pointer hover:bg-sch-hover': !isCurrentAssignee(tech),
-						'cursor-not-allowed opacity-60': isCurrentAssignee(tech),
-						'border-primary bg-sch-hover!': selectedTechnician?.id === tech.id,
+						'cursor-pointer hover:bg-sc-hover':
+							!isCurrentAssignee(tech) && selectedTechnician?.id !== tech.id,
+						'cursor-not-allowed opacity-55': isCurrentAssignee(tech),
+						'bg-primary/10 ring-1 ring-inset ring-primary/40':
+							selectedTechnician?.id === tech.id,
 					}"
 					@click="selectTechnician(tech)"
 				>
-					<div class="flex items-center gap-3">
-						<UserAvatar :avatar="tech.avatar" size="md" class="shadow-none" />
-						<div>
-							<p class="font-sans font-bold text-on-surface">
+					<div class="flex min-w-0 items-center gap-3">
+						<UserAvatar :avatar="tech.avatar" size="md" class="shrink-0 shadow-none" />
+						<div class="min-w-0">
+							<p class="truncate font-sans text-sm font-bold text-on-surface">
 								{{ tech.name }}
 							</p>
-							<p class="text-xs text-on-surface-variant">{{ tech.email }}</p>
+							<p class="truncate text-xs text-on-surface-variant">
+								{{ tech.email || 'Sin correo registrado' }}
+							</p>
 						</div>
 					</div>
-					<div class="flex items-center gap-2">
+					<div class="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
 						<span
 							v-if="isCurrentAssignee(tech)"
-							class="tag bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100"
+							class="tag bg-zinc-200 text-xs text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100"
 						>
 							Asignado actual
 						</span>
@@ -1669,7 +1756,8 @@
 						<Icon
 							v-if="selectedTechnician?.id === tech.id"
 							icon="ion:checkmark-circle"
-							class="text-2xl text-primary"
+							class="ml-1 shrink-0 text-xl text-primary"
+							aria-hidden="true"
 						/>
 					</div>
 				</button>

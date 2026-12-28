@@ -663,9 +663,10 @@ export class UsersService {
 			}),
 
 			...(filters.search && {
-				name: {
-					contains: filters.search,
-				},
+				OR: [
+					{ name: { contains: filters.search, mode: 'insensitive' as const } },
+					{ email: { contains: filters.search, mode: 'insensitive' as const } },
+				],
 			}),
 		};
 
@@ -677,6 +678,8 @@ export class UsersService {
 				select: {
 					id: true,
 					name: true,
+					email: true,
+					avatar: true,
 					specialties: true,
 					isActive: true,
 				},

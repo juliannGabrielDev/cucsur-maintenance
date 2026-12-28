@@ -1805,7 +1805,16 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await assignDialog.getByRole('button', { name: /Reintentar/i }).click();
 		const techBtn = assignDialog.getByRole('button', { name: /Técnico Activo/i });
 		await expect(techBtn).toBeVisible();
-		await expect(assignDialog.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(techBtn).toContainText('ta@cucsur.udg.mx');
+		const specialtyTrigger = assignDialog.getByRole('button', {
+			name: 'Filtrar por especialidad',
+		});
+		await expect(specialtyTrigger).toHaveAttribute('aria-expanded', 'false');
+		await specialtyTrigger.click();
+		await expect(
+			assignDialog.getByRole('option', { name: 'Todos (Mostrar todo)' }),
+		).toHaveAttribute('aria-selected', 'true');
+		await specialtyTrigger.click();
 		await expect(techBtn).toHaveAttribute('aria-pressed', 'false');
 		await techBtn.click();
 		await expect(techBtn).toHaveAttribute('aria-pressed', 'true');
