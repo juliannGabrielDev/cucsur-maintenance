@@ -3,8 +3,10 @@ import { z } from 'zod';
 export const loginSchema = z.object({
 	email: z
 		.string()
-		.email('Ingrese un correo electrónico válido.')
+		.trim()
 		.min(1, 'El correo electrónico es obligatorio.')
+		.toLowerCase()
+		.email('Ingresa un correo electrónico válido.')
 		.refine(
 			(val) =>
 				val.endsWith('@cucsur.udg.mx') ||

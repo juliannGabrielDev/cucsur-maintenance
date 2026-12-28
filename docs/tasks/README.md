@@ -22,8 +22,8 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | CUCSUR-PROD-016 | Ready · Manager home definition | Agree on priority actions, metric definitions, data sources and mobile boundaries before implementation |
 | CUCSUR-WEB-017 | Planned after PROD-016 · Manager home | Authorized counts match filtered queues. Loading and failures never look like zero work |
 | CUCSUR-MOB-018 | Planned after PROD-016 · Manager home | Manager reaches approved daily actions on device and can recover from failed loading |
-| CUCSUR-DS-019 | Planned after UX-015 login review · Form feedback | Both design guides specify timing, focus, accessible messages and visual examples for field and form errors |
-| CUCSUR-UX-020 | Planned after DS-019 · Sign-in experience | Verify first entry, correction, denied login and retry against the approved pattern per client |
+| [CUCSUR-DS-019](CUCSUR-DS-019.md) | Done · Merged in PR #71 at `86ac270` | Both design guides specify timing, focus, accessible messages and visual examples for field and form errors |
+| [CUCSUR-UX-020](CUCSUR-UX-020.md) | Review · Slice 1 web ready; Slice 2 mobile pending | Verify first entry, correction, denied login and retry against the approved pattern per client |
 | [CUCSUR-DOCS-043](../DEVELOPMENT_STANDARDS.md#task-handoff) | Done · Merged in PR #28 at `1f52b02` | Reuse a multi-slice brief, prepare one successor and require verified integration for closure |
 | CUCSUR-AUTH-044 | Planned · Verified email change | Require email verification (`pendingEmail` / hashed token) before replacing `User.email` in `PATCH /users/me/edit`, preserving institutional-domain checks and notifying the previous address |
 | CUCSUR-AUTH-045 | Planned · Password recovery | Add `forgot-password` / `reset-password` API endpoints (SHA-256 single-use expiring tokens, non-enumerating response, rate limit) plus Web and Mobile recovery UI (`WEB-001`, `MOB-001`) |

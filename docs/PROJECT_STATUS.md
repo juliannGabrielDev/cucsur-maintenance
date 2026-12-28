@@ -522,7 +522,17 @@ Verified on Linux:
 
 ## CUCSUR-DS-019 · Form validation and feedback pattern
 
-Branch `docs/cucsur-ds-019-form-feedback-pattern` from `c38e8fd`. Defined the shared form validation and feedback pattern in `apps/web/DESIGN.md` and `apps/mobile/notes/DESIGN.md`, and documented scope/criteria in `docs/tasks/CUCSUR-DS-019.md` (neutral first entry, validate on blur/submit, reward early on correction, keep submit enabled when invalid, focus/scroll to first invalid field, field-level vs. form-level ARIA error contract, no `window.alert()`, stale-error clearing on edit, input & `evidenceIds` preservation across retries, dependent lookup retry, confirmation redirect, and dirty-form warnings). Documentation-only change; unblocks `CUCSUR-UX-020` and `CUCSUR-UX-034`.
+Branch `docs/cucsur-ds-019-form-feedback-pattern` from `c38e8fd`. Defined the shared form validation and feedback pattern in `apps/web/DESIGN.md` and `apps/mobile/notes/DESIGN.md`, and documented scope/criteria in `docs/tasks/CUCSUR-DS-019.md` (neutral first entry, validate on blur/submit, reward early on correction, keep submit enabled when invalid, focus/scroll to first invalid field, field-level vs. form-level ARIA error contract, no `window.alert()`, stale-error clearing on edit, input & `evidenceIds` preservation across retries, dependent lookup retry, confirmation redirect, and dirty-form warnings). Documentation-only change; merged into `origin/main` at `86ac270` (PR #71), unblocking `CUCSUR-UX-020` and `CUCSUR-UX-034`.
+
+## CUCSUR-UX-020 · Web sign-in validation and feedback (Slice 1)
+
+Branch `fix/cucsur-ux-020-web-signin` from `86ac270`. Prepared `docs/tasks/CUCSUR-UX-020.md`. Updated `apps/web/app/schemas/auth.zod.ts` (`loginSchema.email` trims, checks required non-empty before format, lowercases, and validates UdeG domains), added `apps/web/app/utils/auth-error.ts` (`getLoginErrorMessage` distinguishing `401`, `403`, `429`, `5xx`, network/offline, and fallback errors in plain campus Spanish), and updated `apps/web/app/pages/auth/login.vue` (`novalidate`, blur/submit validation via `defineField` without first-keystroke errors, immediate re-validation/clearing after an error is shown, focus moved to first invalid input on failed submit, explicit `<label for>` / `id` / `name` / `type="email"` / `autocomplete` / `aria-required` / `aria-invalid` / `aria-describedby` / `role="alert"` associations, `aria-label` + `aria-pressed` on the password toggle, `focus-within` outline on the remember-me checkbox, `role="alert"` banner above `¡ACCEDER!` cleared on edit, and normalized email persisted to `localStorage` only after login succeeds). Added `apps/web/tests/login-auth.test.mjs` and `apps/web/tests/e2e/auth-login.spec.ts`.
+
+Verified on Linux:
+- `pnpm --filter reportes-web exec node --test tests/login-auth.test.mjs tests/service-schema.test.mjs`: **7/7 passed** (4 login-auth + 3 service-schema).
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/auth-smoke.spec.ts tests/e2e/auth-login.spec.ts --workers=1`: **12/12 passed (13.2s)** (after restricting `page.route('**/auth/login')` to `POST`, switching password locator to `#password`, clicking `label[for="remember-me"]`, and asserting the `/member` pathname instead of matching `?redirect=/member`).
+- Note: `apps/web/app/plugins/api.ts` calls `navigateTo('/auth/login')` on any `401`, which may strip `?redirect=` on failed sign-in attempts (follow-up candidate). Mobile Slice 2, live API checks, and screen-reader checks remain open; `UX-001` and `UX-002` stay open.
 
 ## Release blockers
 

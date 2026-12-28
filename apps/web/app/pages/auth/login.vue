@@ -5,6 +5,7 @@
 	import { loginSchema } from '~/schemas/auth.zod';
 	import { Role } from '~/types/domain.types';
 	import type { ApiUser } from '~/types/users.types';
+	import { getLoginErrorMessage } from '~/utils/auth-error';
 	import { getSafeRedirectTarget } from '~/utils/auth-redirect';
 
 	definePageMeta({ layout: 'auth' });
@@ -17,10 +18,12 @@
 	const showPassword = ref(false);
 	const loading = ref(false);
 	const errorMessage = ref('');
-
 	const rememberMe = ref(false);
 
-	const { handleSubmit, errors, defineField } = useForm({
+	const emailInputRef = ref<HTMLInputElement | null>(null);
+	const passwordInputRef = ref<HTMLInputElement | null>(null);
+
+	const { handleSubmit, errors, defineField, validateField } = useForm({
 		validationSchema: toTypedSchema(loginSchema),
 		initialValues: {
 			email: '',
@@ -28,8 +31,28 @@
 		},
 	});
 
-	const [email, emailAttrs] = defineField('email');
-	const [password, passwordAttrs] = defineField('password');
+	const [email, emailAttrs] = defineField('email', {
+		validateOnBlur: true,
+		validateOnChange: false,
+		validateOnInput: false,
+		validateOnModelUpdate: false,
+	});
+	const [password, passwordAttrs] = defineField('password', {
+		validateOnBlur: true,
+		validateOnChange: false,
+		validateOnInput: false,
+		validateOnModelUpdate: false,
+	});
+
+	watch(email, () => {
+		if (errorMessage.value) errorMessage.value = '';
+		if (errors.value.email) void validateField('email');
+	});
+
+	watch(password, () => {
+		if (errorMessage.value) errorMessage.value = '';
+		if (errors.value.password) void validateField('password');
+	});
 
 	onMounted(() => {
 		const savedEmail = localStorage.getItem('remembered_email');
@@ -39,42 +62,52 @@
 		}
 	});
 
-	const handleLogin = handleSubmit(async (values) => {
-		if (loading.value) return;
+	const handleLogin = handleSubmit(
+		async (values) => {
+			if (loading.value) return;
 
-		loading.value = true;
-		errorMessage.value = '';
+			loading.value = true;
+			errorMessage.value = '';
 
-		try {
-			const data = await $api<{ token: string; user: ApiUser }>('/auth/login', {
-				method: 'POST',
-				body: {
-					email: values.email,
-					password: values.password,
-				},
-			});
+			try {
+				const data = await $api<{ token: string; user: ApiUser }>('/auth/login', {
+					method: 'POST',
+					body: {
+						email: values.email,
+						password: values.password,
+					},
+				});
 
-			authStore.setSession(data.token, data.user);
+				authStore.setSession(data.token, data.user);
 
-			// ponytail: persist only the email to localStorage. Browsers should handle credentials securely.
-			if (rememberMe.value) {
-				localStorage.setItem('remembered_email', values.email);
-			} else {
-				localStorage.removeItem('remembered_email');
+				// Persist only the normalized email on successful sign-in.
+				if (rememberMe.value) {
+					localStorage.setItem('remembered_email', values.email);
+				} else {
+					localStorage.removeItem('remembered_email');
+				}
+
+				const targetRoute = getSafeRedirectTarget(
+					route.query.redirect,
+					data.user.role as Role,
+				);
+				await navigateTo(targetRoute);
+			} catch (err: unknown) {
+				console.error('Error en intento de acceso:', err);
+				errorMessage.value = getLoginErrorMessage(err);
+			} finally {
+				loading.value = false;
 			}
-
-			const targetRoute = getSafeRedirectTarget(
-				route.query.redirect,
-				data.user.role as Role,
-			);
-			await navigateTo(targetRoute);
-		} catch (err: any) {
-			console.error('Error en intento de acceso:', err);
-			errorMessage.value = err.data?.message || 'Error de comunicación con el servidor.';
-		} finally {
-			loading.value = false;
-		}
-	});
+		},
+		async ({ errors: invalidErrors }) => {
+			await nextTick();
+			if (invalidErrors.email) {
+				emailInputRef.value?.focus();
+			} else if (invalidErrors.password) {
+				passwordInputRef.value?.focus();
+			}
+		},
+	);
 </script>
 
 <template>
@@ -97,10 +130,10 @@
 				<h1 class="text-4xl font-extrabold">CUCSur</h1>
 				<h2 class="text-lg text-on-surface-variant">Reportes de Mantenimiento</h2>
 			</div>
-			<form class="login__form" @submit.prevent="handleLogin">
+			<form class="login__form" novalidate @submit.prevent="handleLogin">
 				<div class="flex flex-1 flex-col justify-center">
 					<div class="input-group">
-						<label class="input-label"
+						<label for="email" class="input-label"
 							>Correo Electrónico<span class="text-danger">*</span></label
 						>
 						<div class="input-box" :class="{ 'input-box--error': !!errors.email }">
@@ -108,12 +141,21 @@
 								<Icon icon="ion:mail-outline" :width="24" :height="24" />
 							</span>
 							<input
+								id="email"
+								ref="emailInputRef"
 								v-model="email"
+								v-bind="emailAttrs"
 								class="input-field"
-								type="text"
+								name="email"
+								type="email"
+								inputmode="email"
+								autocomplete="email"
 								autocorrect="off"
 								autocapitalize="none"
 								placeholder="Ingrese su correo electrónico"
+								aria-required="true"
+								:aria-invalid="errors.email ? 'true' : 'false'"
+								:aria-describedby="errors.email ? 'email-error' : undefined"
 								:disabled="loading"
 							/>
 						</div>
@@ -123,11 +165,17 @@
 							leave-active-class="transition-all duration-150 ease-in"
 							leave-to-class="opacity-0 -translate-y-1"
 						>
-							<span v-if="errors.email" class="input-error">{{ errors.email }}</span>
+							<span
+								v-if="errors.email"
+								id="email-error"
+								role="alert"
+								class="input-error"
+								>{{ errors.email }}</span
+							>
 						</Transition>
 					</div>
 					<div class="input-group">
-						<label class="input-label"
+						<label for="password" class="input-label"
 							>Contraseña<span class="text-danger">*</span></label
 						>
 						<div class="input-box" :class="{ 'input-box--error': !!errors.password }">
@@ -135,15 +183,27 @@
 								<Icon icon="ion:lock-closed-outline" :width="24" :height="24" />
 							</span>
 							<input
+								id="password"
+								ref="passwordInputRef"
 								v-model="password"
+								v-bind="passwordAttrs"
 								class="input-field"
+								name="password"
 								:type="showPassword ? 'text' : 'password'"
+								autocomplete="current-password"
 								placeholder="••••••••"
+								aria-required="true"
+								:aria-invalid="errors.password ? 'true' : 'false'"
+								:aria-describedby="errors.password ? 'password-error' : undefined"
 								:disabled="loading"
 							/>
 							<button
 								type="button"
 								class="input-toggle"
+								:aria-label="
+									showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+								"
+								:aria-pressed="showPassword"
 								:disabled="loading"
 								@click="showPassword = !showPassword"
 							>
@@ -160,18 +220,30 @@
 							leave-active-class="transition-all duration-150 ease-in"
 							leave-to-class="opacity-0 -translate-y-1"
 						>
-							<span v-if="errors.password" class="input-error">{{
-								errors.password
-							}}</span>
+							<span
+								v-if="errors.password"
+								id="password-error"
+								role="alert"
+								class="input-error"
+								>{{ errors.password }}</span
+							>
 						</Transition>
 					</div>
 
 					<div class="mb-6 flex items-center">
-						<label class="flex cursor-pointer items-center gap-2 select-none">
+						<label
+							for="remember-me"
+							class="flex cursor-pointer items-center gap-2 select-none"
+						>
 							<div
-								class="relative flex h-5 w-5 items-center justify-center rounded-md border-2 border-outline bg-surface-bright shadow-[2px_2px_0_0_var(--color-shadow)] transition-all duration-100 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none"
+								class="relative flex h-5 w-5 items-center justify-center rounded-md border-2 border-outline bg-surface-bright shadow-[2px_2px_0_0_var(--color-shadow)] transition-all duration-100 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none"
 							>
-								<input type="checkbox" v-model="rememberMe" class="sr-only" />
+								<input
+									id="remember-me"
+									v-model="rememberMe"
+									type="checkbox"
+									class="sr-only"
+								/>
 								<Icon
 									v-if="rememberMe"
 									icon="ion:checkmark-sharp"
@@ -194,6 +266,9 @@
 					>
 						<div
 							v-if="errorMessage"
+							id="login-form-error"
+							role="alert"
+							aria-live="assertive"
 							class="mb-4 rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
 						>
 							<div class="flex items-center gap-2">
