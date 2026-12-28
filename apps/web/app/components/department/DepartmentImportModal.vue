@@ -173,13 +173,13 @@
 			<template v-if="!result">
 				<label
 					v-if="!selectedFile"
-					class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline bg-surface-container-high px-6 py-10 text-center shadow-[2px_2px_0px_0px_var(--color-shadow)] transition-colors duration-150"
+					class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline bg-surface-container-high px-6 py-10 text-center shadow-[2px_2px_0px_0px_var(--color-shadow)] transition-colors duration-150 focus-within:bg-surface-field-focus focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
 					:class="isDragging ? 'bg-surface-field-focus' : 'hover:bg-sch-hover'"
 					@dragover.prevent="isDragging = true"
 					@dragleave.prevent="isDragging = false"
 					@drop.prevent="onDrop"
 				>
-					<input type="file" accept=".xlsx" class="hidden" @change="onFileChange" />
+					<input type="file" accept=".xlsx" class="sr-only" @change="onFileChange" />
 					<span class="box bg-brutalist-purple p-2.5 text-2xl">
 						<Icon icon="ion:cloud-upload-outline" />
 					</span>
@@ -214,7 +214,7 @@
 					</button>
 				</div>
 
-				<p v-if="fileError" class="input-error mt-1 block">{{ fileError }}</p>
+				<p v-if="fileError" role="alert" class="input-error mt-1 block">{{ fileError }}</p>
 
 				<!-- Format hint -->
 
@@ -359,7 +359,7 @@
 				</button>
 			</template>
 
-			<p v-if="requestError" class="input-error mt-1 block">{{ requestError }}</p>
+			<p v-if="requestError" role="alert" class="input-error mt-1 block">{{ requestError }}</p>
 		</div>
 
 		<template #footer>

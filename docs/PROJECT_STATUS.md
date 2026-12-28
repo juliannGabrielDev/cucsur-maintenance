@@ -483,6 +483,18 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **47/47 passed** (incl. 3 new `report-guidance.test.mjs`).
 - Android/iOS physical device/emulator runtime QA remains open before closing `UX-020`, `UX-021`, and `UX-039`.
+- Merged into `origin/main` at `9d6ca49` (PR #67). Prepared successor brief `docs/tasks/CUCSUR-WEB-040.md` (`Ready`, not started).
+
+## CUCSUR-WEB-040 · Exports, department import/delete, access codes and orphan routes
+
+Branch `fix/cucsur-web-040-exports-import-codes` from `9d6ca49`. Updated `apps/web/app/components/reports/ReportExportModal.vue` to allow exporting using active table `startDate`/`endDate` filters without forcing a preset `Periodo`, allow toggling a preset period off (`aria-pressed`), show a clear override notice when a preset replaces the active range, parse Blob JSON error messages into a `role="alert"` banner, and improve contrast/padding on the info note. Updated `apps/web/app/components/department/DepartmentImportModal.vue` to replace `hidden` on `<input type="file">` with `sr-only`, add a `focus-within` outline ring on the dropzone, and add `role="alert"` to error messages. Added Manager-only `"Eliminar departamento"` danger section and confirmation modal in `apps/web/app/components/department/DepartmentDetail.vue` (disabling deletion with explanatory copy when `_count.reports > 0`, handling inline `400`/`500` errors on `DELETE /departments/delete/:id`, and redirecting to `/manager/departments` on success). Updated `apps/web/app/pages/manager/access-codes/new.vue` with `novalidate`, local `min` date (`YYYY-MM-DD`), past-date rejection, `role="alert"` errors, Spanish copy fixes (`".."`, `"Área seleccionada"`, `"Envía"`), and plain campus Spanish fallbacks without `"backend"`/`"endpoint"`. Removed orphan `/manager/stats/{index,by-area,by-technician,export,resolution-time}.vue`, `/{head,member,technician}/reports/new.vue`, and unused `apps/web/app/components/reports/TypeSelector.vue`. Extended `apps/web/tests/e2e/report-role-actions.spec.ts` with 4 `CUCSUR-WEB-040` Playwright regression tests.
+
+Verified on Linux:
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0** (Nuxt 4.4.2, Nitro 2.13.2, Vite 7.3.1).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts --workers=1`: **35/38 passed** (tests 1–35 passed; test 36 used `/manager/departments` instead of `/manager/departments/new`).
+- `pnpm --filter reportes-web exec playwright test tests/e2e/report-role-actions.spec.ts -g "CUCSUR-WEB-040" --workers=1`: **4/4 passed (8.7s)** after fixing the route/button locator.
+- `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
+- Live API check pending; `UX-031` stays open until integrated and verified.
 
 ## Release blockers
 

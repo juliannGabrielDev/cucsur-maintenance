@@ -470,6 +470,43 @@
 	const isDeactivateModalOpen = ref(false);
 	const memberToDeactivate = ref<ApiUser | null>(null);
 
+	const isDeleteModalOpen = ref(false);
+	const isDeleting = ref(false);
+	const deleteErrorMsg = ref('');
+
+	const reportsCount = computed(() => department.value?._count?.reports ?? 0);
+	const hasAssociatedReports = computed(() => reportsCount.value > 0);
+
+	function openDeleteModal() {
+		if (!isManager.value || hasAssociatedReports.value) return;
+		deleteErrorMsg.value = '';
+		isDeleteModalOpen.value = true;
+	}
+
+	async function confirmDelete() {
+		if (!isManager.value || isDeleting.value) return;
+		deleteErrorMsg.value = '';
+		isDeleting.value = true;
+		try {
+			await $api(`/departments/delete/${props.departmentId}`, { method: 'DELETE' });
+			isDeleteModalOpen.value = false;
+			await navigateTo('/manager/departments');
+		} catch (err: any) {
+			const msg = err?.data?.message;
+			deleteErrorMsg.value = Array.isArray(msg)
+				? msg.join(' ')
+				: msg || 'No se pudo eliminar el área. Inténtalo de nuevo.';
+		} finally {
+			isDeleting.value = false;
+		}
+	}
+
+	watch(isDeleteModalOpen, (open) => {
+		if (!open) {
+			deleteErrorMsg.value = '';
+		}
+	});
+
 	function openDeactivateModal(member: ApiUser) {
 		deactivateErrorMsg.value = '';
 		memberToDeactivate.value = member;
@@ -1743,7 +1780,103 @@
 				:pending="membersPending"
 			/>
 		</section>
+
+		<!-- Section 4: Danger Zone (Manager only) -->
+		<section
+			v-if="isManager && department"
+			class="section border-2 border-dashed border-danger/40"
+			aria-labelledby="delete-department-heading"
+		>
+			<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+				<div class="space-y-1">
+					<h2
+						id="delete-department-heading"
+						class="flex items-center gap-2 text-xl font-bold text-danger"
+					>
+						<Icon icon="ion:warning-outline" class="text-2xl" />
+						Eliminar área
+					</h2>
+					<p class="text-sm text-on-surface-variant">
+						Esta acción elimina permanentemente el área. Solo es posible cuando no tiene
+						reportes asociados.
+					</p>
+					<p
+						v-if="hasAssociatedReports"
+						class="text-sm font-semibold text-on-surface"
+					>
+						No se puede eliminar porque tiene {{ reportsCount }}
+						{{ reportsCount === 1 ? 'reporte asociado' : 'reportes asociados' }}.
+					</p>
+				</div>
+
+				<button
+					type="button"
+					class="btn btn--danger shrink-0 uppercase"
+					:class="{ 'btn--disabled': hasAssociatedReports || isDeleting }"
+					:disabled="hasAssociatedReports || isDeleting"
+					@click="openDeleteModal"
+				>
+					<Icon icon="ion:trash-outline" width="20" height="20" />
+					Eliminar área
+				</button>
+			</div>
+		</section>
 	</div>
+
+	<!-- Delete Department Confirmation Modal -->
+	<Modal v-model="isDeleteModalOpen" title="Eliminar área">
+		<div class="space-y-3">
+			<p class="font-sans text-on-surface-variant">
+				¿Estás seguro de que deseas eliminar permanentemente
+				<strong class="rounded bg-zinc-100 px-1 dark:bg-zinc-800">{{
+					department?.name
+				}}</strong
+				>? Esta acción no se puede deshacer.
+			</p>
+			<p v-if="department?.head" class="text-sm text-on-surface-variant">
+				Si <strong>{{ department.head.name }}</strong> no lidera otras áreas, volverá al
+				rol de miembro.
+			</p>
+			<p class="text-xs text-on-surface-variant">
+				Solo se pueden eliminar áreas sin reportes asociados.
+			</p>
+			<p
+				v-if="deleteErrorMsg"
+				role="alert"
+				class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
+			>
+				{{ deleteErrorMsg }}
+			</p>
+		</div>
+		<template #footer>
+			<button
+				type="button"
+				class="btn btn--nothing uppercase"
+				:class="{ 'btn--disabled': isDeleting }"
+				:disabled="isDeleting"
+				@click="isDeleteModalOpen = false"
+			>
+				Cancelar
+			</button>
+			<button
+				type="button"
+				class="btn btn--danger uppercase"
+				:class="{ 'btn--disabled': isDeleting }"
+				:disabled="isDeleting"
+				@click="confirmDelete"
+			>
+				<Icon
+					v-if="isDeleting"
+					icon="ion:loader"
+					class="animate-spin"
+					width="18"
+					height="18"
+				/>
+				<Icon v-else icon="ion:trash-outline" width="18" height="18" />
+				{{ isDeleting ? 'Eliminando...' : 'Eliminar' }}
+			</button>
+		</template>
+	</Modal>
 
 	<!-- Deactivate Confirmation Modal -->
 	<Modal v-model="isDeactivateModalOpen" title="Desactivar usuario">
