@@ -516,7 +516,6 @@
 					page: assignPage.value,
 					search: assignSearch.value || undefined,
 					specialty: assignSpecialty.value || undefined,
-					isActive: true,
 					limit: 10,
 				},
 			});
