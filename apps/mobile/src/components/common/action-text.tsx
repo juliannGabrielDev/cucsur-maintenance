@@ -1,13 +1,16 @@
 import { useThemeColors } from '@/hooks/use-theme';
+import { getScalableLineHeight } from '@/utils/a11y';
 import { useState, type ReactNode } from 'react';
-import { Platform, View, type TextLayoutEvent } from 'react-native';
+import { Platform, useWindowDimensions, View, type TextLayoutEvent } from 'react-native';
 import StyledText from './styled-text';
 
 type Lines = TextLayoutEvent['nativeEvent']['lines'];
 
 export function ActionText({ children, bold = false }: { children: ReactNode; bold?: boolean }) {
 	const { colors } = useThemeColors();
+	const { fontScale } = useWindowDimensions();
 	const [lines, setLines] = useState<Lines>([]);
+	const lineHeight = getScalableLineHeight(14, fontScale);
 	return (
 		<View style={{ alignSelf: 'center', maxWidth: '100%', paddingBottom: 3 }}>
 			<StyledText
@@ -16,7 +19,7 @@ export function ActionText({ children, bold = false }: { children: ReactNode; bo
 				style={{
 					color: colors.onSurface,
 					textAlign: 'center',
-					lineHeight: 24,
+					lineHeight,
 					textDecorationLine: Platform.OS === 'web' ? 'underline' : 'none',
 				}}
 			>

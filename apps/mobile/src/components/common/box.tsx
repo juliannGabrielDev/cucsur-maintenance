@@ -1,3 +1,4 @@
+import { getBoxAccessibilityProps } from '@/utils/a11y';
 import { cn } from '@/lib/utils';
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
@@ -10,6 +11,7 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
 	useAnimatedStyle,
+	useReducedMotion,
 	useSharedValue,
 	withTiming,
 } from 'react-native-reanimated';
@@ -97,6 +99,7 @@ export function Box({
 	const pressAmount = primaryOffset;
 
 	const offset = useSharedValue(0);
+	const reduceMotion = useReducedMotion();
 
 	const animatedStyle = useAnimatedStyle(() => ({
 		transform: [{ translateX: offset.get() }, { translateY: offset.get() }],
@@ -111,15 +114,25 @@ export function Box({
 		.maxDeltaX(10)
 		.maxDeltaY(10)
 		.onBegin(() => {
-			offset.set(withTiming(pressAmount, { duration: 100 }));
+			offset.set(
+				reduceMotion
+					? pressAmount
+					: withTiming(pressAmount, { duration: 100 }),
+			);
 			scheduleOnRN(handleHaptic);
 		})
 		.onFinalize(() => {
-			offset.set(withTiming(0, { duration: 150 }));
+			offset.set(reduceMotion ? 0 : withTiming(0, { duration: 150 }));
 		})
 		.onEnd(() => {
 			if (onPress) scheduleOnRN(onPress);
 		});
+
+	const a11yProps = getBoxAccessibilityProps({
+		isPressable: Boolean(onPress),
+		accessibilityRole: props.accessibilityRole,
+		accessibilityState: props.accessibilityState,
+	});
 
 	const shadowLayerBase: ViewStyle = {
 		position: 'absolute',
@@ -135,6 +148,7 @@ export function Box({
 			className={cn('relative', className)}
 			style={style}
 			{...props}
+			{...a11yProps}
 		>
 			{/* Sombra secundaria (más profunda) */}
 			{withDoubleShadow && hasShadow && (

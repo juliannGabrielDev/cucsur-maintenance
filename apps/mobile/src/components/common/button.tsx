@@ -1,11 +1,14 @@
+import { getButtonAccessibilityProps } from '@/utils/a11y';
 import { cn } from '@/lib/utils';
 import * as Haptics from 'expo-haptics';
 import React, { createContext, useContext } from 'react';
 import { Text, View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+	cancelAnimation,
 	Easing,
 	useAnimatedStyle,
+	useReducedMotion,
 	useSharedValue,
 	withRepeat,
 	withTiming,
@@ -86,6 +89,7 @@ function ButtonRoot({
 	...props
 }: ButtonProps) {
 	const offset = useSharedValue(0);
+	const reduceMotion = useReducedMotion();
 
 	const animatedStyle = useAnimatedStyle(() => ({
 		transform: [
@@ -107,15 +111,21 @@ function ButtonRoot({
 		.enabled(!disabled)
 		.runOnJS(false)
 		.onBegin(() => {
-			offset.set(withTiming(4, { duration: 100 }));
+			offset.set(reduceMotion ? 4 : withTiming(4, { duration: 100 }));
 			scheduleOnRN(handleHaptic);
 		})
 		.onFinalize(() => {
-			offset.set(withTiming(0, { duration: 150 }));
+			offset.set(reduceMotion ? 0 : withTiming(0, { duration: 150 }));
 		})
 		.onEnd(() => {
 			scheduleOnRN(handlePress);
 		});
+
+	const a11yProps = getButtonAccessibilityProps({
+		disabled,
+		accessibilityRole: props.accessibilityRole,
+		accessibilityState: props.accessibilityState,
+	});
 
 	return (
 		<ButtonContext.Provider value={{ variant, disabled }}>
@@ -127,6 +137,7 @@ function ButtonRoot({
 						className,
 					)}
 					{...props}
+					{...a11yProps}
 				>
 					{/* Bloque de sombra */}
 					<View className="bg-shadow rounded-xl">
@@ -197,14 +208,23 @@ function ButtonSpinner({
 	color?: string;
 }) {
 	const { variant } = useContext(ButtonContext);
+	const reduceMotion = useReducedMotion();
 	const rotation = useSharedValue(0);
 
 	React.useEffect(() => {
+		if (reduceMotion) {
+			cancelAnimation(rotation);
+			rotation.value = 0;
+			return;
+		}
 		rotation.value = withRepeat(
 			withTiming(360, { duration: 1000, easing: Easing.linear }),
 			-1,
 		);
-	}, [rotation]);
+		return () => {
+			cancelAnimation(rotation);
+		};
+	}, [reduceMotion, rotation]);
 
 	const animatedStyle = useAnimatedStyle(() => ({
 		transform: [{ rotate: `${rotation.value}deg` }],
