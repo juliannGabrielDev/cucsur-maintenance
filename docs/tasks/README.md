@@ -25,6 +25,9 @@ Use Ready → Active → Review → Done. Track evidence by task ID. Limit the a
 | CUCSUR-DS-019 | Planned after UX-015 login review · Form feedback | Both design guides specify timing, focus, accessible messages and visual examples for field and form errors |
 | CUCSUR-UX-020 | Planned after DS-019 · Sign-in experience | Verify first entry, correction, denied login and retry against the approved pattern per client |
 | [CUCSUR-DOCS-043](../DEVELOPMENT_STANDARDS.md#task-handoff) | Done · Merged in PR #28 at `1f52b02` | Reuse a multi-slice brief, prepare one successor and require verified integration for closure |
+| CUCSUR-AUTH-044 | Planned · Verified email change | Require email verification (`pendingEmail` / hashed token) before replacing `User.email` in `PATCH /users/me/edit`, preserving institutional-domain checks and notifying the previous address |
+| CUCSUR-AUTH-045 | Planned · Password recovery | Add `forgot-password` / `reset-password` API endpoints (SHA-256 single-use expiring tokens, non-enumerating response, rate limit) plus Web and Mobile recovery UI (`WEB-001`, `MOB-001`) |
+| CUCSUR-MOB-046 | Planned · Biometric unlock | Evaluate and add optional fingerprint/Face ID session unlock using `expo-local-authentication` + `expo-secure-store` (`requireAuthentication: true`) with fallback to password login; requires native rebuild and device QA |
 
 For each active task record owner, scope, exclusions, dependencies, acceptance examples, commands, results and review findings. QA-001 excludes framework upgrades. Document failures as follow-up fixes before declaring the baseline green.
 

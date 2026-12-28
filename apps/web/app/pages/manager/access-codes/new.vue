@@ -51,6 +51,14 @@
 	const expiresAt = ref('');
 	const maxUses = ref<number | null>(null);
 
+	const minExpiryDate = computed(() => {
+		const now = new Date();
+		const year = now.getFullYear();
+		const month = String(now.getMonth() + 1).padStart(2, '0');
+		const day = String(now.getDate()).padStart(2, '0');
+		return `${year}-${month}-${day}`;
+	});
+
 	const selectedDepartment = ref<ApiDepartment | null>(null);
 	const isDepartmentModalOpen = ref(false);
 
@@ -90,12 +98,17 @@
 		errorMessage.value = '';
 
 		if (!selectedRole.value) {
-			errorMessage.value = 'Selecciona una opción...';
+			errorMessage.value = 'Selecciona un rol para la clave de registro.';
 			return false;
 		}
 
 		if (!expiresAt.value) {
 			errorMessage.value = 'Selecciona una fecha de expiración.';
+			return false;
+		}
+
+		if (expiresAt.value < minExpiryDate.value) {
+			errorMessage.value = 'La fecha de expiración no puede ser anterior a hoy.';
 			return false;
 		}
 
@@ -146,16 +159,17 @@
 			generatedCode.value = getResponseCode(response);
 
 			if (!generatedCode.value) {
-				throw new Error('El backend no regresó el campo code.');
+				errorMessage.value =
+					'No se recibió la clave de registro generada. Inténtalo de nuevo.';
+				return;
 			}
 
 			generated.value = true;
 		} catch (err: any) {
-			console.error(err);
-			errorMessage.value =
-				err.data?.message ||
-				err.message ||
-				'No se pudo generar el código de acceso. Revisa el backend o el endpoint.';
+			const msg = err?.data?.message;
+			errorMessage.value = Array.isArray(msg)
+				? msg.join(' ')
+				: msg || 'No se pudo generar la clave de registro. Inténtalo de nuevo.';
 		} finally {
 			loading.value = false;
 		}
@@ -194,13 +208,14 @@
 				<h1>Claves de Registro</h1>
 				<p class="text-label text-center font-bold text-on-surface-variant">
 					Genera claves de registro para los <span class="italic">Jefes de Área</span> y
-					<span class="italic">Personal de Mantenimiento</span>..
+					<span class="italic">Personal de Mantenimiento</span>.
 				</p>
 			</header>
 			<Transition name="form-switch" mode="out-in">
 				<form
 					v-if="!generated"
 					key="form"
+					novalidate
 					class="flex flex-col gap-4"
 					@submit.prevent="generateAccessCode"
 				>
@@ -230,7 +245,7 @@
 										{{ selectedDepartment.name }}
 									</p>
 									<p class="text-caption text-on-surface-variant">
-										Área seleccionado
+										Área seleccionada
 									</p>
 								</div>
 
@@ -287,12 +302,19 @@
 						<label class="input-label" for="expiresAt"
 							>Fecha de expiración<span>*</span></label
 						>
-						<input id="expiresAt" v-model="expiresAt" class="w-fit" type="date" />
+						<input
+							id="expiresAt"
+							v-model="expiresAt"
+							:min="minExpiryDate"
+							class="w-fit"
+							type="date"
+						/>
 					</div>
 
 					<Transition name="fade-slide">
 						<p
 							v-if="errorMessage"
+							role="alert"
 							class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-bold text-danger"
 						>
 							{{ errorMessage }}
@@ -320,7 +342,7 @@
 					<div class="space-y-1">
 						<h2 class="text-h1">Listo.</h2>
 						<p class="text-label text-on-surface-variant">
-							Envia este código a tu
+							Envía este código a tu
 							<span class="text-body-bold">{{ selectedRoleLabel }}</span>
 							<span> para su registro.</span>
 						</p>

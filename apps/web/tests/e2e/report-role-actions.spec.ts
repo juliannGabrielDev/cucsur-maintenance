@@ -108,6 +108,11 @@ let departmentReportsListCalls = 0;
 let departmentUsersListCalls = 0;
 let managedUserFixture = null;
 let managedUserEditStatusCode = 200;
+let exportStatusCode = 200;
+let lastExportQuery = null;
+let departmentDeleteStatusCode = 200;
+let deletedDepartmentId = null;
+let accessCodeCreateStatusCode = 200;
 
 function resetMockState(user, report, technicians = []) {
 	currentUser = user;
@@ -173,6 +178,11 @@ function resetMockState(user, report, technicians = []) {
 		headedDepartments: [],
 	};
 	managedUserEditStatusCode = 200;
+	exportStatusCode = 200;
+	lastExportQuery = null;
+	departmentDeleteStatusCode = 200;
+	deletedDepartmentId = null;
+	accessCodeCreateStatusCode = 200;
 }
 
 async function seedRoleCookies(context, user) {
@@ -316,6 +326,62 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 			}
 			if (url.pathname === '/api/departments/dept-1/view') {
 				sendJson(departmentFixture);
+				return;
+			}
+			if (url.pathname === '/api/departments/stats') {
+				sendJson({ total: deletedDepartmentId ? 0 : 1, public: 1, private: 0, withoutHead: 1 });
+				return;
+			}
+			if (url.pathname === '/api/departments/list') {
+				sendJson({
+					data: deletedDepartmentId ? [] : [departmentFixture],
+					meta: {
+						total: deletedDepartmentId ? 0 : 1,
+						page: 1,
+						lastPage: 1,
+						hasNextPage: false,
+						hasPreviousPage: false,
+					},
+				});
+				return;
+			}
+			if (req.method === 'DELETE' && url.pathname.startsWith('/api/departments/delete/')) {
+				if (departmentDeleteStatusCode >= 400) {
+					sendJson(
+						{ message: 'No se puede eliminar un departamento que tiene reportes asociados' },
+						departmentDeleteStatusCode,
+					);
+					return;
+				}
+				deletedDepartmentId = url.pathname.split('/').pop() || null;
+				sendJson({ success: true });
+				return;
+			}
+			if (req.method === 'POST' && url.pathname === '/api/access-codes/create') {
+				if (accessCodeCreateStatusCode >= 400) {
+					sendJson(
+						{ message: '' },
+						accessCodeCreateStatusCode,
+					);
+					return;
+				}
+				sendJson({ code: 'NEW-2026' }, 201);
+				return;
+			}
+			if (url.pathname === '/api/reports/export') {
+				lastExportQuery = url.searchParams.toString();
+				if (exportStatusCode >= 400) {
+					sendJson(
+						{ message: 'La exportación supera el límite de reportes.' },
+						exportStatusCode,
+					);
+					return;
+				}
+				res.writeHead(200, {
+					'Content-Type':
+						'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+				});
+				res.end(Buffer.from('PK\x03\x04mock-xlsx'));
 				return;
 			}
 			if (req.method === 'PATCH' && url.pathname === '/api/departments/dept-1/edit') {
@@ -2531,6 +2597,167 @@ test.describe('CUCSUR-UX-022 · Web report detail role/state actions', () => {
 		await page.keyboard.press('Escape');
 		await expect(dialog).toHaveCount(0);
 		await expect(thumbBtn).toBeFocused();
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-040: ReportExportModal preserves startDate/endDate, warns on preset override, and parses Blob JSON errors', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto(
+			'/manager/reports/faults?startDate=2026-12-01&endDate=2026-12-15',
+		);
+		await page.getByRole('button', { name: /Exportar/i }).click();
+
+		const dialog = page.getByRole('dialog', { name: 'Exportar Fallas a Excel' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toContainText('01/12/2026');
+		await expect(dialog).toContainText('15/12/2026');
+
+		const exportBtn = dialog.getByRole('button', { name: 'Exportar' });
+		await expect(exportBtn).toBeEnabled();
+
+		// 1. Export without picking a preset Periodo -> preserves startDate/endDate
+		await exportBtn.click();
+		await expect.poll(() => lastExportQuery).toContain('startDate=2026-12-01');
+		expect(lastExportQuery).toContain('endDate=2026-12-15');
+		expect(lastExportQuery).not.toContain('period=');
+
+		// 2. Reopen modal, pick preset Periodo -> shows override notice and sends period only
+		await page.getByRole('button', { name: /Exportar/i }).click();
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Últimos 7 días' }).click();
+		await expect(dialog).toContainText('reemplazará el rango de fechas activo');
+		await expect(
+			dialog.getByRole('button', { name: 'Últimos 7 días' }),
+		).toHaveAttribute('aria-pressed', 'true');
+
+		exportStatusCode = 500;
+		await dialog.getByRole('button', { name: 'Exportar' }).click();
+		await expect.poll(() => lastExportQuery).toContain('period=7d');
+		expect(lastExportQuery).not.toContain('startDate=');
+		expect(lastExportQuery).not.toContain('endDate=');
+
+		// 3. HTTP 500 JSON under responseType: 'blob' is parsed and announced
+		await expect(dialog.getByRole('alert')).toContainText(
+			'La exportación supera el límite de reportes.',
+		);
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-040: DepartmentImportModal file input is keyboard focusable (sr-only)', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/departments/new');
+		await page.getByRole('button', { name: /Quiero usar la plantilla de Excel/i }).click();
+
+		const dialog = page.getByRole('dialog', { name: 'Importar Áreas' });
+		await expect(dialog).toBeVisible();
+
+		const fileInput = dialog.locator('input[type="file"]');
+		await expect(fileInput).toHaveClass(/sr-only/);
+		await expect(fileInput).not.toHaveCSS('display', 'none');
+		await fileInput.focus();
+		await expect(fileInput).toBeFocused();
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-040: DepartmentDetail disables delete with reports, shows inline errors, and deletes empty department', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+		departmentFixture._count.reports = 2;
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		// 1. With associated reports -> button disabled + explanatory copy
+		await page.goto('/manager/departments/dept-1');
+		const deleteSectionBtn = page.getByRole('button', { name: 'Eliminar área' });
+		await expect(deleteSectionBtn).toBeDisabled();
+		await expect(page.getByText(/2 reportes asociados/)).toBeVisible();
+
+		// 2. Without associated reports -> opens confirmation modal, surfaces API error, then deletes & redirects
+		departmentFixture._count.reports = 0;
+		await page.goto('/manager/departments/dept-1');
+		await expect(deleteSectionBtn).toBeEnabled();
+		await deleteSectionBtn.click();
+
+		const dialog = page.getByRole('dialog', { name: 'Eliminar área' });
+		await expect(dialog).toBeVisible();
+
+		departmentDeleteStatusCode = 400;
+		await dialog.getByRole('button', { name: 'Eliminar' }).click();
+		await expect(dialog.getByRole('alert')).toContainText(
+			'No se puede eliminar un departamento que tiene reportes asociados',
+		);
+
+		departmentDeleteStatusCode = 200;
+		await dialog.getByRole('button', { name: 'Eliminar' }).click();
+		await expect.poll(() => deletedDepartmentId).toBe('dept-1');
+		await expect(page).toHaveURL(/\/manager\/departments$/);
+
+		await context.close();
+	});
+
+	test('CUCSUR-WEB-040: access-codes/new sets min date, rejects past dates, fixes Spanish copy, and hides technical fallbacks', async ({
+		browser,
+	}) => {
+		resetMockState({ ...users.manager }, makeReport());
+
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await seedRoleCookies(context, users.manager);
+
+		await page.goto('/manager/access-codes/new');
+
+		// Header typo fixed (no "..")
+		await expect(page.locator('header')).not.toContainText('..');
+
+		const now = new Date();
+		const expectedMin = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+		const dateInput = page.locator('#expiresAt');
+		await expect(dateInput).toHaveAttribute('min', expectedMin);
+
+		// Empty role validation copy
+		await page.getByRole('button', { name: 'Generar' }).click();
+		await expect(page.getByRole('alert')).toContainText(
+			'Selecciona un rol para la clave de registro.',
+		);
+
+		// Past date rejected
+		await page.locator('#role').selectOption('TECHNICIAN');
+		await page.locator('#maxUses').fill('3');
+		await dateInput.fill('2020-01-01');
+		await page.getByRole('button', { name: 'Generar' }).click();
+		await expect(page.getByRole('alert')).toContainText(
+			'La fecha de expiración no puede ser anterior a hoy.',
+		);
+
+		// API fallback error hides "backend" / "endpoint"
+		accessCodeCreateStatusCode = 500;
+		await dateInput.fill(expectedMin);
+		await page.getByRole('button', { name: 'Generar' }).click();
+		const errAlert = page.getByRole('alert');
+		await expect(errAlert).toContainText(
+			'No se pudo generar la clave de registro. Inténtalo de nuevo.',
+		);
+		await expect(errAlert).not.toContainText(/backend|endpoint/i);
 
 		await context.close();
 	});
