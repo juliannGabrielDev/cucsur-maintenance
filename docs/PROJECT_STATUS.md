@@ -518,6 +518,11 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **51/51 passed** (incl. 4 new `a11y.test.mjs`).
 - `git -c core.whitespace=cr-at-eol diff --check`: **clean**.
 - Android/iOS TalkBack/VoiceOver, OS Reduce Motion and 200% font-scaling device QA remain open. `UX-037` stays open.
+- Merged into `origin/main` at `c38e8fd` (PR #70).
+
+## CUCSUR-DS-019 · Form validation and feedback pattern
+
+Branch `docs/cucsur-ds-019-form-feedback-pattern` from `c38e8fd`. Defined the shared form validation and feedback pattern in `apps/web/DESIGN.md` and `apps/mobile/notes/DESIGN.md`, and documented scope/criteria in `docs/tasks/CUCSUR-DS-019.md` (neutral first entry, validate on blur/submit, reward early on correction, keep submit enabled when invalid, focus/scroll to first invalid field, field-level vs. form-level ARIA error contract, no `window.alert()`, stale-error clearing on edit, input & `evidenceIds` preservation across retries, dependent lookup retry, confirmation redirect, and dirty-form warnings). Documentation-only change; unblocks `CUCSUR-UX-020` and `CUCSUR-UX-034`.
 
 ## Release blockers
 
