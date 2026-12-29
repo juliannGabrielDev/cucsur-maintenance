@@ -103,7 +103,7 @@ test.describe('CUCSUR-UX-020 · Web sign-in validation and feedback (WEB-001)', 
 			});
 		});
 
-		await page.goto('/auth/login');
+		await page.goto('/auth/login?redirect=/member');
 		const email = page.locator('#email');
 		const password = page.locator('#password');
 		const remember = page.getByLabel('Recordar mi correo');
@@ -119,6 +119,7 @@ test.describe('CUCSUR-UX-020 · Web sign-in validation and feedback (WEB-001)', 
 		await expect(banner).toBeVisible();
 		await expect(banner).toHaveAttribute('role', 'alert');
 		await expect(banner).toContainText('El correo electrónico o la contraseña son incorrectos.');
+		await expect(page).toHaveURL(/\/auth\/login\?redirect=%2Fmember|\/auth\/login\?redirect=\/member/);
 
 		const bannerBox = await banner.boundingBox();
 		const submitBox = await submit.boundingBox();

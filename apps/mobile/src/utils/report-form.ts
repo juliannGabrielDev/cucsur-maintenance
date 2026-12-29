@@ -103,3 +103,27 @@ export function getReportSubmitErrorMessage(
 
 	return `Ocurrió un error al enviar ${label}. Verifica los datos e inténtalo de nuevo.`;
 }
+
+/**
+ * Resolves server evidence IDs for the given local URIs while reusing any IDs
+ * already uploaded in a previous attempt, avoiding duplicate uploads on retry.
+ */
+export async function resolveEvidenceIdsWithCache(
+	evidenceUris: string[],
+	cache: Map<string, string>,
+	uploadFn: (uris: string[]) => Promise<string[]>,
+): Promise<string[]> {
+	const pendingUris = evidenceUris.filter((uri) => !cache.has(uri));
+
+	if (pendingUris.length > 0) {
+		const uploadedIds = await uploadFn(pendingUris);
+		pendingUris.forEach((uri, index) => {
+			const id = uploadedIds[index];
+			if (id) cache.set(uri, id);
+		});
+	}
+
+	return evidenceUris
+		.map((uri) => cache.get(uri))
+		.filter((id): id is string => Boolean(id));
+}

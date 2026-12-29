@@ -18,6 +18,7 @@ import type {
 	ApiReportsResponse,
 } from '@/types/reports.types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { resolveEvidenceIdsWithCache } from '@/utils/report-form';
 
 export const reportKeys = {
 	all: ['reports'] as const,
@@ -70,11 +71,19 @@ export function useCreateReport() {
 		mutationFn: async ({
 			data,
 			evidenceUris = [],
+			uploadedEvidenceIds,
 		}: {
 			data: Omit<ApiCreateReportRequest, 'evidenceIds'>;
 			evidenceUris?: string[];
+			uploadedEvidenceIds?: Map<string, string>;
 		}) => {
-			const evidenceIds = await uploadEvidenceImages(evidenceUris);
+			const evidenceIds = uploadedEvidenceIds
+				? await resolveEvidenceIdsWithCache(
+						evidenceUris,
+						uploadedEvidenceIds,
+						uploadEvidenceImages,
+					)
+				: await uploadEvidenceImages(evidenceUris);
 
 			return createReport({
 				...data,

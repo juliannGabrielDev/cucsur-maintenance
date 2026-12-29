@@ -22,7 +22,12 @@ export default defineNuxtPlugin<{ api: typeof $fetch }>((nuxtApp) => {
 				const authStore = useAuthStore();
 				authStore.clearSession();
 
-				await nuxtApp.runWithContext(() => navigateTo('/auth/login'));
+				await nuxtApp.runWithContext(() => {
+					const route = useRoute();
+					if (route.path !== '/auth/login') {
+						return navigateTo('/auth/login');
+					}
+				});
 			}
 
 			// Aquí puedes agregar un console.error global o una notificación toast (ej. Vue Sonner)

@@ -5,6 +5,7 @@ import {
 	getReportLocationLabel,
 	getReportSubmitErrorMessage,
 	isReportFormDirty,
+	resolveEvidenceIdsWithCache,
 } from '../src/utils/report-form.ts';
 
 test('getReportLocationLabel distinguishes fault and service requests', () => {
@@ -65,4 +66,39 @@ test('getReportSubmitErrorMessage classifies 400, 403, 413, 5xx and network fail
 		getReportSubmitErrorMessage({ message: 'Network Error' }, false),
 		/conectar con el servicio/i,
 	);
+});
+
+test('resolveEvidenceIdsWithCache reuses uploaded IDs and only uploads new URIs', async () => {
+	const cache = new Map();
+	const calls = [];
+	const uploadFn = async (uris) => {
+		calls.push(uris);
+		return uris.map((uri) => `id:${uri}`);
+	};
+
+	const first = await resolveEvidenceIdsWithCache(
+		['file://a.jpg', 'file://b.jpg'],
+		cache,
+		uploadFn,
+	);
+	assert.deepEqual(first, ['id:file://a.jpg', 'id:file://b.jpg']);
+	assert.deepEqual(calls, [['file://a.jpg', 'file://b.jpg']]);
+
+	// Retry with the same URIs triggers zero extra uploads
+	const second = await resolveEvidenceIdsWithCache(
+		['file://a.jpg', 'file://b.jpg'],
+		cache,
+		uploadFn,
+	);
+	assert.deepEqual(second, ['id:file://a.jpg', 'id:file://b.jpg']);
+	assert.equal(calls.length, 1);
+
+	// Replacing one URI uploads only the new one
+	const third = await resolveEvidenceIdsWithCache(
+		['file://a.jpg', 'file://c.jpg'],
+		cache,
+		uploadFn,
+	);
+	assert.deepEqual(third, ['id:file://a.jpg', 'id:file://c.jpg']);
+	assert.deepEqual(calls[1], ['file://c.jpg']);
 });
