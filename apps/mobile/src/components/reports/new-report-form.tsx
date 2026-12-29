@@ -136,6 +136,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
 	const isSubmittingSuccessRef = useRef(false);
+	const uploadedEvidenceIdsRef = useRef<Map<string, string>>(new Map());
 	const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
 	const otherSubjectInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 	const descriptionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -389,10 +390,15 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 				};
 
 		createReportMutation.mutate(
-			{ data: payload, evidenceUris: isFault ? evidenceImages : [] },
+			{
+				data: payload,
+				evidenceUris: isFault ? evidenceImages : [],
+				uploadedEvidenceIds: uploadedEvidenceIdsRef.current,
+			},
 			{
 				onSuccess: (response) => {
 					isSubmittingSuccessRef.current = true;
+					uploadedEvidenceIdsRef.current.clear();
 					const currentSede = values.sede;
 					const currentDepartmentId = values.departmentId;
 					reset({
@@ -968,6 +974,9 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 												accessibilityLabel={`Eliminar evidencia ${index + 1}`}
 												onPress={() => {
 													haptics.light();
+													uploadedEvidenceIdsRef.current.delete(
+														imageUri,
+													);
 													removeEvidenceImage(
 														imageUri,
 													);

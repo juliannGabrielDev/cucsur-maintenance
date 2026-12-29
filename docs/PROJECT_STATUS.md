@@ -559,7 +559,17 @@ Branch `fix/cucsur-ux-034-mobile-submission-feedback` from `3ab5c11`. Added `app
 Verified on Linux:
 - `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **59/59 passed** (incl. 4 new `submission-feedback.test.mjs`).
-- Android/iOS device QA (permissions, light/dark themes, keyboard, focus, TalkBack/VoiceOver, preview modal) and live API checks remain open; `UX-013`–`UX-016` stay open. Note: mobile `useCreateReport` staged-`evidenceIds` reuse remains a minor follow-up.
+- Android/iOS device QA (permissions, light/dark themes, keyboard, focus, TalkBack/VoiceOver, preview modal) and live API checks remain open; `UX-013`–`UX-016` stay open. Merged into `origin/main` at `5e5ee1b` (PR #75).
+
+## Follow-up fixes · Web 401 redirect preservation & mobile evidence retry cache
+
+Branch `fix/cucsur-ux-020-034-auth-redirect-evidence-retry` from `5e5ee1b`. Updated `apps/web/app/plugins/api.ts` so `401` responses skip `navigateTo('/auth/login')` when already on `/auth/login`, preserving `?redirect=` during failed sign-in attempts. Added `resolveEvidenceIdsWithCache` in `apps/mobile/src/utils/report-form.ts` and wired `uploadedEvidenceIdsRef` across `apps/mobile/src/hooks/use-reports.ts` (`useCreateReport`) and `apps/mobile/src/components/reports/new-report-form.tsx` so mobile retries reuse already-uploaded `evidenceIds` without re-uploading images.
+
+Verified on Linux:
+- `pnpm --filter reportes-mobile exec tsc --noEmit`: **exit 0** (0 diagnostics).
+- `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **60/60 passed** (incl. new `resolveEvidenceIdsWithCache` test).
+- `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
+- `pnpm --filter reportes-web exec playwright test tests/e2e/auth-login.spec.ts --workers=1`: **5/5 passed (10.6s)** (incl. `?redirect=/member` preserved on `401`).
 
 ## Release blockers
 
