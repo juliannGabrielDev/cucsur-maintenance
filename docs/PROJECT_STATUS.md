@@ -570,6 +570,20 @@ Verified on Linux:
 - `pnpm --filter reportes-mobile exec node --test tests/*.test.mjs`: **60/60 passed** (incl. new `resolveEvidenceIdsWithCache` test).
 - `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`: **exit 0**.
 - `pnpm --filter reportes-web exec playwright test tests/e2e/auth-login.spec.ts --workers=1`: **5/5 passed (10.6s)** (incl. `?redirect=/member` preserved on `401`).
+- Merged into `origin/main` at `8fb8cc4` (PR #76).
+
+## Bun 1.5.0 tooling spike (`chore/bun-tooling-spike`)
+
+Evaluated `bun 1.5.0` (`/home/juliann_635/.bun/bin/bun`) without removing ESLint, Prettier, or `pnpm-lock.yaml`. Also verified `apps/api` has zero `webpack` references in `nest-cli.json` / `package.json`, and NestJS core is currently **v11** (only `@nestjs/schedule` is `^12.0.4`).
+
+| Tool | Result | Finding |
+| --- | --- | --- |
+| `bun check` (mobile) | **0 errors in 153 files (267ms)** | Ready as a fast `tsc --noEmit` replacement for `apps/mobile`. |
+| `bun check` (web) | **1 error in 38 files / 4 projects (314ms)** | Caught `apps/web/app/composables/useWebPush.ts:96` (`Uint8Array<ArrayBufferLike>` vs `BufferSource`). |
+| `bun check` (api) | **691 errors in 24/113 files (146ms)** after removing deprecated `baseUrl` | Almost all come from `"types": ["node"]` omitting `"jest"` in 14 `*.spec.ts` files, plus ~16 DTO/gateway diagnostics. `pnpm --filter reportes-backend build` still **exit 0**. |
+| `bun test` (mobile + web unit) | **38/45 mobile pass**, **4/4 web `login-auth` pass** | 7 mobile tests + web `service-schema.test.mjs` fail on `node:module` `registerHooks` (not yet implemented in Bun 1.5.0). |
+| `bun lint` | Mobile runs `expo lint` (2 warnings); web `.vue` ignored | `bun lint` delegates to package `lint` scripts when present; standalone linter ignores `.vue` without config. |
+| `bun fmt` | Works on `.ts`; fails on `.vue` with Tailwind CSS | `sortTailwindcss` fails resolving `@fontsource/poppins/400.css` inside `apps/web/app/assets/css/main.css`. |
 
 ## Release blockers
 
