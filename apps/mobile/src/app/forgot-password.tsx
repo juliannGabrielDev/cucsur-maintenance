@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, {
@@ -65,6 +65,15 @@ export default function ForgotPasswordScreen() {
 	const [submitted, setSubmitted] = useState(false);
 	const [successMessage, setSuccessMessage] = useState('');
 	const [formError, setFormError] = useState<string | null>(null);
+	const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+	useEffect(() => {
+		if (cooldownSeconds <= 0) return;
+		const timer = setInterval(() => {
+			setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+		}, 1000);
+		return () => clearInterval(timer);
+	}, [cooldownSeconds > 0]);
 
 	const {
 		control,
@@ -102,6 +111,7 @@ export default function ForgotPasswordScreen() {
 				response.data?.message ||
 					'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.',
 			);
+			setCooldownSeconds(60);
 			setSubmitted(true);
 		} catch (err: unknown) {
 			setFormError(getLoginErrorMessage(err));
@@ -195,6 +205,10 @@ export default function ForgotPasswordScreen() {
 
 								<Pressable
 									accessibilityRole="button"
+									accessibilityState={{
+										disabled: cooldownSeconds > 0,
+									}}
+									disabled={cooldownSeconds > 0}
 									onPress={() => {
 										setSubmitted(false);
 										setFormError(null);
@@ -202,11 +216,19 @@ export default function ForgotPasswordScreen() {
 									style={{
 										minHeight: 44,
 										justifyContent: 'center',
+										opacity:
+											cooldownSeconds > 0 ? 0.65 : 1,
 									}}
 								>
-									<ActionText>
-										Usar otro correo o reenviar
-									</ActionText>
+									{cooldownSeconds > 0 ? (
+										<StyledText variant="labelBold" muted>
+											{`Reenviar disponible en ${cooldownSeconds} s`}
+										</StyledText>
+									) : (
+										<ActionText>
+											Usar otro correo o reenviar
+										</ActionText>
+									)}
 								</Pressable>
 							</View>
 						) : (

@@ -66,6 +66,18 @@ export function resolveJwtSecret(
 	return secret || INSECURE_JWT_SECRET_FALLBACK;
 }
 
+export function parseTrustProxy(
+	env: NodeJS.ProcessEnv = process.env,
+): boolean | number | string | undefined {
+	const raw = env.TRUST_PROXY?.trim();
+	if (!raw) return undefined;
+	const lower = raw.toLowerCase();
+	if (lower === 'false' || lower === '0') return undefined;
+	if (lower === 'true') return true;
+	if (/^\d+$/.test(raw)) return Number(raw);
+	return raw;
+}
+
 export function validateRuntimeConfig(
 	env: NodeJS.ProcessEnv = process.env,
 ): void {
@@ -83,19 +95,23 @@ export function validateRuntimeConfig(
 	}
 
 	const appWebUrl = env.APP_WEB_URL?.trim();
-	if (appWebUrl) {
-		let parsed: URL;
-		try {
-			parsed = new URL(appWebUrl);
-		} catch {
-			throw new Error(
-				'Error de configuración: APP_WEB_URL debe ser una URL válida en producción.',
-			);
-		}
-		if (parsed.protocol !== 'https:') {
-			throw new Error(
-				'Error de configuración: APP_WEB_URL debe usar https:// en producción.',
-			);
-		}
+	if (!appWebUrl) {
+		throw new Error(
+			'Error de configuración: APP_WEB_URL debe estar definido en producción.',
+		);
+	}
+
+	let parsed: URL;
+	try {
+		parsed = new URL(appWebUrl);
+	} catch {
+		throw new Error(
+			'Error de configuración: APP_WEB_URL debe ser una URL válida en producción.',
+		);
+	}
+	if (parsed.protocol !== 'https:') {
+		throw new Error(
+			'Error de configuración: APP_WEB_URL debe usar https:// en producción.',
+		);
 	}
 }

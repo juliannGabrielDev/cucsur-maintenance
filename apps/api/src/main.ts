@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import {
 	buildCorsOriginCallback,
 	parseAllowedOrigins,
+	parseTrustProxy,
 	validateRuntimeConfig,
 } from './common/config/runtime-config';
 
@@ -11,6 +12,10 @@ async function bootstrap() {
 	validateRuntimeConfig();
 
 	const app = await NestFactory.create(AppModule);
+	const trustProxy = parseTrustProxy();
+	if (trustProxy !== undefined) {
+		app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
+	}
 	app.setGlobalPrefix('api');
 
 	app.useGlobalPipes(

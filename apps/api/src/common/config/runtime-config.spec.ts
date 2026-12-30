@@ -4,6 +4,7 @@ import {
 	INSECURE_JWT_SECRET_FALLBACK,
 	isOriginAllowed,
 	parseAllowedOrigins,
+	parseTrustProxy,
 	resolveJwtSecret,
 	validateRuntimeConfig,
 } from './runtime-config';
@@ -108,14 +109,25 @@ describe('runtime-config', () => {
 			).toThrow(/DATABASE_URL/);
 		});
 
-		it('passes in production when JWT_SECRET and DATABASE_URL are set', () => {
+		it('passes in production when JWT_SECRET, DATABASE_URL, and https APP_WEB_URL are set', () => {
+			expect(() =>
+				validateRuntimeConfig({
+					NODE_ENV: 'production',
+					JWT_SECRET: 'a-strong-production-secret',
+					DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+					APP_WEB_URL: 'https://mantenimiento.cucsur.udg.mx',
+				}),
+			).not.toThrow();
+		});
+
+		it('throws in production when APP_WEB_URL is missing', () => {
 			expect(() =>
 				validateRuntimeConfig({
 					NODE_ENV: 'production',
 					JWT_SECRET: 'a-strong-production-secret',
 					DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
 				}),
-			).not.toThrow();
+			).toThrow(/APP_WEB_URL/);
 		});
 
 		it('rejects non-HTTPS APP_WEB_URL in production', () => {
@@ -127,15 +139,19 @@ describe('runtime-config', () => {
 					APP_WEB_URL: 'http://mantenimiento.cucsur.udg.mx',
 				}),
 			).toThrow(/https:\/\//);
+		});
+	});
 
-			expect(() =>
-				validateRuntimeConfig({
-					NODE_ENV: 'production',
-					JWT_SECRET: 'a-strong-production-secret',
-					DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
-					APP_WEB_URL: 'https://mantenimiento.cucsur.udg.mx',
-				}),
-			).not.toThrow();
+	describe('parseTrustProxy', () => {
+		it('parses disabled, boolean, numeric hop count, and named proxy settings', () => {
+			expect(parseTrustProxy({})).toBeUndefined();
+			expect(parseTrustProxy({ TRUST_PROXY: 'false' })).toBeUndefined();
+			expect(parseTrustProxy({ TRUST_PROXY: '0' })).toBeUndefined();
+			expect(parseTrustProxy({ TRUST_PROXY: 'true' })).toBe(true);
+			expect(parseTrustProxy({ TRUST_PROXY: '1' })).toBe(1);
+			expect(parseTrustProxy({ TRUST_PROXY: 'loopback' })).toBe(
+				'loopback',
+			);
 		});
 	});
 });

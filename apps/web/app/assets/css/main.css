@@ -445,6 +445,13 @@ option,
 		pointer !important;
 }
 
+button:disabled,
+[type='submit']:disabled,
+[type='button']:disabled,
+[aria-disabled='true'] {
+	cursor: not-allowed !important;
+}
+
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
