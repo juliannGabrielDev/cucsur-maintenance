@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — Mobile (`cucsur-mobile`); security review (`cucsur-security`).
-- Live status — [Pilot queue](README.md) (`Ready` — brief prepared; not started).
+- Live status — [Pilot queue](README.md) (`Deferred` — post-pilot; `CUCSUR-AUTH-047` sliding 30-day refresh tokens already eliminate weekly password prompts. Biometric unlock remains optional only for shared/unattended device local privacy).
 - Priority and reason — Usability & device security. Campus staff and members reopen the app frequently; optional biometric unlock (fingerprint / Face ID) protects an active local session on shared or unattended devices without forcing repeated password typing.
 
 ## Related audit findings
