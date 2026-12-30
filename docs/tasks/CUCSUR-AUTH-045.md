@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — API (`cucsur-api`), Database (`cucsur-database`), Web (`cucsur-web`), Mobile (`cucsur-mobile`); security review (`cucsur-security`).
-- Live status — [Pilot queue](README.md) (`Review` — Slice 1 API + DB + Mail HTML + `cucsur-security` fixes and Slice 2 Web + Mobile UI complete on `feat/cucsur-auth-045-password-recovery`; dev DB `reportesdb` migrated 22/22; awaiting PR/merge, live SMTP relay, and Android/iOS device QA).
+- Live status — [Pilot queue](README.md) (`Review` — PR #79 merged into `main` at `63adb3d`; dev DB `reportesdb` migrated 22/22; mobile manually verified; live SMTP/Resend relay and deferred hardening notes remain open).
 - Priority and reason — Account access and security. Users who forget their password currently have no self-service recovery path and require manual administrator intervention.
 
 ## Related audit findings
@@ -122,7 +122,13 @@ At `6755fe4` (`main`):
   - `[Medium]` `AuthRateLimitGuard` normalizes path casing, query strings, and trailing slashes into one bucket and caps `hits` map size (`10,000`).
   - `[Medium]` Adjacent gap closed in `UsersService`: password changes in `updateProfile`/`update` and `deactivate` now increment `tokenVersion` and invalidate unused `password_reset_tokens`.
   - `[Low]` `validateRuntimeConfig` rejects non-HTTPS `APP_WEB_URL` when set in production; `resetPassword` re-captures `consumeNow` after bcrypt hashing, verifies `emailVerifiedAt !== null`, and unifies invalid-token `400` copy; `/auth/reset-password` sets `meta name="referrer" content="no-referrer"` and strips `?token=` from URL via `router.replace`.
-- **Deferred hardening notes:** per-email cooldown on `forgot-password`, `trust proxy` configuration and shared multi-replica rate-limit store, requiring `APP_WEB_URL` unconditionally in production, and a periodic cleanup job for expired/used `password_reset_tokens`.
+- **Hardening follow-up (`fix/cucsur-auth-045-security-hardening`, from `63adb3d`):**
+  - Per-email cooldown on `forgot-password` (`PASSWORD_RESET_COOLDOWN_SECONDS`, default `60`, `0` disables in E2E) skips invalidating recent unused tokens or sending duplicate mail while returning the identical generic `201` response.
+  - Configurable Express `trust proxy` (`TRUST_PROXY` env var via `parseTrustProxy`, disabled by default) in `apps/api/src/main.ts`.
+  - `APP_WEB_URL` is now required unconditionally in production and must use `https://` (`validateRuntimeConfig`).
+  - Daily cron cleanup (`@Cron('0 3 * * *', { timeZone: 'America/Mexico_City' })`) deletes used or expired `password_reset_tokens` rows.
+  - Multi-replica note: `InMemoryRateLimiter` is per-process; if the API ever scales past 1 instance, back it with a shared store (e.g., Redis).
+  - Verified with `pnpm --filter reportes-backend test` (**15/15 suites, 164/164 passed**), `pnpm --filter reportes-backend build` (**exit 0**), and `git -c core.whitespace=cr-at-eol diff --check` (**exit 0**).
 
 ## Follow-up tasks
 

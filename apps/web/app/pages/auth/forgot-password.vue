@@ -15,6 +15,30 @@
 	const successMessage = ref('');
 	const formError = ref('');
 	const emailInputRef = ref<HTMLInputElement | null>(null);
+	const cooldownSeconds = ref(0);
+	let cooldownTimer: ReturnType<typeof setInterval> | null = null;
+
+	const stopCooldown = () => {
+		if (cooldownTimer !== null) {
+			clearInterval(cooldownTimer);
+			cooldownTimer = null;
+		}
+	};
+
+	const startCooldown = (seconds = 60) => {
+		stopCooldown();
+		cooldownSeconds.value = seconds;
+		cooldownTimer = setInterval(() => {
+			if (cooldownSeconds.value <= 1) {
+				cooldownSeconds.value = 0;
+				stopCooldown();
+			} else {
+				cooldownSeconds.value -= 1;
+			}
+		}, 1000);
+	};
+
+	onBeforeUnmount(stopCooldown);
 
 	const { handleSubmit, errors, defineField, validateField } = useForm({
 		validationSchema: toTypedSchema(forgotPasswordSchema),
@@ -53,6 +77,7 @@
 					res.message ||
 					'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.';
 				submitted.value = true;
+				startCooldown(60);
 			} catch (err: unknown) {
 				formError.value = getLoginErrorMessage(err);
 			} finally {
@@ -68,6 +93,7 @@
 	);
 
 	const resetView = () => {
+		if (cooldownSeconds.value > 0) return;
 		submitted.value = false;
 		formError.value = '';
 		successMessage.value = '';
@@ -121,10 +147,20 @@
 				</NuxtLink>
 				<button
 					type="button"
-					class="inline-flex min-h-11 items-center text-sm font-semibold text-on-surface-variant underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+					:disabled="cooldownSeconds > 0"
+					class="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+					:class="
+						cooldownSeconds > 0
+							? 'cursor-not-allowed text-on-surface-variant/70 no-underline'
+							: 'text-on-surface-variant hover:text-primary'
+					"
 					@click="resetView"
 				>
-					Usar otro correo o reenviar
+					{{
+						cooldownSeconds > 0
+							? `Reenviar disponible en ${cooldownSeconds} s`
+							: 'Usar otro correo o reenviar'
+					}}
 				</button>
 			</div>
 		</div>

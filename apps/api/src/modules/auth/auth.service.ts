@@ -5,6 +5,7 @@ import {
 	BadRequestException,
 	NotFoundException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SignJWT, jwtVerify } from 'jose';
@@ -20,6 +21,7 @@ import { resolveJwtSecret } from '@/common/config/runtime-config';
 
 const DEFAULT_EMAIL_VERIFICATION_TTL_HOURS = 24;
 const DEFAULT_PASSWORD_RESET_TTL_MINUTES = 60;
+const DEFAULT_PASSWORD_RESET_COOLDOWN_SECONDS = 60;
 const FORGOT_PASSWORD_GENERIC_MESSAGE =
 	'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.';
 
@@ -57,6 +59,17 @@ function getPasswordResetTtlMinutes(): number {
 	return Number.isFinite(rawMinutes) && rawMinutes > 0
 		? Math.floor(rawMinutes)
 		: DEFAULT_PASSWORD_RESET_TTL_MINUTES;
+}
+
+function getPasswordResetCooldownSeconds(): number {
+	const raw = process.env.PASSWORD_RESET_COOLDOWN_SECONDS;
+	if (raw === undefined || raw.trim() === '') {
+		return DEFAULT_PASSWORD_RESET_COOLDOWN_SECONDS;
+	}
+	const parsed = Number(raw);
+	return Number.isFinite(parsed) && parsed >= 0
+		? Math.floor(parsed)
+		: DEFAULT_PASSWORD_RESET_COOLDOWN_SECONDS;
 }
 
 @Injectable()
@@ -495,10 +508,27 @@ export class AuthService {
 
 		const now = new Date();
 		const ttlMinutes = getPasswordResetTtlMinutes();
+		const cooldownSeconds = getPasswordResetCooldownSeconds();
 		const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000);
 		const { token, tokenHash } = generatePasswordResetToken();
 
-		await this.prisma.$transaction(async (tx) => {
+		const created = await this.prisma.$transaction(async (tx) => {
+			if (cooldownSeconds > 0) {
+				const recent = await tx.passwordResetToken.findFirst({
+					where: {
+						userId: user.id,
+						usedAt: null,
+						createdAt: {
+							gt: new Date(now.getTime() - cooldownSeconds * 1000),
+						},
+					},
+					select: { id: true },
+				});
+				if (recent) {
+					return false;
+				}
+			}
+
 			await tx.passwordResetToken.updateMany({
 				where: { userId: user.id, usedAt: null },
 				data: { usedAt: now },
@@ -511,7 +541,12 @@ export class AuthService {
 					expiresAt,
 				},
 			});
+			return true;
 		});
+
+		if (!created) {
+			return genericResponse;
+		}
 
 		// Dispatch asynchronously so response latency does not leak account existence.
 		void Promise.resolve(
@@ -658,6 +693,23 @@ export class AuthService {
 			role: accessCode.role,
 			departmentName: accessCode.department?.name || null,
 		};
+	}
+
+	@Cron('0 3 * * *', { timeZone: 'America/Mexico_City' })
+	async cleanupExpiredPasswordResetTokens(
+		now = new Date(),
+	): Promise<number> {
+		const result = await this.prisma.passwordResetToken.deleteMany({
+			where: {
+				OR: [{ usedAt: { not: null } }, { expiresAt: { lte: now } }],
+			},
+		});
+		if (result.count > 0) {
+			this.logger.log(
+				`Cleaned up ${result.count} used/expired password reset tokens.`,
+			);
+		}
+		return result.count;
 	}
 
 	async verifyToken(token: string) {

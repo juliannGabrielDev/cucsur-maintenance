@@ -630,7 +630,8 @@ Verified on Linux:
 - API: Jest **15/15 suites, 160/160 passed**; `nest build` **exit 0**; disposable `postgres:16-alpine` (22/22 migrations) E2E **19/19 passed (12.3s)**.
 - Mobile: `tsc --noEmit` **exit 0** (0 diagnostics); `node --test tests/*.test.mjs` **61/61 passed**.
 - Web: `nuxt build` **exit 0**; Playwright (`password-recovery`, `auth-login`, `auth-smoke`, `--workers=1`) **14/14 passed (18.0s)**.
-- Mobile verified manually by maintainer. Live SMTP/Resend relay and deferred security hardening notes (`CUCSUR-AUTH-045.md`) remain open.
+- Mobile verified manually by maintainer. Live SMTP/Resend relay remains open.
+- PR #79 merged into `origin/main` at `63adb3d`. Follow-up branch `fix/cucsur-auth-045-security-hardening` closed the deferred hardening items: per-email cooldown (`PASSWORD_RESET_COOLDOWN_SECONDS`, default `60s`), `TRUST_PROXY` support in `main.ts`, unconditional `https://` `APP_WEB_URL` requirement in production, and daily cron cleanup (`0 3 * * *` `America/Mexico_City`) for used/expired `password_reset_tokens`. Verified: Jest **15/15 (164/164)**, `nest build` **exit 0**.
 
 ## Release blockers
 

@@ -3,6 +3,10 @@ jest.mock('jose', () => ({
 	jwtVerify: jest.fn(),
 }));
 
+jest.mock('@nestjs/schedule', () => ({
+	Cron: () => () => {},
+}));
+
 import {
 	BadRequestException,
 	UnauthorizedException,
@@ -231,6 +235,7 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 				update: jest.fn(),
 			},
 			passwordResetToken: {
+				findFirst: jest.fn().mockResolvedValue(null),
 				create: jest.fn(),
 				updateMany: jest.fn(),
 			},
@@ -242,6 +247,7 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 			},
 			passwordResetToken: {
 				findUnique: jest.fn(),
+				deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
 			},
 			$transaction: jest.fn((cb: (client: typeof tx) => unknown) =>
 				cb(tx),
@@ -497,5 +503,40 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 		expect(mailService.sendPasswordChangedNotice).toHaveBeenCalledWith(
 			'ok@cucsur.udg.mx',
 		);
+	});
+
+	it('skips creating a new token or sending mail during per-email cooldown', async () => {
+		const { service, prisma, tx, mailService } = createHarness();
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u-cool',
+			email: 'cool@cucsur.udg.mx',
+			isActive: true,
+			emailVerifiedAt: new Date(),
+		});
+		tx.passwordResetToken.findFirst.mockResolvedValue({ id: 'prt-recent' });
+
+		const result = await service.forgotPassword('cool@cucsur.udg.mx');
+
+		expect(result).toEqual({ success: true, message: genericMessage });
+		expect(tx.passwordResetToken.updateMany).not.toHaveBeenCalled();
+		expect(tx.passwordResetToken.create).not.toHaveBeenCalled();
+		expect(mailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+	});
+
+	it('cleans up used and expired password reset tokens', async () => {
+		const { service, prisma } = createHarness();
+		const now = new Date('2026-12-30T03:00:00.000Z');
+		(prisma.passwordResetToken.deleteMany as jest.Mock).mockResolvedValue({
+			count: 4,
+		});
+
+		const deleted = await service.cleanupExpiredPasswordResetTokens(now);
+
+		expect(deleted).toBe(4);
+		expect(prisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
+			where: {
+				OR: [{ usedAt: { not: null } }, { expiresAt: { lte: now } }],
+			},
+		});
 	});
 });

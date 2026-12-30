@@ -48,6 +48,11 @@ test.describe('CUCSUR-AUTH-045 · Web password recovery UI', () => {
 			page.getByRole('heading', { name: 'Revisa tu correo' }),
 		).toBeVisible();
 		await expect(page.getByText(GENERIC_MESSAGE)).toBeVisible();
+		const resendBtn = page.getByRole('button', {
+			name: /Reenviar disponible en \d+ s/,
+		});
+		await expect(resendBtn).toBeDisabled();
+		await expect(resendBtn).toHaveCSS('cursor', 'not-allowed');
 		expect(sentPayload).toEqual({ email: 'docente@cucsur.udg.mx' });
 	});
 

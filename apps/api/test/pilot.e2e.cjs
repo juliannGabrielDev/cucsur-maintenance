@@ -115,6 +115,8 @@ test('campus pilot', async (t) => {
 	process.env.APP_WEB_URL = 'http://localhost:3000';
 	process.env.AUTH_RATE_LIMIT_MAX =
 		process.env.AUTH_RATE_LIMIT_MAX || '1000';
+	process.env.PASSWORD_RESET_COOLDOWN_SECONDS =
+		process.env.PASSWORD_RESET_COOLDOWN_SECONDS ?? '0';
 	const { AppModule } = require('../dist/src/app.module');
 	const { PrismaService } = require('../dist/src/prisma/prisma.service');
 	const app = await NestFactory.create(AppModule, {
