@@ -368,6 +368,10 @@ export class UsersService {
 					where: { userId, usedAt: null },
 					data: { usedAt: now },
 				});
+				await tx.refreshToken.updateMany({
+					where: { userId, revokedAt: null },
+					data: { revokedAt: now },
+				});
 			}
 
 			if (rawEmailChangeToken && requestedNewEmail) {
@@ -619,6 +623,7 @@ export class UsersService {
 		}
 
 		const isPasswordUpdated = Boolean(updateData.password);
+		const isDeactivating = updateData.isActive === false;
 		const prismaUpdateData: Prisma.UserUpdateInput = { ...updateData };
 		if (updateData.password) {
 			prismaUpdateData.password = await bcrypt.hash(
@@ -626,14 +631,23 @@ export class UsersService {
 				10,
 			);
 			prismaUpdateData.tokenVersion = { increment: 1 };
+		} else if (isDeactivating) {
+			prismaUpdateData.tokenVersion = { increment: 1 };
 		}
 
 		try {
 			await this.prisma.$transaction(async (tx) => {
-				if (isPasswordUpdated) {
-					await tx.passwordResetToken.updateMany({
-						where: { userId: id, usedAt: null },
-						data: { usedAt: new Date() },
+				if (isPasswordUpdated || isDeactivating) {
+					const now = new Date();
+					if (isPasswordUpdated) {
+						await tx.passwordResetToken.updateMany({
+							where: { userId: id, usedAt: null },
+							data: { usedAt: now },
+						});
+					}
+					await tx.refreshToken.updateMany({
+						where: { userId: id, revokedAt: null },
+						data: { revokedAt: now },
 					});
 				}
 				await tx.user.update({
@@ -829,9 +843,14 @@ export class UsersService {
 		}
 
 		return await this.prisma.$transaction(async (tx) => {
+			const now = new Date();
 			await tx.passwordResetToken.updateMany({
 				where: { userId: id, usedAt: null },
-				data: { usedAt: new Date() },
+				data: { usedAt: now },
+			});
+			await tx.refreshToken.updateMany({
+				where: { userId: id, revokedAt: null },
+				data: { revokedAt: now },
 			});
 			return tx.user.update({
 				where: { id },

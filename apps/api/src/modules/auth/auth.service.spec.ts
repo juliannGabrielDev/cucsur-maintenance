@@ -7,6 +7,7 @@ jest.mock('@nestjs/schedule', () => ({
 	Cron: () => () => {},
 }));
 
+import { SignJWT } from 'jose';
 import {
 	BadRequestException,
 	UnauthorizedException,
@@ -239,6 +240,10 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 				create: jest.fn(),
 				updateMany: jest.fn(),
 			},
+			refreshToken: {
+				create: jest.fn(),
+				updateMany: jest.fn(),
+			},
 		};
 
 		const prisma = {
@@ -247,6 +252,12 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 			},
 			passwordResetToken: {
 				findUnique: jest.fn(),
+				deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+			},
+			refreshToken: {
+				findUnique: jest.fn(),
+				create: jest.fn(),
+				updateMany: jest.fn(),
 				deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
 			},
 			$transaction: jest.fn((cb: (client: typeof tx) => unknown) =>
@@ -500,6 +511,10 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 			where: { userId: 'u-ok', usedAt: null },
 			data: { usedAt: expect.any(Date) },
 		});
+		expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: { userId: 'u-ok', revokedAt: null },
+			data: { revokedAt: expect.any(Date) },
+		});
 		expect(mailService.sendPasswordChangedNotice).toHaveBeenCalledWith(
 			'ok@cucsur.udg.mx',
 		);
@@ -537,6 +552,389 @@ describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
 			where: {
 				OR: [{ usedAt: { not: null } }, { expiresAt: { lte: now } }],
 			},
+		});
+	});
+});
+
+describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
+	const mockSignJwt = () => {
+		const instance = {
+			setProtectedHeader: jest.fn().mockReturnThis(),
+			setIssuedAt: jest.fn().mockReturnThis(),
+			setExpirationTime: jest.fn().mockReturnThis(),
+			sign: jest.fn().mockResolvedValue('signed-access-jwt'),
+		};
+		(SignJWT as jest.Mock).mockImplementation(() => instance);
+		return instance;
+	};
+
+	const createHarness = () => {
+		const tx = {
+			user: {
+				findUnique: jest.fn(),
+				update: jest.fn(),
+			},
+			refreshToken: {
+				create: jest.fn(),
+				updateMany: jest.fn(),
+			},
+		};
+
+		const prisma = {
+			user: {
+				findUnique: jest.fn(),
+			},
+			refreshToken: {
+				findUnique: jest.fn(),
+				create: jest.fn(),
+				updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+				deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+			},
+			$transaction: jest.fn((cb: (client: typeof tx) => unknown) =>
+				cb(tx),
+			),
+		} as unknown as PrismaService;
+
+		const mailService = {
+			sendVerificationEmail: jest.fn(),
+			sendPasswordResetEmail: jest.fn(),
+			sendPasswordChangedNotice: jest.fn(),
+		} as unknown as MailService;
+
+		const service = new AuthService(prisma, mailService);
+		return { service, prisma, tx };
+	};
+
+	beforeEach(() => {
+		delete process.env.ACCESS_TOKEN_TTL;
+		delete process.env.REFRESH_TOKEN_TTL_DAYS;
+		jest.clearAllMocks();
+	});
+
+	it('issues a 15m access token and stores a 30d SHA-256 hashed refresh token on login', async () => {
+		const jwtMock = mockSignJwt();
+		const { service, prisma } = createHarness();
+		const hashedPassword = await bcrypt.hash('secret123', 10);
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u1',
+			email: 'member@cucsur.udg.mx',
+			name: 'Member One',
+			role: Role.MEMBER,
+			isActive: true,
+			emailVerifiedAt: new Date(),
+			password: hashedPassword,
+			tokenVersion: 2,
+			department: { id: 'd1', name: 'Dept 1' },
+			headedDepartments: [],
+		});
+		(prisma.refreshToken.create as jest.Mock).mockResolvedValue({
+			id: 'rt-1',
+		});
+
+		const before = Date.now();
+		const result = await service.login({
+			email: 'member@cucsur.udg.mx',
+			password: 'secret123',
+			deviceLabel: '  Pixel 8  ',
+		});
+
+		expect(jwtMock.setExpirationTime).toHaveBeenCalledWith('15m');
+		expect(result.token).toBe('signed-access-jwt');
+		expect(typeof result.refreshToken).toBe('string');
+		expect(result.refreshToken.length).toBeGreaterThanOrEqual(40);
+
+		const createArgs = (prisma.refreshToken.create as jest.Mock).mock
+			.calls[0][0] as {
+			data: {
+				userId: string;
+				tokenHash: string;
+				familyId: string;
+				deviceLabel: string | null;
+				expiresAt: Date;
+			};
+		};
+		expect(createArgs.data.userId).toBe('u1');
+		expect(createArgs.data.deviceLabel).toBe('Pixel 8');
+		expect(createArgs.data.tokenHash).toBe(
+			createHash('sha256').update(result.refreshToken).digest('hex'),
+		);
+		expect(createArgs.data.tokenHash).not.toBe(result.refreshToken);
+		expect(typeof createArgs.data.familyId).toBe('string');
+		const ttlMs = createArgs.data.expiresAt.getTime() - before;
+		expect(ttlMs).toBeGreaterThanOrEqual(29 * 86400_000);
+		expect(ttlMs).toBeLessThanOrEqual(31 * 86400_000);
+	});
+
+	it('rotates refresh token atomically within the same family using fresh user claims', async () => {
+		const jwtMock = mockSignJwt();
+		const { service, prisma, tx } = createHarness();
+		const rawOld = 'old-refresh-token';
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue({
+			id: 'rt-old',
+			userId: 'u1',
+			familyId: 'fam-1',
+			deviceLabel: 'Firefox Linux',
+			expiresAt: new Date(Date.now() + 86400_000),
+			revokedAt: null,
+			replacedById: null,
+			user: {
+				id: 'u1',
+				email: 'old@cucsur.udg.mx',
+				name: 'Old Name',
+				role: Role.MEMBER,
+				isActive: true,
+				emailVerifiedAt: new Date(),
+				departmentId: null,
+				tokenVersion: 0,
+			},
+		});
+		tx.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+		tx.user.findUnique.mockResolvedValue({
+			id: 'u1',
+			email: 'new@cucsur.udg.mx',
+			name: 'Updated Name',
+			role: Role.MANAGER,
+			isActive: true,
+			emailVerifiedAt: new Date(),
+			departmentId: 'd9',
+			tokenVersion: 3,
+		});
+		tx.refreshToken.create.mockResolvedValue({ id: 'rt-new' });
+
+		const res = await service.refresh(rawOld);
+
+		expect(res.token).toBe('signed-access-jwt');
+		expect(res.refreshToken).not.toBe(rawOld);
+		expect(SignJWT).toHaveBeenCalledWith({
+			id: 'u1',
+			email: 'new@cucsur.udg.mx',
+			role: Role.MANAGER,
+			departmentId: 'd9',
+			fullName: 'Updated Name',
+			tokenVersion: 3,
+		});
+		expect(jwtMock.setExpirationTime).toHaveBeenCalledWith('15m');
+
+		const createCall = tx.refreshToken.create.mock.calls[0][0] as {
+			data: {
+				id: string;
+				familyId: string;
+				deviceLabel: string | null;
+				tokenHash: string;
+			};
+		};
+		const rotateCall = tx.refreshToken.updateMany.mock.calls[0][0] as {
+			where: { id: string; revokedAt: null; expiresAt: { gt: Date } };
+			data: { revokedAt: Date; replacedById: string };
+		};
+		expect(rotateCall.where.id).toBe('rt-old');
+		expect(rotateCall.data.replacedById).toBe(createCall.data.id);
+		expect(createCall.data.familyId).toBe('fam-1');
+		expect(createCall.data.deviceLabel).toBe('Firefox Linux');
+		expect(createCall.data.tokenHash).toBe(
+			createHash('sha256').update(res.refreshToken).digest('hex'),
+		);
+	});
+
+	it('revokes entire token family when an already-rotated token is replayed', async () => {
+		const { service, prisma, tx } = createHarness();
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue({
+			id: 'rt-rotated',
+			userId: 'u1',
+			familyId: 'fam-compromised',
+			expiresAt: new Date(Date.now() + 86400_000),
+			revokedAt: new Date(Date.now() - 5_000),
+			replacedById: 'rt-child',
+			user: {
+				id: 'u1',
+				email: 'u1@cucsur.udg.mx',
+				name: 'User',
+				role: Role.MEMBER,
+				isActive: true,
+				emailVerifiedAt: new Date(),
+				departmentId: null,
+				tokenVersion: 0,
+			},
+		});
+
+		await expect(service.refresh('replayed-token')).rejects.toBeInstanceOf(
+			UnauthorizedException,
+		);
+		expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: { familyId: 'fam-compromised', revokedAt: null },
+			data: { revokedAt: expect.any(Date) },
+		});
+		expect(tx.refreshToken.create).not.toHaveBeenCalled();
+	});
+
+	it('revokes entire family on concurrent rotation conflict when replacement exists', async () => {
+		const { service, prisma, tx } = createHarness();
+		(prisma.refreshToken.findUnique as jest.Mock)
+			.mockResolvedValueOnce({
+				id: 'rt-race',
+				userId: 'u1',
+				familyId: 'fam-race',
+				deviceLabel: null,
+				expiresAt: new Date(Date.now() + 86400_000),
+				revokedAt: null,
+				replacedById: null,
+				user: {
+					id: 'u1',
+					email: 'u1@cucsur.udg.mx',
+					name: 'User',
+					role: Role.MEMBER,
+					isActive: true,
+					emailVerifiedAt: new Date(),
+					departmentId: null,
+					tokenVersion: 0,
+				},
+			})
+			.mockResolvedValueOnce({
+				replacedById: 'rt-winner',
+				familyId: 'fam-race',
+			});
+		tx.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+
+		await expect(service.refresh('race-token')).rejects.toBeInstanceOf(
+			UnauthorizedException,
+		);
+		expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: { familyId: 'fam-race', revokedAt: null },
+			data: { revokedAt: expect.any(Date) },
+		});
+		expect(tx.refreshToken.create).not.toHaveBeenCalled();
+	});
+
+	it('rejects unknown, expired, logged-out, and inactive-user refresh tokens', async () => {
+		const { service, prisma } = createHarness();
+		(prisma.refreshToken.findUnique as jest.Mock)
+			.mockResolvedValueOnce(null)
+			.mockResolvedValueOnce({
+				id: 'rt-exp',
+				userId: 'u1',
+				familyId: 'fam-exp',
+				expiresAt: new Date(Date.now() - 1000),
+				revokedAt: null,
+				replacedById: null,
+				user: {
+					id: 'u1',
+					isActive: true,
+					emailVerifiedAt: new Date(),
+				},
+			})
+			.mockResolvedValueOnce({
+				id: 'rt-out',
+				userId: 'u1',
+				familyId: 'fam-out',
+				expiresAt: new Date(Date.now() + 86400_000),
+				revokedAt: new Date(),
+				replacedById: null,
+				user: {
+					id: 'u1',
+					isActive: true,
+					emailVerifiedAt: new Date(),
+				},
+			})
+			.mockResolvedValueOnce({
+				id: 'rt-inactive',
+				userId: 'u1',
+				familyId: 'fam-inactive',
+				expiresAt: new Date(Date.now() + 86400_000),
+				revokedAt: null,
+				replacedById: null,
+				user: {
+					id: 'u1',
+					isActive: false,
+					emailVerifiedAt: new Date(),
+				},
+			});
+
+		for (const tok of ['missing', 'expired', 'logged-out', 'inactive']) {
+			await expect(service.refresh(tok)).rejects.toBeInstanceOf(
+				UnauthorizedException,
+			);
+		}
+		expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+		expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: { familyId: 'fam-inactive', revokedAt: null },
+			data: { revokedAt: expect.any(Date) },
+		});
+	});
+
+	it('logs out a single device family or all devices safely', async () => {
+		const { service, prisma, tx } = createHarness();
+
+		// Unknown token is idempotent success
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValueOnce(
+			null,
+		);
+		await expect(service.logout('unknown')).resolves.toEqual({
+			success: true,
+		});
+
+		// Single device logout revokes family only
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValueOnce({
+			id: 'rt-1',
+			userId: 'u1',
+			familyId: 'fam-dev1',
+			revokedAt: null,
+			expiresAt: new Date(Date.now() + 86400_000),
+		});
+		await expect(service.logout('dev1-tok', false)).resolves.toEqual({
+			success: true,
+		});
+		expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: { familyId: 'fam-dev1', revokedAt: null },
+			data: { revokedAt: expect.any(Date) },
+		});
+		expect(tx.user.update).not.toHaveBeenCalled();
+
+		// Already-revoked token cannot trigger logoutAll
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValueOnce({
+			id: 'rt-revoked',
+			userId: 'u1',
+			familyId: 'fam-old',
+			revokedAt: new Date(),
+			expiresAt: new Date(Date.now() + 86400_000),
+		});
+		await expect(service.logout('revoked-tok', true)).resolves.toEqual({
+			success: true,
+		});
+		expect(tx.user.update).not.toHaveBeenCalled();
+
+		// Active token with logoutAll increments tokenVersion and revokes all user tokens
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValueOnce({
+			id: 'rt-active',
+			userId: 'u1',
+			familyId: 'fam-dev2',
+			revokedAt: null,
+			expiresAt: new Date(Date.now() + 86400_000),
+		});
+		await expect(service.logout('dev2-tok', true)).resolves.toEqual({
+			success: true,
+		});
+		expect(tx.user.update).toHaveBeenCalledWith({
+			where: { id: 'u1' },
+			data: { tokenVersion: { increment: 1 } },
+		});
+		expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: { userId: 'u1', revokedAt: null },
+			data: { revokedAt: expect.any(Date) },
+		});
+	});
+
+	it('cleans up only expired refresh tokens to preserve reuse detection window', async () => {
+		const { service, prisma } = createHarness();
+		const now = new Date('2026-12-30T03:15:00.000Z');
+		(prisma.refreshToken.deleteMany as jest.Mock).mockResolvedValue({
+			count: 7,
+		});
+
+		const count = await service.cleanupExpiredRefreshTokens(now);
+
+		expect(count).toBe(7);
+		expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({
+			where: { expiresAt: { lte: now } },
 		});
 	});
 });

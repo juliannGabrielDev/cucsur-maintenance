@@ -7,11 +7,20 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { LogoutDto } from './dto/logout.dto';
 import { ConfirmEmailChangeDto } from '@/modules/users/dto/confirm-email-change.dto';
 import { UsersService } from '@/modules/users/users.service';
-import { AuthRateLimitGuard } from '@/common/guards/auth-rate-limit.guard';
+import {
+	AuthRateLimitGuard,
+	RefreshRateLimitGuard,
+} from '@/common/guards/auth-rate-limit.guard';
 
-import { AuthResponse, ApiSuccessResponse } from './entities/auth.entity';
+import {
+	AuthResponse,
+	RefreshResponse,
+	ApiSuccessResponse,
+} from './entities/auth.entity';
 
 @Controller('auth')
 export class AuthController {
@@ -24,6 +33,18 @@ export class AuthController {
 	@UseGuards(AuthRateLimitGuard)
 	async login(@Body() dto: LoginDto): Promise<AuthResponse> {
 		return this.authService.login(dto);
+	}
+
+	@Post('refresh')
+	@UseGuards(RefreshRateLimitGuard)
+	async refresh(@Body() dto: RefreshTokenDto): Promise<RefreshResponse> {
+		return this.authService.refresh(dto.refreshToken);
+	}
+
+	@Post('logout')
+	@UseGuards(RefreshRateLimitGuard)
+	async logout(@Body() dto: LogoutDto): Promise<ApiSuccessResponse> {
+		return this.authService.logout(dto.refreshToken, dto.logoutAll);
 	}
 
 	@Post('register')

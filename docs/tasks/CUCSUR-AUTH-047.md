@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — API (`cucsur-api`), Database (`cucsur-database`), Web (`cucsur-web`), Mobile (`cucsur-mobile`); security review (`cucsur-security`).
-- Live status — [Pilot queue](README.md) (`Ready` — brief prepared; not started).
+- Live status — [Pilot queue](README.md) (`Active` — Slice 1 API + DB implemented locally on `feat/cucsur-auth-047-refresh-tokens`; Slices 2 & 3 pending).
 - Priority and reason — Security & UX foundation for `CUCSUR-MOB-046` (biometric unlock). Replaces the 7-day JWT access token with a 15-minute access token plus rotated, revocable 30–90 day refresh tokens stored per device, allowing users to stay signed in via fingerprint/Face ID without weekly password prompts.
 
 ## Current behavior
@@ -50,18 +50,18 @@ At `63adb3d` (`main`):
 
 ## Acceptance criteria
 
-- [ ] `POST /auth/login` returns a 15-minute access token and a 30-day refresh token stored only as SHA-256 hash.
-- [ ] `POST /auth/refresh` rotates the refresh token atomically and returns a fresh pair.
-- [ ] Replaying a previously rotated refresh token revokes the entire `familyId` and returns `401`.
-- [ ] Concurrent refresh calls with the same token produce exactly one `201` and one `401`.
-- [ ] Password reset/change and user deactivation revoke all refresh tokens for that user.
+- [x] `POST /auth/login` returns a 15-minute access token and a 30-day refresh token stored only as SHA-256 hash.
+- [x] `POST /auth/refresh` rotates the refresh token atomically and returns a fresh pair.
+- [x] Replaying a previously rotated refresh token revokes the entire `familyId` and returns `401`.
+- [x] Concurrent refresh calls with the same token produce exactly one `201` and one `401`.
+- [x] Password reset/change and user deactivation revoke all refresh tokens for that user.
 - [ ] Web and Mobile replay concurrent `401` requests using a single refresh flight and log out cleanly if refresh fails.
 
 ## Verification evidence
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Slice 1 · API + DB | Pending | Pending | Not started | Pending |
+| Slice 1 · API + DB | `feat/cucsur-auth-047-refresh-tokens` (based on `5d369b4`) | `pnpm --filter reportes-backend exec prisma generate`; `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `pnpm --filter reportes-backend test:e2e` | Prisma client generated (v7.9.1); Jest **15/15 suites, 176/176 passed** (incl. `RefreshRateLimitGuard` defaulting to `200`/15m for campus NAT on `/auth/refresh` and `/auth/logout`); Nest build **exit 0**; **23/23 migrations** applied on fresh PG 16 (`cucsur_test`); E2E **20/20 passed (0 failed)** incl. 15m JWT, 30d hashed refresh token, atomic rotation, reuse detection, concurrent `[201, 401]` + family revocation, logout isolation, `logoutAll`, password reset, and admin deactivation hooks. Web (Slice 2) and Mobile (Slice 3) pending. | Pending PR |
 
 ## Follow-up tasks
 

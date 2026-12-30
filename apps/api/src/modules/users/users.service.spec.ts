@@ -30,6 +30,12 @@ describe('UsersService - changeRole', () => {
 				create: jest.fn(),
 				updateMany: jest.fn(),
 			},
+			passwordResetToken: {
+				updateMany: jest.fn(),
+			},
+			refreshToken: {
+				updateMany: jest.fn(),
+			},
 			department: {
 				findUnique: jest.fn(),
 				findMany: jest.fn(),
@@ -519,6 +525,106 @@ describe('UsersService - changeRole', () => {
 				expect.objectContaining({
 					where: { id: 'u1' },
 					data: { pendingEmail: null },
+				}),
+			);
+		});
+	});
+
+	describe('refresh token revocation hooks (CUCSUR-AUTH-047)', () => {
+		const managerRequester = {
+			id: 'mgr-1',
+			email: 'mgr@example.test',
+			name: 'Manager User',
+			role: Role.MANAGER,
+			isActive: true,
+			departmentId: null,
+		};
+
+		it('revokes refresh tokens and increments tokenVersion on updateProfile password change', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'u1',
+				email: 'u1@cucsur.udg.mx',
+			});
+			prisma.user.update.mockResolvedValue({ id: 'u1' });
+
+			await service.updateProfile('u1', { password: 'NewPassword123!' });
+
+			expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledWith({
+				where: { userId: 'u1', usedAt: null },
+				data: { usedAt: expect.any(Date) },
+			});
+			expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+				where: { userId: 'u1', revokedAt: null },
+				data: { revokedAt: expect.any(Date) },
+			});
+			expect(prisma.user.update).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: { id: 'u1' },
+					data: expect.objectContaining({
+						tokenVersion: { increment: 1 },
+					}),
+				}),
+			);
+		});
+
+		it('revokes refresh tokens and increments tokenVersion on admin update password or deactivation', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'u2',
+				role: Role.MEMBER,
+				departmentId: 'd1',
+				isActive: true,
+			});
+			prisma.user.update.mockResolvedValue({ id: 'u2' });
+
+			await service.update(
+				'u2',
+				{ isActive: false },
+				managerRequester,
+			);
+
+			expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+				where: { userId: 'u2', revokedAt: null },
+				data: { revokedAt: expect.any(Date) },
+			});
+			expect(prisma.user.update).toHaveBeenCalledWith({
+				where: { id: 'u2' },
+				data: {
+					isActive: false,
+					tokenVersion: { increment: 1 },
+				},
+			});
+		});
+
+		it('revokes refresh tokens on deactivate', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'u3',
+				role: Role.MEMBER,
+				departmentId: 'd1',
+				isActive: true,
+			});
+			prisma.user.update.mockResolvedValue({
+				id: 'u3',
+				name: 'User 3',
+				isActive: false,
+			});
+
+			await service.deactivate('u3', managerRequester);
+
+			expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledWith({
+				where: { userId: 'u3', usedAt: null },
+				data: { usedAt: expect.any(Date) },
+			});
+			expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+				where: { userId: 'u3', revokedAt: null },
+				data: { revokedAt: expect.any(Date) },
+			});
+			expect(prisma.user.update).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: { id: 'u3' },
+					data: {
+						isActive: false,
+						tokenVersion: { increment: 1 },
+					},
 				}),
 			);
 		});
