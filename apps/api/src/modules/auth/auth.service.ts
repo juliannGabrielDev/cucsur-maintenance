@@ -6,14 +6,18 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SignJWT, jwtVerify } from 'jose';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { Role, AccessCodeRole } from '@prisma/client';
-import { AuthResponse, ApiSuccessResponse } from './entities/auth.entity';
+import {
+	AuthResponse,
+	RefreshResponse,
+	ApiSuccessResponse,
+} from './entities/auth.entity';
 import { ApiUser } from '../users/entities/user.entity';
 import { downgradeHeadIfNoRemainingDepartments } from '@/common/utils/department-scope.util';
 import { MailService } from '../mail/mail.service';
@@ -22,6 +26,8 @@ import { resolveJwtSecret } from '@/common/config/runtime-config';
 const DEFAULT_EMAIL_VERIFICATION_TTL_HOURS = 24;
 const DEFAULT_PASSWORD_RESET_TTL_MINUTES = 60;
 const DEFAULT_PASSWORD_RESET_COOLDOWN_SECONDS = 60;
+const DEFAULT_ACCESS_TOKEN_TTL = '15m';
+const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 30;
 const FORGOT_PASSWORD_GENERIC_MESSAGE =
 	'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.';
 
@@ -37,6 +43,27 @@ function generateVerificationToken(): { token: string; tokenHash: string } {
 function generatePasswordResetToken(): { token: string; tokenHash: string } {
 	const token = randomBytes(32).toString('base64url');
 	return { token, tokenHash: hashToken(token) };
+}
+
+function generateRefreshToken(): { token: string; tokenHash: string } {
+	const token = randomBytes(32).toString('base64url');
+	return { token, tokenHash: hashToken(token) };
+}
+
+function getAccessTokenTtl(): string {
+	const raw = process.env.ACCESS_TOKEN_TTL?.trim();
+	return raw || DEFAULT_ACCESS_TOKEN_TTL;
+}
+
+function getRefreshTokenExpiry(now = new Date()): Date {
+	const rawDays = Number(
+		process.env.REFRESH_TOKEN_TTL_DAYS || DEFAULT_REFRESH_TOKEN_TTL_DAYS,
+	);
+	const days =
+		Number.isFinite(rawDays) && rawDays > 0
+			? rawDays
+			: DEFAULT_REFRESH_TOKEN_TTL_DAYS;
+	return new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
 function getVerificationExpiry(now = new Date()): Date {
@@ -151,23 +178,267 @@ export class AuthService {
 			...userWithoutPassword
 		} = user;
 
-		const token = await new SignJWT({
+		const token = await this.signAccessToken({
 			id: user.id,
 			email: user.email,
 			role: user.role,
 			departmentId: user.department?.id ?? null,
-			fullName: user.name,
+			name: user.name,
 			tokenVersion: tokenVersion ?? 0,
+		});
+
+		const { token: refreshToken, tokenHash } = generateRefreshToken();
+		const familyId = randomUUID();
+		const expiresAt = getRefreshTokenExpiry();
+		const deviceLabel = dto.deviceLabel?.trim() || null;
+
+		await this.prisma.refreshToken.create({
+			data: {
+				userId: user.id,
+				tokenHash,
+				familyId,
+				deviceLabel,
+				expiresAt,
+			},
+		});
+
+		return {
+			token,
+			refreshToken,
+			user: userWithoutPassword as ApiUser,
+		};
+	}
+
+	async refresh(rawRefreshToken: string): Promise<RefreshResponse> {
+		const trimmed = rawRefreshToken.trim();
+		const invalidSessionMessage =
+			'La sesión no es válida o ha expirado. Inicia sesión de nuevo.';
+		if (!trimmed) {
+			throw new UnauthorizedException(invalidSessionMessage);
+		}
+
+		const tokenHash = hashToken(trimmed);
+		const now = new Date();
+
+		const record = await this.prisma.refreshToken.findUnique({
+			where: { tokenHash },
+			include: {
+				user: {
+					select: {
+						id: true,
+						email: true,
+						name: true,
+						role: true,
+						isActive: true,
+						emailVerifiedAt: true,
+						departmentId: true,
+						tokenVersion: true,
+					},
+				},
+			},
+		});
+
+		if (!record) {
+			throw new UnauthorizedException(invalidSessionMessage);
+		}
+
+		if (!record.user.isActive || !record.user.emailVerifiedAt) {
+			await this.prisma.refreshToken.updateMany({
+				where: { familyId: record.familyId, revokedAt: null },
+				data: { revokedAt: now },
+			});
+			throw new UnauthorizedException(invalidSessionMessage);
+		}
+
+		if (record.revokedAt) {
+			if (record.replacedById) {
+				await this.prisma.refreshToken.updateMany({
+					where: { familyId: record.familyId, revokedAt: null },
+					data: { revokedAt: now },
+				});
+				this.logger.warn(
+					`Refresh token reuse detected for user ${record.userId} (family ${record.familyId}); revoked entire family.`,
+				);
+			}
+			throw new UnauthorizedException(invalidSessionMessage);
+		}
+
+		if (now >= record.expiresAt) {
+			throw new UnauthorizedException(invalidSessionMessage);
+		}
+
+		const nextId = randomUUID();
+		const { token: nextRefreshToken, tokenHash: nextTokenHash } =
+			generateRefreshToken();
+
+		const rotation = await this.prisma.$transaction(async (tx) => {
+			const txNow = new Date();
+			const rotated = await tx.refreshToken.updateMany({
+				where: {
+					id: record.id,
+					revokedAt: null,
+					expiresAt: { gt: txNow },
+				},
+				data: {
+					revokedAt: txNow,
+					replacedById: nextId,
+				},
+			});
+
+			if (rotated.count !== 1) {
+				return { ok: false as const, reason: 'conflict' as const };
+			}
+
+			const currentUser = await tx.user.findUnique({
+				where: { id: record.userId },
+				select: {
+					id: true,
+					email: true,
+					name: true,
+					role: true,
+					isActive: true,
+					emailVerifiedAt: true,
+					departmentId: true,
+					tokenVersion: true,
+				},
+			});
+
+			if (
+				!currentUser ||
+				!currentUser.isActive ||
+				!currentUser.emailVerifiedAt
+			) {
+				return { ok: false as const, reason: 'inactive' as const };
+			}
+
+			await tx.refreshToken.create({
+				data: {
+					id: nextId,
+					userId: currentUser.id,
+					tokenHash: nextTokenHash,
+					familyId: record.familyId,
+					deviceLabel: record.deviceLabel,
+					expiresAt: getRefreshTokenExpiry(txNow),
+				},
+			});
+
+			return {
+				ok: true as const,
+				user: currentUser,
+			};
+		});
+
+		if (!rotation.ok) {
+			if (rotation.reason === 'conflict') {
+				const latest = await this.prisma.refreshToken.findUnique({
+					where: { id: record.id },
+					select: { replacedById: true, familyId: true },
+				});
+				if (latest?.replacedById) {
+					await this.prisma.refreshToken.updateMany({
+						where: { familyId: latest.familyId, revokedAt: null },
+						data: { revokedAt: new Date() },
+					});
+					this.logger.warn(
+						`Concurrent refresh token reuse detected for user ${record.userId} (family ${latest.familyId}); revoked entire family.`,
+					);
+				}
+			} else if (rotation.reason === 'inactive') {
+				await this.prisma.refreshToken.updateMany({
+					where: { familyId: record.familyId, revokedAt: null },
+					data: { revokedAt: new Date() },
+				});
+			}
+			throw new UnauthorizedException(invalidSessionMessage);
+		}
+
+		const token = await this.signAccessToken({
+			id: rotation.user.id,
+			email: rotation.user.email,
+			role: rotation.user.role,
+			departmentId: rotation.user.departmentId,
+			name: rotation.user.name,
+			tokenVersion: rotation.user.tokenVersion ?? 0,
+		});
+
+		return {
+			token,
+			refreshToken: nextRefreshToken,
+		};
+	}
+
+	async logout(
+		rawRefreshToken: string,
+		logoutAll = false,
+	): Promise<ApiSuccessResponse> {
+		const trimmed = rawRefreshToken.trim();
+		if (!trimmed) {
+			return { success: true };
+		}
+
+		const tokenHash = hashToken(trimmed);
+		const now = new Date();
+		const record = await this.prisma.refreshToken.findUnique({
+			where: { tokenHash },
+			select: {
+				id: true,
+				userId: true,
+				familyId: true,
+				revokedAt: true,
+				expiresAt: true,
+			},
+		});
+
+		if (!record) {
+			return { success: true };
+		}
+
+		if (logoutAll) {
+			if (!record.revokedAt && now < record.expiresAt) {
+				await this.prisma.$transaction(async (tx) => {
+					await tx.user.update({
+						where: { id: record.userId },
+						data: { tokenVersion: { increment: 1 } },
+					});
+					await tx.refreshToken.updateMany({
+						where: { userId: record.userId, revokedAt: null },
+						data: { revokedAt: now },
+					});
+				});
+			}
+			return { success: true };
+		}
+
+		if (!record.revokedAt) {
+			await this.prisma.refreshToken.updateMany({
+				where: { familyId: record.familyId, revokedAt: null },
+				data: { revokedAt: now },
+			});
+		}
+
+		return { success: true };
+	}
+
+	private async signAccessToken(user: {
+		id: string;
+		email: string;
+		role: Role;
+		departmentId: string | null;
+		name: string;
+		tokenVersion: number;
+	}): Promise<string> {
+		return new SignJWT({
+			id: user.id,
+			email: user.email,
+			role: user.role,
+			departmentId: user.departmentId,
+			fullName: user.name,
+			tokenVersion: user.tokenVersion,
 		})
 			.setProtectedHeader({ alg: 'HS256' })
 			.setIssuedAt()
-			.setExpirationTime('7d')
+			.setExpirationTime(getAccessTokenTtl())
 			.sign(this.secret);
-
-		return {
-			token: token,
-			user: userWithoutPassword as ApiUser,
-		};
 	}
 
 	async register(dto: RegisterDto): Promise<ApiSuccessResponse> {
@@ -646,6 +917,11 @@ export class AuthService {
 				data: { usedAt: consumeNow },
 			});
 
+			await tx.refreshToken.updateMany({
+				where: { userId: currentUser.id, revokedAt: null },
+				data: { revokedAt: consumeNow },
+			});
+
 			return { userId: currentUser.id, email: currentUser.email };
 		});
 
@@ -707,6 +983,20 @@ export class AuthService {
 		if (result.count > 0) {
 			this.logger.log(
 				`Cleaned up ${result.count} used/expired password reset tokens.`,
+			);
+		}
+		return result.count;
+	}
+
+	@Cron('15 3 * * *', { timeZone: 'America/Mexico_City' })
+	async cleanupExpiredRefreshTokens(now = new Date()): Promise<number> {
+		// Retain rotated/revoked rows until original expiry so reuse detection stays effective.
+		const result = await this.prisma.refreshToken.deleteMany({
+			where: { expiresAt: { lte: now } },
+		});
+		if (result.count > 0) {
+			this.logger.log(
+				`Cleaned up ${result.count} expired refresh tokens.`,
 			);
 		}
 		return result.count;

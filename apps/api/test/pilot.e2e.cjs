@@ -2107,4 +2107,189 @@ test('campus pilot', async (t) => {
 			assert.ok(noticeMsg, 'Expected password changed notice email');
 		},
 	);
+
+	await t.test(
+		'CUCSUR-AUTH-047: short-lived access tokens, rotated refresh tokens, reuse detection, logout, and revocation hooks',
+		async () => {
+			const { createHash } = require('node:crypto');
+			const bcrypt = require('bcrypt');
+			const suffix = randomUUID().slice(0, 8);
+			const email = `auth047-${suffix}@cucsur.udg.mx`;
+			const plainPassword = `Initial-${suffix}!`;
+			const updatedPassword = `Updated-${suffix}!`;
+			const hashedPassword = await bcrypt.hash(plainPassword, 10);
+			const user = await db.user.create({
+				data: {
+					email,
+					password: hashedPassword,
+					name: 'Usuario Refresh',
+					role: 'MEMBER',
+					emailVerifiedAt: new Date(),
+				},
+			});
+
+			// 1. Login returns ~15m access JWT + 30d refreshToken stored only as SHA-256 hash
+			const devA = await api
+				.post('/api/auth/login')
+				.send({ email, password: plainPassword, deviceLabel: 'Laptop Web' })
+				.expect(201);
+			assert.ok(devA.body.token);
+			assert.ok(devA.body.refreshToken);
+
+			const payloadB64 = devA.body.token.split('.')[1];
+			const payload = JSON.parse(
+				Buffer.from(payloadB64, 'base64url').toString('utf8'),
+			);
+			assert.equal(payload.exp - payload.iat, 900);
+
+			const devAHash = createHash('sha256')
+				.update(devA.body.refreshToken)
+				.digest('hex');
+			const devARow = await db.refreshToken.findUniqueOrThrow({
+				where: { tokenHash: devAHash },
+			});
+			assert.equal(devARow.userId, user.id);
+			assert.equal(devARow.deviceLabel, 'Laptop Web');
+			assert.equal(devARow.revokedAt, null);
+			const ttlDays =
+				(devARow.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+			assert.ok(ttlDays > 29 && ttlDays <= 30.1);
+
+			// 2. Refresh rotates token atomically within the same family
+			const rotatedA = await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: devA.body.refreshToken })
+				.expect(201);
+			assert.ok(rotatedA.body.token);
+			assert.ok(rotatedA.body.refreshToken);
+			assert.notEqual(rotatedA.body.refreshToken, devA.body.refreshToken);
+
+			const oldRowAfter = await db.refreshToken.findUniqueOrThrow({
+				where: { id: devARow.id },
+			});
+			const newHash = createHash('sha256')
+				.update(rotatedA.body.refreshToken)
+				.digest('hex');
+			const newRow = await db.refreshToken.findUniqueOrThrow({
+				where: { tokenHash: newHash },
+			});
+			assert.ok(oldRowAfter.revokedAt);
+			assert.equal(oldRowAfter.replacedById, newRow.id);
+			assert.equal(newRow.familyId, devARow.familyId);
+			assert.equal(newRow.deviceLabel, 'Laptop Web');
+
+			// 3. Replaying previously rotated token revokes entire family (401)
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: devA.body.refreshToken })
+				.expect(401);
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: rotatedA.body.refreshToken })
+				.expect(401);
+
+			// 4. Concurrent refresh calls with the same token yield exactly one 201 and one 401
+			const devRace = await api
+				.post('/api/auth/login')
+				.send({ email, password: plainPassword, deviceLabel: 'Race Device' })
+				.expect(201);
+			const [race1, race2] = await Promise.all([
+				api
+					.post('/api/auth/refresh')
+					.send({ refreshToken: devRace.body.refreshToken }),
+				api
+					.post('/api/auth/refresh')
+					.send({ refreshToken: devRace.body.refreshToken }),
+			]);
+			assert.deepEqual(
+				[race1.status, race2.status].sort((a, b) => a - b),
+				[201, 401],
+			);
+			const raceWinner = race1.status === 201 ? race1 : race2;
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: raceWinner.body.refreshToken })
+				.expect(401);
+
+			// 5. Single-device logout isolates other active devices
+			const dev1 = await api
+				.post('/api/auth/login')
+				.send({ email, password: plainPassword, deviceLabel: 'Phone' })
+				.expect(201);
+			const dev2 = await api
+				.post('/api/auth/login')
+				.send({ email, password: plainPassword, deviceLabel: 'Tablet' })
+				.expect(201);
+
+			await api
+				.post('/api/auth/logout')
+				.send({ refreshToken: dev1.body.refreshToken })
+				.expect(201);
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: dev1.body.refreshToken })
+				.expect(401);
+
+			// Revoked token cannot trigger logoutAll on other devices
+			await api
+				.post('/api/auth/logout')
+				.send({ refreshToken: dev1.body.refreshToken, logoutAll: true })
+				.expect(201);
+			const dev2Alive = await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: dev2.body.refreshToken })
+				.expect(201);
+
+			// 6. Active logoutAll revokes all families and invalidates access JWTs
+			await api
+				.post('/api/auth/logout')
+				.send({
+					refreshToken: dev2Alive.body.refreshToken,
+					logoutAll: true,
+				})
+				.expect(201);
+			await api
+				.get('/api/users/me')
+				.auth(dev2Alive.body.token, { type: 'bearer' })
+				.expect(401);
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: dev2Alive.body.refreshToken })
+				.expect(401);
+
+			// 7. Password reset revokes active refresh tokens across devices
+			const preReset = await api
+				.post('/api/auth/login')
+				.send({ email, password: plainPassword })
+				.expect(201);
+			const beforeResetMsg = smtp.messages.length;
+			await api
+				.post('/api/auth/forgot-password')
+				.send({ email })
+				.expect(201);
+			const resetToken = await smtp.waitForTokenFor(email, beforeResetMsg);
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: resetToken, newPassword: updatedPassword })
+				.expect(201);
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: preReset.body.refreshToken })
+				.expect(401);
+
+			// 8. Admin deactivation revokes active refresh tokens immediately
+			const preDeactivate = await api
+				.post('/api/auth/login')
+				.send({ email, password: updatedPassword })
+				.expect(201);
+			await api
+				.patch(`/api/users/${user.id}/deactivate`)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: preDeactivate.body.refreshToken })
+				.expect(401);
+		},
+	);
 });

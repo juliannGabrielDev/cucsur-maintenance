@@ -2,6 +2,7 @@ import { ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
 import {
 	AuthRateLimitGuard,
 	InMemoryRateLimiter,
+	RefreshRateLimitGuard,
 } from './auth-rate-limit.guard';
 
 describe('InMemoryRateLimiter', () => {
@@ -95,5 +96,78 @@ describe('AuthRateLimitGuard', () => {
 				mockContext('10.0.0.2', '/api/auth/FORGOT-PASSWORD///'),
 			),
 		).toThrow(HttpException);
+	});
+});
+
+describe('RefreshRateLimitGuard', () => {
+	const originalRefreshMax = process.env.REFRESH_RATE_LIMIT_MAX;
+	const originalRefreshWindow = process.env.REFRESH_RATE_LIMIT_WINDOW_MS;
+	const originalAuthMax = process.env.AUTH_RATE_LIMIT_MAX;
+	const originalNodeEnv = process.env.NODE_ENV;
+
+	afterEach(() => {
+		if (originalRefreshMax === undefined)
+			delete process.env.REFRESH_RATE_LIMIT_MAX;
+		else process.env.REFRESH_RATE_LIMIT_MAX = originalRefreshMax;
+
+		if (originalRefreshWindow === undefined)
+			delete process.env.REFRESH_RATE_LIMIT_WINDOW_MS;
+		else process.env.REFRESH_RATE_LIMIT_WINDOW_MS = originalRefreshWindow;
+
+		if (originalAuthMax === undefined)
+			delete process.env.AUTH_RATE_LIMIT_MAX;
+		else process.env.AUTH_RATE_LIMIT_MAX = originalAuthMax;
+
+		if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = originalNodeEnv;
+	});
+
+	function mockContext(
+		ip: string,
+		path = '/api/auth/refresh',
+	): ExecutionContext {
+		return {
+			switchToHttp: () => ({
+				getRequest: () => ({
+					ip,
+					method: 'POST',
+					path,
+				}),
+			}),
+		} as unknown as ExecutionContext;
+	}
+
+	it('uses REFRESH_RATE_LIMIT_MAX independently of AUTH_RATE_LIMIT_MAX', () => {
+		process.env.AUTH_RATE_LIMIT_MAX = '1';
+		process.env.REFRESH_RATE_LIMIT_MAX = '3';
+		process.env.REFRESH_RATE_LIMIT_WINDOW_MS = '60000';
+		const guard = new RefreshRateLimitGuard();
+
+		expect(guard.canActivate(mockContext('10.0.0.9'))).toBe(true);
+		expect(guard.canActivate(mockContext('10.0.0.9'))).toBe(true);
+		expect(guard.canActivate(mockContext('10.0.0.9'))).toBe(true);
+
+		try {
+			guard.canActivate(mockContext('10.0.0.9'));
+			fail('Expected HttpException to be thrown');
+		} catch (error) {
+			expect(error).toBeInstanceOf(HttpException);
+			expect((error as HttpException).getStatus()).toBe(
+				HttpStatus.TOO_MANY_REQUESTS,
+			);
+		}
+	});
+
+	it('defaults to 200 requests per window outside test mode to tolerate campus NAT', () => {
+		process.env.NODE_ENV = 'production';
+		delete process.env.REFRESH_RATE_LIMIT_MAX;
+		const guard = new RefreshRateLimitGuard();
+
+		for (let i = 0; i < 200; i++) {
+			expect(guard.canActivate(mockContext('10.0.0.10'))).toBe(true);
+		}
+		expect(() => guard.canActivate(mockContext('10.0.0.10'))).toThrow(
+			HttpException,
+		);
 	});
 });

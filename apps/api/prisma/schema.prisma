@@ -98,6 +98,7 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   emailChangeTokens       EmailChangeToken[]
   passwordResetTokens     PasswordResetToken[]
+  refreshTokens           RefreshToken[]
 
   accessCodeId String?
   accessCode   AccessCode? @relation("UserAccessCode", fields: [accessCodeId], references: [id])
@@ -144,6 +145,24 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  familyId     String
+  deviceLabel  String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model Department {

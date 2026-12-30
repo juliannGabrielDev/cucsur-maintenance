@@ -17,6 +17,7 @@ export interface RateLimiterOptions {
 }
 
 const DEFAULT_MAX_REQUESTS = 20;
+const DEFAULT_REFRESH_MAX_REQUESTS = 200;
 const DEFAULT_TEST_MAX_REQUESTS = 1000;
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 
@@ -129,6 +130,54 @@ export class AuthRateLimitGuard implements CanActivate {
 		}>();
 		const ip = req.ip || req.socket?.remoteAddress || 'unknown';
 		const rawPath = (req.path || req.url || 'auth').split('?')[0] ?? 'auth';
+		const normalizedPath =
+			rawPath.toLowerCase().replace(/\/+$/, '') || '/';
+		const key = `${ip}:${(req.method || 'POST').toUpperCase()}:${normalizedPath}`;
+
+		const result = this.limiter.consume(key);
+		if (!result.allowed) {
+			throw new HttpException(
+				'Demasiadas solicitudes. Intente nuevamente más tarde.',
+				HttpStatus.TOO_MANY_REQUESTS,
+			);
+		}
+		return true;
+	}
+}
+
+@Injectable()
+export class RefreshRateLimitGuard implements CanActivate {
+	private readonly limiter: InMemoryRateLimiter;
+
+	constructor() {
+		const defaultMax =
+			process.env.NODE_ENV === 'test'
+				? DEFAULT_TEST_MAX_REQUESTS
+				: DEFAULT_REFRESH_MAX_REQUESTS;
+		this.limiter = new InMemoryRateLimiter({
+			maxRequests: readPositiveInt(
+				process.env.REFRESH_RATE_LIMIT_MAX,
+				defaultMax,
+			),
+			windowMs: readPositiveInt(
+				process.env.REFRESH_RATE_LIMIT_WINDOW_MS ??
+					process.env.AUTH_RATE_LIMIT_WINDOW_MS,
+				DEFAULT_WINDOW_MS,
+			),
+		});
+	}
+
+	canActivate(context: ExecutionContext): boolean {
+		const req = context.switchToHttp().getRequest<{
+			ip?: string;
+			socket?: { remoteAddress?: string };
+			method?: string;
+			path?: string;
+			url?: string;
+		}>();
+		const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+		const rawPath =
+			(req.path || req.url || 'refresh').split('?')[0] ?? 'refresh';
 		const normalizedPath =
 			rawPath.toLowerCase().replace(/\/+$/, '') || '/';
 		const key = `${ip}:${(req.method || 'POST').toUpperCase()}:${normalizedPath}`;
