@@ -17,6 +17,7 @@ export type ApiUser = {
 	id: string;
 	name: string;
 	email: string;
+	pendingEmail?: string | null;
 	role: Role;
 	isActive: boolean;
 	avatar?: AvatarConfig | null;

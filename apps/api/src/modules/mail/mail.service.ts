@@ -41,23 +41,47 @@ function escapeHtml(value: string): string {
 		.replace(/'/g, '&#39;');
 }
 
-function buildVerificationEmailHtml(
-	verifyUrl: string,
-	webBaseUrl: string,
-): string {
-	const safeUrl = escapeHtml(verifyUrl);
-	const logoUrl = escapeHtml(`${webBaseUrl}/mail-logo.png`);
-	const avatarUrl = escapeHtml(`${webBaseUrl}/default-avatar.png`);
+interface BrutalistEmailOptions {
+	pageTitle: string;
+	preheader: string;
+	heading: string;
+	bodyHtml: string;
+	webBaseUrl: string;
+	cta?: { label: string; url: string };
+	footnoteHtml?: string;
+}
+
+function buildBrutalistEmailHtml(options: BrutalistEmailOptions): string {
+	const logoUrl = escapeHtml(`${options.webBaseUrl}/mail-logo.png`);
+	const avatarUrl = escapeHtml(`${options.webBaseUrl}/default-avatar.png`);
+	const ctaBlock = options.cta
+		? `<table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:0 auto">
+<tr><td align="center" bgcolor="#2563eb" style="border:2px solid #09090b;border-radius:12px;box-shadow:2px 2px 0 #3f3f46">
+<a href="${escapeHtml(options.cta.url)}" style="display:block;padding:10px 24px;color:#fff;font:700 16px/22px Poppins,Arial,sans-serif;text-decoration:none">${escapeHtml(options.cta.label)}</a>
+</td></tr>
+</table>
+<div style="clear:both"></div>
+<p style="margin:18px 0 26px;text-align:center;font-size:14px;line-height:21px">El enlace es de un solo uso y vence en <strong>24 horas</strong>.</p>
+<div style="border-top:2px dashed #d4d4d8;padding-top:20px;font-size:14px;line-height:21px;color:#52525b">
+<p style="margin:0 0 6px">Si el botón no funciona, copia este enlace y pégalo en tu navegador.</p>
+<a href="${escapeHtml(options.cta.url)}" style="color:#1d4ed8;word-break:break-all;overflow-wrap:anywhere;text-decoration:underline">${escapeHtml(options.cta.url)}</a>
+${options.footnoteHtml ? `<p style="margin:18px 0 0">${options.footnoteHtml}</p>` : ''}
+</div>`
+		: options.footnoteHtml
+			? `<div style="border-top:2px dashed #d4d4d8;padding-top:20px;font-size:14px;line-height:21px;color:#52525b">
+<p style="margin:0">${options.footnoteHtml}</p>
+</div>`
+			: '';
 
 	return `<!doctype html>
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Verifica tu correo institucional · CUCSur</title>
+<title>${escapeHtml(options.pageTitle)} · CUCSur</title>
 </head>
 <body style="margin:0;background:#f4f4f5;color:#09090b;font-family:Inter,Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden">Activa tu cuenta de Reportes de Mantenimiento. El enlace vence en 24 horas.</div>
+<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(options.preheader)}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f4f5">
 <tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;table-layout:fixed;background:#fff;border-radius:24px;box-shadow:0 1px 3px rgba(0,0,0,.10),0 1px 2px rgba(0,0,0,.06)">
@@ -71,20 +95,9 @@ Reportes de Mantenimiento
 </table>
 </td></tr>
 <tr><td style="padding:32px 6% 26px;text-align:left;font:16px/25px Inter,Arial,sans-serif;color:#27272a">
-<h1 style="margin:0 0 12px;font:800 27px/33px Poppins,Arial,sans-serif;letter-spacing:-1px;color:#09090b">Verifica tu correo institucional</h1>
-<p style="margin:0 0 24px">Confirma que esta dirección es tuya para activar tu cuenta y dar seguimiento a tus reportes.</p>
-<table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:0 auto">
-<tr><td align="center" bgcolor="#2563eb" style="border:2px solid #09090b;border-radius:12px;box-shadow:2px 2px 0 #3f3f46">
-<a href="${safeUrl}" style="display:block;padding:10px 24px;color:#fff;font:700 16px/22px Poppins,Arial,sans-serif;text-decoration:none">Verificar mi correo</a>
-</td></tr>
-</table>
-<div style="clear:both"></div>
-<p style="margin:18px 0 26px;text-align:center;font-size:14px;line-height:21px">El enlace es de un solo uso y vence en <strong>24 horas</strong>.</p>
-<div style="border-top:2px dashed #d4d4d8;padding-top:20px;font-size:14px;line-height:21px;color:#52525b">
-<p style="margin:0 0 6px">Si el botón no funciona, copia este enlace y pégalo en tu navegador.</p>
-<a href="${safeUrl}" style="color:#1d4ed8;word-break:break-all;overflow-wrap:anywhere;text-decoration:underline">${safeUrl}</a>
-<p style="margin:18px 0 0">Si no creaste esta cuenta, puedes ignorar este mensaje.</p>
-</div>
+<h1 style="margin:0 0 12px;font:800 27px/33px Poppins,Arial,sans-serif;letter-spacing:-1px;color:#09090b">${escapeHtml(options.heading)}</h1>
+${options.bodyHtml}
+${ctaBlock}
 </td></tr>
 </table>
 <p style="margin:26px 0 0;font:13px/20px Inter,Arial,sans-serif;color:#52525b"><strong>Centro Universitario de la Costa Sur</strong><br>Universidad de Guadalajara</p>
@@ -92,6 +105,24 @@ Reportes de Mantenimiento
 </table>
 </body>
 </html>`;
+}
+
+function buildVerificationEmailHtml(
+	verifyUrl: string,
+	webBaseUrl: string,
+): string {
+	return buildBrutalistEmailHtml({
+		pageTitle: 'Verifica tu correo institucional',
+		preheader:
+			'Activa tu cuenta de Reportes de Mantenimiento. El enlace vence en 24 horas.',
+		heading: 'Verifica tu correo institucional',
+		bodyHtml:
+			'<p style="margin:0 0 24px">Confirma que esta dirección es tuya para activar tu cuenta y dar seguimiento a tus reportes.</p>',
+		webBaseUrl,
+		cta: { label: 'Verificar mi correo', url: verifyUrl },
+		footnoteHtml:
+			'Si no creaste esta cuenta, puedes ignorar este mensaje.',
+	});
 }
 
 @Injectable()
@@ -132,6 +163,110 @@ export class MailService {
 				'Si no creaste esta cuenta, puedes ignorar este mensaje.',
 			].join('\n'),
 			html: buildVerificationEmailHtml(verifyUrl, webBaseUrl),
+		});
+	}
+
+	async sendEmailChangeVerificationEmail(
+		to: string,
+		token: string,
+	): Promise<void> {
+		const webBaseUrl = (
+			process.env.APP_WEB_URL?.trim() || 'http://localhost:3000'
+		).replace(/\/+$/, '');
+		const verifyUrl = `${webBaseUrl}/auth/verify-email-change?token=${encodeURIComponent(token)}`;
+
+		await this.sendMail({
+			to,
+			subject: 'Confirma el cambio de tu correo - CUCSur',
+			text: [
+				'Hola,',
+				'',
+				'Recibimos una solicitud para cambiar el correo de tu cuenta en Reportes de Mantenimiento de CUCSur a esta dirección.',
+				'Para confirmar el cambio, abre el siguiente enlace:',
+				verifyUrl,
+				'',
+				'Este enlace es de un solo uso y expira en 24 horas.',
+				'Si no solicitaste este cambio, ignora este mensaje; tu correo actual no se modificará.',
+			].join('\n'),
+			html: buildBrutalistEmailHtml({
+				pageTitle: 'Confirma el cambio de tu correo',
+				preheader:
+					'Confirma esta nueva dirección para actualizar tu cuenta. El enlace vence en 24 horas.',
+				heading: 'Confirma tu nuevo correo',
+				bodyHtml: `<p style="margin:0 0 24px">Recibimos una solicitud para vincular <strong>${escapeHtml(to)}</strong> a tu cuenta en Reportes de Mantenimiento de CUCSur. Confirma que tienes acceso a esta bandeja para completar el cambio.</p>`,
+				webBaseUrl,
+				cta: { label: 'Confirmar cambio de correo', url: verifyUrl },
+				footnoteHtml:
+					'Si no solicitaste este cambio, ignora este mensaje; tu correo actual seguirá activo sin cambios.',
+			}),
+		});
+	}
+
+	async sendEmailChangeRequestedNotice(
+		previousEmail: string,
+		newEmail: string,
+	): Promise<void> {
+		const webBaseUrl = (
+			process.env.APP_WEB_URL?.trim() || 'http://localhost:3000'
+		).replace(/\/+$/, '');
+
+		await this.sendMail({
+			to: previousEmail,
+			subject: 'Solicitud de cambio de correo - CUCSur',
+			text: [
+				'Hola,',
+				'',
+				`Se solicitó cambiar el correo de tu cuenta en Reportes de Mantenimiento de CUCSur de ${previousEmail} a ${newEmail}.`,
+				'Tu correo actual seguirá activo hasta que la nueva dirección sea verificada.',
+				'Si no realizaste esta solicitud, cancela el cambio desde tu perfil o contacta al administrador de inmediato.',
+			].join('\n'),
+			html: buildBrutalistEmailHtml({
+				pageTitle: 'Solicitud de cambio de correo',
+				preheader: `Se solicitó cambiar tu correo a ${newEmail}.`,
+				heading: 'Solicitud de cambio de correo',
+				bodyHtml: `<p style="margin:0 0 14px">Se registró una solicitud para cambiar el correo asociado a tu cuenta:</p>
+<div style="margin:0 0 18px;padding:12px 14px;border:2px solid #09090b;border-radius:12px;background:#f4f4f5;font-size:14px;line-height:22px">
+<div><strong>Correo actual:</strong> ${escapeHtml(previousEmail)}</div>
+<div><strong>Nuevo correo:</strong> ${escapeHtml(newEmail)}</div>
+</div>
+<p style="margin:0 0 24px">Tu correo actual seguirá activo hasta que la nueva dirección sea verificada.</p>`,
+				webBaseUrl,
+				footnoteHtml:
+					'Si no realizaste esta solicitud, cancela el cambio desde tu perfil o contacta al administrador de inmediato.',
+			}),
+		});
+	}
+
+	async sendEmailChangeCompletedNotice(
+		previousEmail: string,
+		newEmail: string,
+	): Promise<void> {
+		const webBaseUrl = (
+			process.env.APP_WEB_URL?.trim() || 'http://localhost:3000'
+		).replace(/\/+$/, '');
+
+		await this.sendMail({
+			to: previousEmail,
+			subject: 'Tu correo fue actualizado - CUCSur',
+			text: [
+				'Hola,',
+				'',
+				`El correo de tu cuenta en Reportes de Mantenimiento de CUCSur fue actualizado de ${previousEmail} a ${newEmail}.`,
+				'Si no autorizaste este cambio, contacta al administrador de inmediato.',
+			].join('\n'),
+			html: buildBrutalistEmailHtml({
+				pageTitle: 'Tu correo fue actualizado',
+				preheader: `Tu cuenta ahora usa ${newEmail}.`,
+				heading: 'Tu correo fue actualizado',
+				bodyHtml: `<p style="margin:0 0 14px">El cambio de correo de tu cuenta se completó correctamente:</p>
+<div style="margin:0 0 24px;padding:12px 14px;border:2px solid #09090b;border-radius:12px;background:#f4f4f5;font-size:14px;line-height:22px">
+<div><strong>Correo anterior:</strong> ${escapeHtml(previousEmail)}</div>
+<div><strong>Nuevo correo activo:</strong> ${escapeHtml(newEmail)}</div>
+</div>`,
+				webBaseUrl,
+				footnoteHtml:
+					'Si no autorizaste este cambio, contacta al administrador de inmediato.',
+			}),
 		});
 	}
 

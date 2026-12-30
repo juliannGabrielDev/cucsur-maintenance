@@ -1,12 +1,14 @@
 import { UpdateUserDto } from './dto/update-user.dto';
 import {
 	Injectable,
+	Logger,
 	NotFoundException,
 	ConflictException,
 	ForbiddenException,
 	BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
+import { MailService } from '@/modules/mail/mail.service';
 import { Prisma, Role, ReportStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { ChangeRoleDto } from './dto/chnage-role.dto';
@@ -16,16 +18,23 @@ import { UpdateAvatarDto } from './dto/update-avatar-dto';
 import { TechnicianFiltersDto } from './dto/technician-filters.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ActiveUser } from '@/interface/active-user.interface';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import {
 	downgradeHeadIfNoRemainingDepartments,
 	getHeadedDepartmentIds,
 	resolveHeadScopedDepartmentIds,
 } from '@/common/utils/department-scope.util';
 
+const EMAIL_CHANGE_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class UsersService {
-	constructor(private prisma: PrismaService) {}
+	private readonly logger = new Logger(UsersService.name);
+
+	constructor(
+		private prisma: PrismaService,
+		private mailService: MailService,
+	) {}
 
 	async create(dto: CreateUserDto, requester: ActiveUser) {
 		if (requester.role === Role.DEPARTMENT_HEAD) {
@@ -274,6 +283,7 @@ export class UsersService {
 				id: true,
 				name: true,
 				email: true,
+				pendingEmail: true,
 				role: true,
 				isActive: true,
 				avatar: true,
@@ -316,20 +326,66 @@ export class UsersService {
 	}
 
 	async updateProfile(userId: string, dto: UpdateMyProfileDto) {
-		await this.ensureUserExists(userId);
+		const existingUser = await this.ensureUserExists(userId);
 
+		const updateData: Prisma.UserUpdateInput = {};
+		if (dto.name !== undefined) {
+			updateData.name = dto.name;
+		}
 		if (dto.password) {
-			dto.password = await bcrypt.hash(dto.password, 10);
+			updateData.password = await bcrypt.hash(dto.password, 10);
 		}
 
-		try {
-			return await this.prisma.user.update({
+		let rawEmailChangeToken: string | null = null;
+		let requestedNewEmail: string | null = null;
+
+		if (dto.email !== undefined) {
+			const normalizedEmail = dto.email.trim().toLowerCase();
+			if (normalizedEmail !== existingUser.email.toLowerCase()) {
+				const emailOwner = await this.prisma.user.findUnique({
+					where: { email: normalizedEmail },
+					select: { id: true },
+				});
+				if (emailOwner && emailOwner.id !== userId) {
+					throw new ConflictException(
+						'Este correo ya está en uso por otra cuenta',
+					);
+				}
+
+				requestedNewEmail = normalizedEmail;
+				rawEmailChangeToken = randomBytes(32).toString('base64url');
+				updateData.pendingEmail = normalizedEmail;
+			}
+		}
+
+		const now = new Date();
+		const expiresAt = new Date(now.getTime() + EMAIL_CHANGE_TOKEN_TTL_MS);
+
+		const updatedUser = await this.prisma.$transaction(async (tx) => {
+			if (rawEmailChangeToken && requestedNewEmail) {
+				await tx.emailChangeToken.updateMany({
+					where: { userId, usedAt: null },
+					data: { usedAt: now },
+				});
+
+				await tx.emailChangeToken.create({
+					data: {
+						userId,
+						newEmail: requestedNewEmail,
+						tokenHash: this.hashToken(rawEmailChangeToken),
+						expiresAt,
+					},
+				});
+			}
+
+			return tx.user.update({
 				where: { id: userId },
-				data: dto,
+				data: updateData,
 				select: {
 					id: true,
 					name: true,
 					email: true,
+					pendingEmail: true,
 					role: true,
 					isActive: true,
 					avatar: true,
@@ -345,16 +401,146 @@ export class UsersService {
 					createdAt: true,
 				},
 			});
-		} catch (error) {
-			if (error instanceof Prisma.PrismaClientKnownRequestError) {
-				if (error.code === 'P2002') {
-					throw new ConflictException(
-						'Este correo ya está en uso por otra cuenta',
+		});
+
+		if (rawEmailChangeToken && requestedNewEmail) {
+			await this.mailService.sendEmailChangeVerificationEmail(
+				requestedNewEmail,
+				rawEmailChangeToken,
+			);
+			try {
+				await this.mailService.sendEmailChangeRequestedNotice(
+					existingUser.email,
+					requestedNewEmail,
+				);
+			} catch (err) {
+				this.logger.warn(
+					`Failed to send email-change notice to previous address for user ${userId}: ${String(err)}`,
+				);
+			}
+		}
+
+		return updatedUser;
+	}
+
+	async confirmEmailChange(rawToken: string) {
+		const tokenHash = this.hashToken(rawToken);
+		const now = new Date();
+
+		const { previousEmail, newEmail, userId } =
+			await this.prisma.$transaction(async (tx) => {
+				const record = await tx.emailChangeToken.findUnique({
+					where: { tokenHash },
+					include: {
+						user: { select: { id: true, email: true } },
+					},
+				});
+
+				if (!record) {
+					throw new BadRequestException(
+						'El enlace de cambio de correo no es válido.',
 					);
 				}
-			}
-			throw error;
+
+				if (record.usedAt) {
+					throw new BadRequestException(
+						'El enlace de cambio de correo ya fue utilizado.',
+					);
+				}
+
+				if (now >= record.expiresAt) {
+					throw new BadRequestException(
+						'El enlace de cambio de correo ha expirado.',
+					);
+				}
+
+				const consumed = await tx.emailChangeToken.updateMany({
+					where: {
+						id: record.id,
+						usedAt: null,
+						expiresAt: { gt: now },
+					},
+					data: { usedAt: now },
+				});
+
+				if (consumed.count !== 1) {
+					throw new BadRequestException(
+						'El enlace de cambio de correo ya fue utilizado o ha expirado.',
+					);
+				}
+
+				const emailOwner = await tx.user.findUnique({
+					where: { email: record.newEmail },
+					select: { id: true },
+				});
+				if (emailOwner && emailOwner.id !== record.userId) {
+					throw new ConflictException(
+						'Este correo ya está en uso por otra cuenta.',
+					);
+				}
+
+				await tx.user.update({
+					where: { id: record.userId },
+					data: {
+						email: record.newEmail,
+						pendingEmail: null,
+						emailVerifiedAt: now,
+					},
+				});
+
+				await tx.emailChangeToken.updateMany({
+					where: { userId: record.userId, usedAt: null },
+					data: { usedAt: now },
+				});
+
+				return {
+					previousEmail: record.user.email,
+					newEmail: record.newEmail,
+					userId: record.userId,
+				};
+			});
+
+		try {
+			await this.mailService.sendEmailChangeCompletedNotice(
+				previousEmail,
+				newEmail,
+			);
+		} catch (err) {
+			this.logger.warn(
+				`Failed to send email-change completion notice to previous address for user ${userId}: ${String(err)}`,
+			);
 		}
+
+		return {
+			success: true,
+			email: newEmail,
+			message: 'Tu correo electrónico fue actualizado correctamente.',
+		};
+	}
+
+	async cancelPendingEmailChange(userId: string) {
+		await this.ensureUserExists(userId);
+		const now = new Date();
+
+		await this.prisma.$transaction(async (tx) => {
+			await tx.emailChangeToken.updateMany({
+				where: { userId, usedAt: null },
+				data: { usedAt: now },
+			});
+			await tx.user.update({
+				where: { id: userId },
+				data: { pendingEmail: null },
+			});
+		});
+
+		return {
+			success: true,
+			message: 'La solicitud de cambio de correo fue cancelada.',
+		};
+	}
+
+	private hashToken(token: string): string {
+		return createHash('sha256').update(token).digest('hex');
 	}
 
 	async updateAvatar(userId: string, dto: UpdateAvatarDto) {
@@ -368,6 +554,7 @@ export class UsersService {
 				id: true,
 				name: true,
 				email: true,
+				pendingEmail: true,
 				role: true,
 				isActive: true,
 				avatar: true,

@@ -42,6 +42,11 @@ export class UsersController {
 		return this.usersService.updateProfile(user.id, dto);
 	}
 
+	@Post('me/cancel-email-change')
+	cancelPendingEmailChange(@GetUser() user: ActiveUser) {
+		return this.usersService.cancelPendingEmailChange(user.id);
+	}
+
 	@Patch('me/avatar')
 	updateAvatar(@GetUser() user: ActiveUser, @Body() dto: UpdateAvatarDto) {
 		return this.usersService.updateAvatar(user.id, dto);

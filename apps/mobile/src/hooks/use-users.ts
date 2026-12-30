@@ -85,6 +85,28 @@ export const useUpdateMyProfile = () => {
 	});
 };
 
+export const useCancelPendingEmailChange = () => {
+	return useMutation({
+		mutationFn: async () => {
+			const { data } = await api.post<ApiSuccessResponse>(
+				'/users/me/cancel-email-change',
+			);
+			return data;
+		},
+		onSuccess: async () => {
+			const current = useAuthStore.getState().user;
+			if (current) {
+				const updated = { ...current, pendingEmail: null };
+				await SecureStore.setItemAsync('user', JSON.stringify(updated));
+				useAuthStore.setState({ user: updated });
+			}
+		},
+		meta: {
+			errorMessage: 'No se pudo cancelar el cambio de correo.',
+		},
+	});
+};
+
 export const useUpdateMyAvatar = () => {
 	return useMutation({
 		mutationFn: async (avatarData: ApiUpdateAvatarRequest) => {

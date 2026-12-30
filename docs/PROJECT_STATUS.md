@@ -585,6 +585,27 @@ Evaluated `bun 1.5.0` (`/home/juliann_635/.bun/bin/bun`) without removing ESLint
 | `bun lint` | Mobile runs `expo lint` (2 warnings); web `.vue` ignored | `bun lint` delegates to package `lint` scripts when present; standalone linter ignores `.vue` without config. |
 | `bun fmt` | Works on `.ts`; fails on `.vue` with Tailwind CSS | `sortTailwindcss` fails resolving `@fontsource/poppins/400.css` inside `apps/web/app/assets/css/main.css`. |
 
+## CUCSUR-AUTH-044 · Verified institutional email change (Slice 1 · API + DB)
+
+Branch `feat/cucsur-auth-044-verified-email-change` from `650fa0e` (PR #77 merged). Added `User.pendingEmail` and `EmailChangeToken` (`apps/api/prisma/schema.prisma` + migration `20261229180000_add_email_change_tokens`). Updated `UpdateMyProfileDto` with institutional UdeG domain validation (`@(cucsur|alumnos|academicos).udg.mx`). Added `sendEmailChangeVerificationEmail`, `sendEmailChangeRequestedNotice`, and `sendEmailChangeCompletedNotice` to `MailService`. Updated `UsersService.updateProfile` to defer email swaps to `pendingEmail` with a single-use SHA-256 `EmailChangeToken` (24h TTL), invalidate prior unused tokens, verify uniqueness (`409`), send verification to the new address, and send a best-effort alert to the previous address. Added `confirmEmailChange` (`POST /auth/confirm-email-change`, public + rate-limited) and `cancelPendingEmailChange` (`POST /users/me/cancel-email-change`, authenticated). Added 5 unit tests in `apps/api/src/modules/users/users.service.spec.ts`.
+
+Verified on Linux:
+- `prisma generate`: **exit 0** (`370ms`).
+- `jest`: **15/15 suites, 148/148 passed (7.1s)**.
+- `nest build`: **exit 0**.
+- Disposable `postgres:16-alpine` (21/21 migrations applied) + `node --test test/pilot.e2e.cjs`: **18/18 passed (15.6s)** including `CUCSUR-AUTH-044` (domain rejection `400`, deferred `pendingEmail`, security notice to old address, cancel invalidates token, atomic confirm, replay `400`, completion notice).
+- Deployed PostgreSQL migration, live SMTP delivery, and Slice 2 (Web + Mobile UI) remain open.
+
+### CUCSUR-AUTH-044 · Email templates + Web & Mobile UI (Slice 2)
+
+Updated `MailService` to share `buildBrutalistEmailHtml` so all three email-change messages (verification to new address, request notice to old address, completion notice to old address) render the Neo-Brutalist Spanish HTML template with specific copy. Added public web route `apps/web/app/pages/auth/verify-email-change.vue` (whitelisted in `auth.global.ts`), `pendingEmail` on web/mobile `ApiUser` types, `useCancelPendingEmailChange` in `apps/mobile/src/hooks/use-users.ts`, and confirmation notice + persistent `pendingEmail` banner + `"Cancelar cambio"` action in `apps/web/app/components/shared/UserProfile.vue` and `apps/mobile/src/components/screens/my-profile.tsx`. Added `apps/web/tests/e2e/email-change.spec.ts`.
+
+Verified on Linux:
+- API: Jest **15/15 suites, 148/148 passed**; `nest build` **exit 0**; local dev DB `reportesdb` migrated (**21/21 migrations applied**).
+- Mobile: `tsc --noEmit` **exit 0** (0 diagnostics); `node --test tests/*.test.mjs` **60/60 passed**.
+- Web: `nuxt build` **exit 0**; Playwright `email-change.spec.ts` **2/2 passed (4.7s)**.
+- Android/iOS device QA and production SMTP relay remain open.
+
 ## Release blockers
 
 - Verify mailbox ownership for both registration paths and test concurrent invitation redemption. (API, local SMTP sink E2E, web `/auth/verify-email`, and updated web registration flow merged in `main` at `7e11d03`, PR #8; dual transport support in `MailService` — institutional SMTP relay with STARTTLS/TLS + AUTH by default, and Resend API selectable via env — merged in `main` at `8f683e8`, PR #20; campus IT relay/domain details and SPF/DKIM/DMARC remain open.)

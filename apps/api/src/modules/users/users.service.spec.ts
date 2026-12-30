@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
 import { PrismaService } from '@/prisma/prisma.service';
+import { MailService } from '@/modules/mail/mail.service';
 import { Role, ReportStatus } from '@prisma/client';
 import {
 	BadRequestException,
+	ConflictException,
 	ForbiddenException,
 	NotFoundException,
 } from '@nestjs/common';
@@ -11,12 +13,22 @@ import {
 describe('UsersService - changeRole', () => {
 	let service: UsersService;
 	let prisma: any;
+	let mailService: {
+		sendEmailChangeVerificationEmail: jest.Mock;
+		sendEmailChangeRequestedNotice: jest.Mock;
+		sendEmailChangeCompletedNotice: jest.Mock;
+	};
 
 	beforeEach(async () => {
 		prisma = {
 			user: {
 				findUnique: jest.fn(),
 				update: jest.fn(),
+			},
+			emailChangeToken: {
+				findUnique: jest.fn(),
+				create: jest.fn(),
+				updateMany: jest.fn(),
 			},
 			department: {
 				findUnique: jest.fn(),
@@ -31,11 +43,23 @@ describe('UsersService - changeRole', () => {
 			},
 			$transaction: jest.fn((cb) => cb(prisma)),
 		};
+		mailService = {
+			sendEmailChangeVerificationEmail: jest
+				.fn()
+				.mockResolvedValue(undefined),
+			sendEmailChangeRequestedNotice: jest
+				.fn()
+				.mockResolvedValue(undefined),
+			sendEmailChangeCompletedNotice: jest
+				.fn()
+				.mockResolvedValue(undefined),
+		};
 
 		const module: TestingModule = await Test.createTestingModule({
 			providers: [
 				UsersService,
 				{ provide: PrismaService, useValue: prisma },
+				{ provide: MailService, useValue: mailService },
 			],
 		}).compile();
 
@@ -344,6 +368,157 @@ describe('UsersService - changeRole', () => {
 						specialties: true,
 						isActive: true,
 					},
+				}),
+			);
+		});
+	});
+
+	describe('verified email change (CUCSUR-AUTH-044)', () => {
+		it('defers email change to pendingEmail, stores hashed token, and notifies both addresses', async () => {
+			prisma.user.findUnique
+				.mockResolvedValueOnce({
+					id: 'u1',
+					email: 'old@cucsur.udg.mx',
+				})
+				.mockResolvedValueOnce(null);
+			prisma.emailChangeToken.updateMany.mockResolvedValue({ count: 0 });
+			prisma.emailChangeToken.create.mockResolvedValue({ id: 'tok-1' });
+			prisma.user.update.mockResolvedValue({
+				id: 'u1',
+				name: 'Demo',
+				email: 'old@cucsur.udg.mx',
+				pendingEmail: 'new@cucsur.udg.mx',
+			});
+
+			const result = await service.updateProfile('u1', {
+				email: '  New@CUCSUR.UDG.MX  ',
+			});
+
+			expect(prisma.user.update).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: { id: 'u1' },
+					data: { pendingEmail: 'new@cucsur.udg.mx' },
+				}),
+			);
+			expect(prisma.emailChangeToken.create).toHaveBeenCalledWith(
+				expect.objectContaining({
+					data: expect.objectContaining({
+						userId: 'u1',
+						newEmail: 'new@cucsur.udg.mx',
+						tokenHash: expect.any(String),
+					}),
+				}),
+			);
+			expect(
+				mailService.sendEmailChangeVerificationEmail,
+			).toHaveBeenCalledWith('new@cucsur.udg.mx', expect.any(String));
+			expect(
+				mailService.sendEmailChangeRequestedNotice,
+			).toHaveBeenCalledWith('old@cucsur.udg.mx', 'new@cucsur.udg.mx');
+			expect(result.pendingEmail).toBe('new@cucsur.udg.mx');
+		});
+
+		it('rejects email change with ConflictException if target email is already taken', async () => {
+			prisma.user.findUnique
+				.mockResolvedValueOnce({
+					id: 'u1',
+					email: 'old@cucsur.udg.mx',
+				})
+				.mockResolvedValueOnce({ id: 'u2' });
+
+			await expect(
+				service.updateProfile('u1', { email: 'taken@cucsur.udg.mx' }),
+			).rejects.toThrow(ConflictException);
+			expect(prisma.emailChangeToken.create).not.toHaveBeenCalled();
+		});
+
+		it('confirms email change atomically, clears pendingEmail, and notifies previous address', async () => {
+			const future = new Date(Date.now() + 60_000);
+			prisma.emailChangeToken.findUnique.mockResolvedValue({
+				id: 'tok-1',
+				userId: 'u1',
+				newEmail: 'new@cucsur.udg.mx',
+				expiresAt: future,
+				usedAt: null,
+				user: { id: 'u1', email: 'old@cucsur.udg.mx' },
+			});
+			prisma.emailChangeToken.updateMany.mockResolvedValue({ count: 1 });
+			prisma.user.findUnique.mockResolvedValue(null);
+			prisma.user.update.mockResolvedValue({
+				id: 'u1',
+				email: 'new@cucsur.udg.mx',
+			});
+
+			const res = await service.confirmEmailChange('raw-token');
+
+			expect(res).toEqual({
+				success: true,
+				email: 'new@cucsur.udg.mx',
+				message: 'Tu correo electrónico fue actualizado correctamente.',
+			});
+			expect(prisma.user.update).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: { id: 'u1' },
+					data: expect.objectContaining({
+						email: 'new@cucsur.udg.mx',
+						pendingEmail: null,
+					}),
+				}),
+			);
+			expect(
+				mailService.sendEmailChangeCompletedNotice,
+			).toHaveBeenCalledWith('old@cucsur.udg.mx', 'new@cucsur.udg.mx');
+		});
+
+		it('rejects replayed or expired email change tokens', async () => {
+			prisma.emailChangeToken.findUnique.mockResolvedValueOnce({
+				id: 'tok-used',
+				userId: 'u1',
+				newEmail: 'new@cucsur.udg.mx',
+				expiresAt: new Date(Date.now() + 60_000),
+				usedAt: new Date(),
+				user: { id: 'u1', email: 'old@cucsur.udg.mx' },
+			});
+			await expect(
+				service.confirmEmailChange('used-token'),
+			).rejects.toThrow(BadRequestException);
+
+			prisma.emailChangeToken.findUnique.mockResolvedValueOnce({
+				id: 'tok-exp',
+				userId: 'u1',
+				newEmail: 'new@cucsur.udg.mx',
+				expiresAt: new Date(Date.now() - 60_000),
+				usedAt: null,
+				user: { id: 'u1', email: 'old@cucsur.udg.mx' },
+			});
+			await expect(
+				service.confirmEmailChange('expired-token'),
+			).rejects.toThrow(BadRequestException);
+		});
+
+		it('cancels pending email change and invalidates unused tokens', async () => {
+			prisma.user.findUnique.mockResolvedValue({
+				id: 'u1',
+				pendingEmail: 'new@cucsur.udg.mx',
+			});
+			prisma.emailChangeToken.updateMany.mockResolvedValue({ count: 1 });
+			prisma.user.update.mockResolvedValue({
+				id: 'u1',
+				pendingEmail: null,
+			});
+
+			const res = await service.cancelPendingEmailChange('u1');
+
+			expect(res.success).toBe(true);
+			expect(prisma.emailChangeToken.updateMany).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: { userId: 'u1', usedAt: null },
+				}),
+			);
+			expect(prisma.user.update).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: { id: 'u1' },
+					data: { pendingEmail: null },
 				}),
 			);
 		});
