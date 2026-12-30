@@ -9,6 +9,7 @@ import {
 import { BlurTargetProvider } from '@/context/blur-target-context';
 import { useThemeColors } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
+import { useThemeStore } from '@/stores/use-theme-store';
 import { Anton_400Regular } from '@expo-google-fonts/anton';
 import {
 	Inter_400Regular,
@@ -104,11 +105,15 @@ export default function RootLayout() {
 	});
 
 	const { restoreSession, isLoading } = useAuthStore();
+	const restoreThemePreference = useThemeStore(
+		(state) => state.restorePreference,
+	);
 	const { colors } = useThemeColors();
 
 	useEffect(() => {
 		restoreSession();
-	}, [restoreSession]);
+		restoreThemePreference();
+	}, [restoreSession, restoreThemePreference]);
 
 	useEffect(() => {
 		if (loaded || error) {

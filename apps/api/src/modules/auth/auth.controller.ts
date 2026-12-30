@@ -130,7 +130,11 @@ export class AuthController {
 		@GetUser() user: ActiveUser,
 		@Req() req: Request,
 	): Promise<ActiveSessionsResponse> {
-		const rawToken = resolveRefreshToken(undefined, req.headers?.cookie);
+		const headerToken =
+			typeof req.headers?.['x-refresh-token'] === 'string'
+				? req.headers['x-refresh-token']
+				: undefined;
+		const rawToken = resolveRefreshToken(headerToken, req.headers?.cookie);
 		return this.authService.listSessions(user.id, rawToken);
 	}
 

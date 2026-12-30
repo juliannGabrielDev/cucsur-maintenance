@@ -5,9 +5,12 @@ import {
 	setUnauthorizedHandler,
 } from '@/services/api';
 import { User } from '@/types/auth.types';
+import { resolveMobileDeviceLabel } from '@/utils/settings';
 import { REFRESH_TOKEN_STORAGE_KEY } from '@/utils/token-refresh';
+import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 interface AuthState {
@@ -16,7 +19,7 @@ interface AuthState {
 	isLoading: boolean;
 	isAuthenticated: boolean;
 	login: (credentials: { email: string; password: string }) => Promise<void>;
-	logout: () => Promise<void>;
+	logout: (logoutAll?: boolean) => Promise<void>;
 	clearLocalSession: () => Promise<void>;
 	restoreSession: () => Promise<void>;
 }
@@ -84,9 +87,14 @@ export const useAuthStore = create<AuthState>((set) => ({
 	},
 
 	login: async (credentials) => {
+		const deviceLabel = resolveMobileDeviceLabel({
+			os: Platform.OS,
+			modelName: Device.modelName,
+			brand: Device.brand,
+		});
 		const { data } = await api.post('/auth/login', {
 			...credentials,
-			deviceLabel: 'Mobile App',
+			deviceLabel,
 		});
 
 		await SecureStore.setItemAsync('token', data.token);
@@ -121,13 +129,16 @@ export const useAuthStore = create<AuthState>((set) => ({
 		}
 	},
 
-	logout: async () => {
+	logout: async (logoutAll = false) => {
 		try {
 			const refreshToken = await SecureStore.getItemAsync(
 				REFRESH_TOKEN_STORAGE_KEY,
 			);
 			if (refreshToken) {
-				await api.post('/auth/logout', { refreshToken });
+				await api.post('/auth/logout', {
+					refreshToken,
+					...(logoutAll ? { logoutAll: true } : {}),
+				});
 			}
 		} catch {
 			// Best-effort revocation; always clear local credentials.

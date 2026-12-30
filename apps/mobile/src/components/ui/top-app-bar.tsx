@@ -1,13 +1,8 @@
-import { Button } from '@/components/common/button';
-import StyledText from '@/components/common/styled-text';
 import { useThemeColors } from '@/hooks/use-theme';
-import { useAuthStore } from '@/stores/use-auth-store';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { usePathname, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Pressable, View } from 'react-native';
 import Animated, {
 	FadeIn,
 	FadeOut,
@@ -19,10 +14,7 @@ export default function TopAppBar() {
 	const router = useRouter();
 	const pathname = usePathname();
 	const insets = useSafeAreaInsets();
-	const [menuVisible, setMenuVisible] = useState(false);
 	const { colors } = useThemeColors();
-
-	const logout = useAuthStore((state) => state.logout);
 
 	const isTabScreen = [
 		'/',
@@ -41,6 +33,7 @@ export default function TopAppBar() {
 	].includes(pathname);
 	const showBack = !isTabScreen;
 	const showNotifications = pathname !== '/notifications';
+	const showSettings = pathname !== '/settings';
 
 	const showCreate = pathname === '/faults' || pathname === '/services';
 	const createRoute =
@@ -159,115 +152,40 @@ export default function TopAppBar() {
 							</Animated.View>
 						)}
 
-						<Animated.View layout={LinearTransition.duration(200)}>
-							<Pressable
-								onPress={() => {
-									Haptics.impactAsync(
-										Haptics.ImpactFeedbackStyle.Light,
-									);
-									setMenuVisible(true);
-								}}
-								className="size-12 items-center justify-center rounded-full"
-								style={({ pressed }) => [
-									{
-										backgroundColor: pressed
-											? colors.scHover
-											: colors.surfaceContainer,
-									},
-								]}
+						{showSettings && (
+							<Animated.View
+								entering={FadeIn.duration(200)}
+								exiting={FadeOut.duration(200)}
+								layout={LinearTransition.duration(200)}
 							>
-								<Ionicons
-									name="ellipsis-horizontal"
-									size={28}
-									color={colors.onSurface}
-								/>
-							</Pressable>
-						</Animated.View>
+								<Pressable
+									onPress={() => {
+										Haptics.impactAsync(
+											Haptics.ImpactFeedbackStyle.Light,
+										);
+										router.push('/settings');
+									}}
+									accessibilityRole="button"
+									accessibilityLabel="Configuración"
+									className="size-12 items-center justify-center rounded-full"
+									style={({ pressed }) => [
+										{
+											backgroundColor: pressed
+												? colors.scHover
+												: colors.surfaceContainer,
+										},
+									]}
+								>
+									<Ionicons
+										name="settings-outline"
+										size={24}
+										color={colors.onSurface}
+									/>
+								</Pressable>
+							</Animated.View>
+						)}
 					</Animated.View>
 				</View>
-
-				{/* dropdown menu */}
-				{menuVisible && (
-					<Modal
-						transparent
-						visible={menuVisible}
-						animationType="none"
-						onRequestClose={() => setMenuVisible(false)}
-					>
-						<GestureHandlerRootView style={{ flex: 1 }}>
-							<Pressable
-								className="flex-1"
-								onPress={() => {
-									Haptics.impactAsync(
-										Haptics.ImpactFeedbackStyle.Light,
-									);
-									setMenuVisible(false);
-								}}
-							>
-								<View
-									style={{
-										position: 'absolute',
-										top: insets.top + 16,
-										right: 20,
-									}}
-								>
-									<Animated.View
-										entering={FadeIn.duration(150)}
-										exiting={FadeOut.duration(150)}
-										className="bg-surface-container gap-4 rounded-3xl p-4 shadow-lg"
-									>
-										{/* my profile */}
-										<Pressable
-											onPress={() => {
-												Haptics.impactAsync(
-													Haptics.ImpactFeedbackStyle
-														.Light,
-												);
-												setMenuVisible(false);
-												router.push('/my-profile');
-											}}
-											className="flex-row items-center gap-3 py-1"
-											style={({ pressed }) => [
-												{
-													opacity: pressed ? 0.6 : 1,
-												},
-											]}
-										>
-											<Ionicons
-												name="person-circle-outline"
-												size={24}
-												color={colors.onSurface}
-											/>
-											<StyledText variant="bodySemiBold">
-												Mi perfil
-											</StyledText>
-										</Pressable>
-
-										{/* divider */}
-										<View className="divider" />
-
-										{/* logout button */}
-										<Button
-											onPress={() => {
-												Haptics.impactAsync(
-													Haptics.ImpactFeedbackStyle
-														.Light,
-												);
-												setMenuVisible(false);
-												logout();
-											}}
-											variant="danger"
-										>
-											<Button.Text className="text-sm uppercase">
-												Cerrar Sesión
-											</Button.Text>
-										</Button>
-									</Animated.View>
-								</View>
-							</Pressable>
-						</GestureHandlerRootView>
-					</Modal>
-				)}
 			</View>
 		</View>
 	);
