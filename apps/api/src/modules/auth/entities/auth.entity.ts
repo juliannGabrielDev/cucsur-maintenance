@@ -7,4 +7,5 @@ export type AuthResponse = {
 
 export type ApiSuccessResponse = {
 	success: boolean;
+	message?: string;
 };

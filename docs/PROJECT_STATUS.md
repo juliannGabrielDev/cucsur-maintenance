@@ -605,6 +605,32 @@ Verified on Linux:
 - Mobile: `tsc --noEmit` **exit 0** (0 diagnostics); `node --test tests/*.test.mjs` **60/60 passed**.
 - Web: `nuxt build` **exit 0**; Playwright `email-change.spec.ts` **2/2 passed (4.7s)**.
 - Android/iOS device QA and production SMTP relay remain open.
+- PR #78 subsequently merged into `origin/main` at `6755fe4`.
+
+## CUCSUR-AUTH-045 · Password recovery (Slice 1 · API + DB + Mail)
+
+Branch `feat/cucsur-auth-045-password-recovery` from `6755fe4` (PR #78 merged). Added `PasswordResetToken` (`password_reset_tokens`) and `User.tokenVersion` (`apps/api/prisma/schema.prisma` + migration `20261229184500_add_password_reset_tokens`). Added configurable `expiryText` (`formatExpiryEs`) to `buildBrutalistEmailHtml`, plus `sendPasswordResetEmail` and `sendPasswordChangedNotice` in `MailService`. Added `ForgotPasswordDto`, `ResetPasswordDto` (8–72 chars), `POST /auth/forgot-password` (public, rate-limited, non-enumerating, SHA-256 hashed 32-byte `base64url` token, configurable `PASSWORD_RESET_TTL_MINUTES` defaulting to 60 min, invalidates prior unused tokens, swallows mail failures to prevent enumeration), and `POST /auth/reset-password` (public, rate-limited, atomic `updateMany` consume, active-account recheck, bcrypt hash, increments `User.tokenVersion`, invalidates sibling unused tokens, best-effort notice). Embedded `tokenVersion` in `AuthService.login` JWTs and enforced it in `AuthGuard` (`401`) and `NotificationsGateway` (disconnect on mismatch; legacy tokens without `tokenVersion` default to `0`). Added 9 unit tests (`auth.service.spec.ts`, `mail.service.spec.ts`, `notifications.gateway.spec.ts`) and the `CUCSUR-AUTH-045` PostgreSQL E2E scenario in `apps/api/test/pilot.e2e.cjs`.
+
+Verified on Linux:
+- `pnpm --filter reportes-backend exec prisma generate`: **exit 0** (`380ms`).
+- `pnpm --filter reportes-backend test`: **15/15 suites, 157/157 passed (6.4s)**.
+- `pnpm --filter reportes-backend build`: **exit 0**.
+- Disposable `postgres:16-alpine` (22/22 migrations applied) + `pnpm --filter reportes-backend test:e2e`: **19/19 passed (16.2s)** including `CUCSUR-AUTH-045` (non-enumerating responses, SHA-256 storage, prior token invalidation, 8–72 char validation, concurrent `[201, 400]` consume race, replay denial, immediate `401` on pre-reset JWT and old password, login with new password, and password-changed notice).
+- Deployed PostgreSQL migration, live SMTP delivery, and Slice 2 (Web + Mobile UI) remain open.
+
+### CUCSUR-AUTH-045 · Dev migration, `cucsur-security` fixes & Slice 2 (Web + Mobile UI)
+
+Applied migration `20261229184500_add_password_reset_tokens` on local dev DB `reportesdb` (`127.0.0.1:5440`, **22/22 migrations applied, up to date**). Addressed `cucsur-security` findings: fail-closed `tokenVersion` check in `NotificationsGateway.emitToAuthorizedSockets`, UTF-8 72-byte cap and non-whitespace check in `ResetPasswordDto` and web `resetPasswordSchema`, async non-blocking mail dispatch in `AuthService` to close the timing side-channel, path normalization and bounded map pruning in `AuthRateLimitGuard`, `tokenVersion` increment + reset-token invalidation in `UsersService` (`updateProfile`/`update` password changes and `deactivate`), `https://` enforcement when `APP_WEB_URL` is set in production (`validateRuntimeConfig`), post-bcrypt `consumeNow` + `emailVerifiedAt` check + unified `400` copy in `resetPassword`, and `no-referrer` + URL token stripping on web `/auth/reset-password`.
+
+Implemented Slice 2:
+- **Web (`apps/web`, Soft Neo-Brutalist `DESIGN.md` + `CUCSUR-DS-019`):** `forgotPasswordSchema` & `resetPasswordSchema` in `apps/web/app/schemas/auth.zod.ts`; whitelisted `/auth/forgot-password` and `/auth/reset-password` in `auth.global.ts`; added `"¿Olvidaste tu contraseña?"` link in `login.vue`; created `forgot-password.vue` and `reset-password.vue`; added `apps/web/tests/e2e/password-recovery.spec.ts`.
+- **Mobile (`apps/mobile`):** `forgotPasswordSchema` in `apps/mobile/src/schemas/auth.zod.ts`; registered `forgot-password` in unauthenticated `Stack.Protected` in `_layout.tsx`; added `"¿Olvidaste tu contraseña?"` link in `auth.tsx`; created `apps/mobile/src/app/forgot-password.tsx`; added `apps/mobile/tests/password-recovery.test.mjs`.
+
+Verified on Linux:
+- API: Jest **15/15 suites, 160/160 passed**; `nest build` **exit 0**; disposable `postgres:16-alpine` (22/22 migrations) E2E **19/19 passed (12.3s)**.
+- Mobile: `tsc --noEmit` **exit 0** (0 diagnostics); `node --test tests/*.test.mjs` **61/61 passed**.
+- Web: `nuxt build` **exit 0**; Playwright (`password-recovery`, `auth-login`, `auth-smoke`, `--workers=1`) **14/14 passed (18.0s)**.
+- Mobile verified manually by maintainer. Live SMTP/Resend relay and deferred security hardening notes (`CUCSUR-AUTH-045.md`) remain open.
 
 ## Release blockers
 

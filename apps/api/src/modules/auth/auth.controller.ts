@@ -5,6 +5,8 @@ import { RegisterDto } from './dto/register.dto';
 import { ValidateCodeDto } from './dto/validate-code.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ConfirmEmailChangeDto } from '@/modules/users/dto/confirm-email-change.dto';
 import { UsersService } from '@/modules/users/users.service';
 import { AuthRateLimitGuard } from '@/common/guards/auth-rate-limit.guard';
@@ -50,6 +52,22 @@ export class AuthController {
 		@Body() dto: ResendVerificationDto,
 	): Promise<ApiSuccessResponse> {
 		return this.authService.resendVerification(dto.email);
+	}
+
+	@Post('forgot-password')
+	@UseGuards(AuthRateLimitGuard)
+	async forgotPassword(
+		@Body() dto: ForgotPasswordDto,
+	): Promise<ApiSuccessResponse> {
+		return this.authService.forgotPassword(dto.email);
+	}
+
+	@Post('reset-password')
+	@UseGuards(AuthRateLimitGuard)
+	async resetPassword(
+		@Body() dto: ResetPasswordDto,
+	): Promise<ApiSuccessResponse> {
+		return this.authService.resetPassword(dto.token, dto.newPassword);
 	}
 
 	@Post('validate-code')

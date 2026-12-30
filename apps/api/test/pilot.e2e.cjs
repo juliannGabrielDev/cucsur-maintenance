@@ -71,6 +71,31 @@ function startLocalSmtpSink() {
 					assert.ok(match, `Expected token link in email for ${email}`);
 					return decodeURIComponent(match[1]);
 				},
+				async waitForMessage(predicate, timeoutMs = 2000) {
+					const deadline = Date.now() + timeoutMs;
+					while (Date.now() < deadline) {
+						const found = [...messages].reverse().find(predicate);
+						if (found) return found;
+						await new Promise((r) => setTimeout(r, 20));
+					}
+					return undefined;
+				},
+				async waitForTokenFor(email, afterIndex = 0, timeoutMs = 2000) {
+					const normalized = email.toLowerCase();
+					const deadline = Date.now() + timeoutMs;
+					while (Date.now() < deadline) {
+						const slice = messages.slice(afterIndex);
+						const msg = [...slice]
+							.reverse()
+							.find((m) => m.to.toLowerCase() === normalized);
+						if (msg) {
+							const match = msg.data.match(/token=([A-Za-z0-9_%-]+)/);
+							if (match) return decodeURIComponent(match[1]);
+						}
+						await new Promise((r) => setTimeout(r, 20));
+					}
+					assert.fail(`Timed out waiting for token email to ${email}`);
+				},
 				close: () => new Promise((r) => server.close(r)),
 			});
 		});
@@ -1898,6 +1923,184 @@ test('campus pilot', async (t) => {
 				),
 				'Expected completion notice at previous address',
 			);
+		},
+	);
+
+	await t.test(
+		'CUCSUR-AUTH-045: password recovery is non-enumerating, hashes tokens, prevents replay, validates length, and revokes old JWTs',
+		async () => {
+			const { createHash } = require('node:crypto');
+			const suffix = randomUUID().slice(0, 8);
+			const activeEmail = `auth045-active-${suffix}@cucsur.udg.mx`;
+			const unverifiedEmail = `auth045-unverified-${suffix}@cucsur.udg.mx`;
+			const inactiveEmail = `auth045-inactive-${suffix}@cucsur.udg.mx`;
+			const unknownEmail = `auth045-missing-${suffix}@cucsur.udg.mx`;
+			const newPassword = `Recovered-${suffix}!`;
+
+			const user = await db.user.create({
+				data: {
+					name: 'AUTH045 User',
+					email: activeEmail,
+					password,
+					role: 'MEMBER',
+					emailVerifiedAt: new Date(),
+				},
+			});
+			await db.user.create({
+				data: {
+					name: 'AUTH045 Unverified',
+					email: unverifiedEmail,
+					password,
+					role: 'MEMBER',
+					emailVerifiedAt: null,
+				},
+			});
+			await db.user.create({
+				data: {
+					name: 'AUTH045 Inactive',
+					email: inactiveEmail,
+					password,
+					role: 'MEMBER',
+					isActive: false,
+					emailVerifiedAt: new Date(),
+				},
+			});
+
+			const initialLogin = await api
+				.post('/api/auth/login')
+				.send({ email: activeEmail, password: member.password })
+				.expect(201);
+			const oldJwt = initialLogin.body.token;
+			assert.equal(initialLogin.body.user.tokenVersion, undefined);
+
+			await api
+				.get('/api/users/me')
+				.auth(oldJwt, { type: 'bearer' })
+				.expect(200);
+
+			// Non-enumerating responses for unknown, unverified, and inactive emails
+			const msgBefore = smtp.messages.length;
+			let expectedMsg;
+			for (const email of [unknownEmail, unverifiedEmail, inactiveEmail]) {
+				const res = await api
+					.post('/api/auth/forgot-password')
+					.send({ email })
+					.expect(201);
+				assert.equal(res.body.success, true);
+				if (!expectedMsg) expectedMsg = res.body.message;
+				else assert.equal(res.body.message, expectedMsg);
+			}
+			assert.equal(smtp.messages.length, msgBefore);
+
+			// Request 1 sends email asynchronously and stores only SHA-256 hash
+			const beforeReq1 = smtp.messages.length;
+			const req1 = await api
+				.post('/api/auth/forgot-password')
+				.send({ email: activeEmail })
+				.expect(201);
+			assert.deepEqual(req1.body, { success: true, message: expectedMsg });
+			const firstToken = await smtp.waitForTokenFor(activeEmail, beforeReq1);
+			const firstHash = createHash('sha256')
+				.update(firstToken)
+				.digest('hex');
+			const firstRow = await db.passwordResetToken.findUniqueOrThrow({
+				where: { tokenHash: firstHash },
+			});
+			assert.equal(firstRow.userId, user.id);
+			assert.equal(firstRow.usedAt, null);
+
+			// Request 2 invalidates first token
+			const beforeReq2 = smtp.messages.length;
+			await api
+				.post('/api/auth/forgot-password')
+				.send({ email: activeEmail })
+				.expect(201);
+			const secondToken = await smtp.waitForTokenFor(activeEmail, beforeReq2);
+			assert.notEqual(secondToken, firstToken);
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: firstToken, newPassword })
+				.expect(400);
+
+			// Expired token is rejected
+			const expiredRaw = `expired-${suffix}`;
+			await db.passwordResetToken.create({
+				data: {
+					userId: user.id,
+					tokenHash: createHash('sha256').update(expiredRaw).digest('hex'),
+					expiresAt: new Date(Date.now() - 60_000),
+				},
+			});
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: expiredRaw, newPassword })
+				.expect(400);
+
+			// Password length validation (min 8, max 72 UTF-8 bytes, non-whitespace)
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: secondToken, newPassword: 'short' })
+				.expect(400);
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: secondToken, newPassword: '        ' })
+				.expect(400);
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: secondToken, newPassword: 'a'.repeat(73) })
+				.expect(400);
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: secondToken, newPassword: 'ñ'.repeat(37) })
+				.expect(400);
+
+			// Concurrent reset yields exactly one 201 and one 400
+			const [raceA, raceB] = await Promise.all([
+				api
+					.post('/api/auth/reset-password')
+					.send({ token: secondToken, newPassword }),
+				api
+					.post('/api/auth/reset-password')
+					.send({ token: secondToken, newPassword }),
+			]);
+			assert.deepEqual(
+				[raceA.status, raceB.status].sort((a, b) => a - b),
+				[201, 400],
+			);
+
+			// Replay rejected
+			await api
+				.post('/api/auth/reset-password')
+				.send({ token: secondToken, newPassword })
+				.expect(400);
+
+			// Old JWT and old password are rejected immediately
+			await api
+				.get('/api/users/me')
+				.auth(oldJwt, { type: 'bearer' })
+				.expect(401);
+			await api
+				.post('/api/auth/login')
+				.send({ email: activeEmail, password: member.password })
+				.expect(401);
+
+			// New password works and issues a valid JWT with incremented tokenVersion
+			const newLogin = await api
+				.post('/api/auth/login')
+				.send({ email: activeEmail, password: newPassword })
+				.expect(201);
+			await api
+				.get('/api/users/me')
+				.auth(newLogin.body.token, { type: 'bearer' })
+				.expect(200);
+
+			// Notice sent asynchronously to user's email
+			const noticeMsg = await smtp.waitForMessage(
+				(m) =>
+					m.to.toLowerCase() === activeEmail.toLowerCase() &&
+					/actualizada/i.test(m.data),
+			);
+			assert.ok(noticeMsg, 'Expected password changed notice email');
 		},
 	);
 });

@@ -1,5 +1,6 @@
 import {
 	Injectable,
+	Logger,
 	UnauthorizedException,
 	BadRequestException,
 	NotFoundException,
@@ -18,6 +19,9 @@ import { MailService } from '../mail/mail.service';
 import { resolveJwtSecret } from '@/common/config/runtime-config';
 
 const DEFAULT_EMAIL_VERIFICATION_TTL_HOURS = 24;
+const DEFAULT_PASSWORD_RESET_TTL_MINUTES = 60;
+const FORGOT_PASSWORD_GENERIC_MESSAGE =
+	'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.';
 
 function hashToken(token: string): string {
 	return createHash('sha256').update(token).digest('hex');
@@ -25,6 +29,11 @@ function hashToken(token: string): string {
 
 function generateVerificationToken(): { token: string; tokenHash: string } {
 	const token = randomBytes(32).toString('hex');
+	return { token, tokenHash: hashToken(token) };
+}
+
+function generatePasswordResetToken(): { token: string; tokenHash: string } {
+	const token = randomBytes(32).toString('base64url');
 	return { token, tokenHash: hashToken(token) };
 }
 
@@ -40,8 +49,19 @@ function getVerificationExpiry(now = new Date()): Date {
 	return new Date(now.getTime() + hours * 60 * 60 * 1000);
 }
 
+function getPasswordResetTtlMinutes(): number {
+	const rawMinutes = Number(
+		process.env.PASSWORD_RESET_TTL_MINUTES ||
+			DEFAULT_PASSWORD_RESET_TTL_MINUTES,
+	);
+	return Number.isFinite(rawMinutes) && rawMinutes > 0
+		? Math.floor(rawMinutes)
+		: DEFAULT_PASSWORD_RESET_TTL_MINUTES;
+}
+
 @Injectable()
 export class AuthService {
+	private readonly logger = new Logger(AuthService.name);
 	private readonly secret: Uint8Array;
 
 	constructor(
@@ -79,6 +99,7 @@ export class AuthService {
 				},
 				createdAt: true,
 				password: true,
+				tokenVersion: true,
 			},
 		});
 
@@ -111,7 +132,11 @@ export class AuthService {
 			);
 		}
 
-		const { password, ...userWithoutPassword } = user;
+		const {
+			password,
+			tokenVersion,
+			...userWithoutPassword
+		} = user;
 
 		const token = await new SignJWT({
 			id: user.id,
@@ -119,6 +144,7 @@ export class AuthService {
 			role: user.role,
 			departmentId: user.department?.id ?? null,
 			fullName: user.name,
+			tokenVersion: tokenVersion ?? 0,
 		})
 			.setProtectedHeader({ alg: 'HS256' })
 			.setIssuedAt()
@@ -444,6 +470,162 @@ export class AuthService {
 
 		await this.mailService.sendVerificationEmail(user.email, token);
 		return { success: true };
+	}
+
+	async forgotPassword(email: string): Promise<ApiSuccessResponse> {
+		const normalizedEmail = email.trim().toLowerCase();
+		const genericResponse: ApiSuccessResponse = {
+			success: true,
+			message: FORGOT_PASSWORD_GENERIC_MESSAGE,
+		};
+
+		const user = await this.prisma.user.findUnique({
+			where: { email: normalizedEmail },
+			select: {
+				id: true,
+				email: true,
+				isActive: true,
+				emailVerifiedAt: true,
+			},
+		});
+
+		if (!user || !user.isActive || !user.emailVerifiedAt) {
+			return genericResponse;
+		}
+
+		const now = new Date();
+		const ttlMinutes = getPasswordResetTtlMinutes();
+		const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000);
+		const { token, tokenHash } = generatePasswordResetToken();
+
+		await this.prisma.$transaction(async (tx) => {
+			await tx.passwordResetToken.updateMany({
+				where: { userId: user.id, usedAt: null },
+				data: { usedAt: now },
+			});
+
+			await tx.passwordResetToken.create({
+				data: {
+					userId: user.id,
+					tokenHash,
+					expiresAt,
+				},
+			});
+		});
+
+		// Dispatch asynchronously so response latency does not leak account existence.
+		void Promise.resolve(
+			this.mailService.sendPasswordResetEmail(
+				user.email,
+				token,
+				ttlMinutes,
+			),
+		).catch((err) => {
+			this.logger.warn(
+				`Failed to send password reset email for user ${user.id}: ${String(err)}`,
+			);
+		});
+
+		return genericResponse;
+	}
+
+	async resetPassword(
+		rawToken: string,
+		newPassword: string,
+	): Promise<ApiSuccessResponse> {
+		const tokenHash = hashToken(rawToken.trim());
+		const preCheckNow = new Date();
+		const invalidResetMessage =
+			'El enlace de recuperación no es válido o ha expirado.';
+
+		const existingRecord = await this.prisma.passwordResetToken.findUnique({
+			where: { tokenHash },
+			include: {
+				user: {
+					select: {
+						id: true,
+						email: true,
+						isActive: true,
+						emailVerifiedAt: true,
+					},
+				},
+			},
+		});
+
+		if (
+			!existingRecord ||
+			existingRecord.usedAt ||
+			preCheckNow >= existingRecord.expiresAt ||
+			!existingRecord.user.isActive ||
+			!existingRecord.user.emailVerifiedAt
+		) {
+			throw new BadRequestException(invalidResetMessage);
+		}
+
+		const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+		const { email, userId } = await this.prisma.$transaction(async (tx) => {
+			// Re-capture time after bcrypt hashing so a token expiring mid-hash is rejected.
+			const consumeNow = new Date();
+			const consumed = await tx.passwordResetToken.updateMany({
+				where: {
+					id: existingRecord.id,
+					usedAt: null,
+					expiresAt: { gt: consumeNow },
+				},
+				data: { usedAt: consumeNow },
+			});
+
+			if (consumed.count !== 1) {
+				throw new BadRequestException(invalidResetMessage);
+			}
+
+			const currentUser = await tx.user.findUnique({
+				where: { id: existingRecord.userId },
+				select: {
+					id: true,
+					email: true,
+					isActive: true,
+					emailVerifiedAt: true,
+				},
+			});
+
+			if (
+				!currentUser ||
+				!currentUser.isActive ||
+				!currentUser.emailVerifiedAt
+			) {
+				throw new BadRequestException(invalidResetMessage);
+			}
+
+			await tx.user.update({
+				where: { id: currentUser.id },
+				data: {
+					password: hashedPassword,
+					tokenVersion: { increment: 1 },
+				},
+			});
+
+			await tx.passwordResetToken.updateMany({
+				where: { userId: currentUser.id, usedAt: null },
+				data: { usedAt: consumeNow },
+			});
+
+			return { userId: currentUser.id, email: currentUser.email };
+		});
+
+		void Promise.resolve(
+			this.mailService.sendPasswordChangedNotice(email),
+		).catch((err) => {
+			this.logger.warn(
+				`Failed to send password changed notice for user ${userId}: ${String(err)}`,
+			);
+		});
+
+		return {
+			success: true,
+			message: 'Tu contraseña ha sido actualizada correctamente.',
+		};
 	}
 
 	async validateAccessCode(code: string) {

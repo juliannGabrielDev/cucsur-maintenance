@@ -328,6 +328,18 @@ export default function AuthScreen() {
 							</Button.Text>
 						</Button>
 
+						<Link href="./forgot-password" asChild>
+							<Pressable
+								style={{
+									minHeight: 44,
+									justifyContent: 'center',
+								}}
+							>
+								<ActionText>
+									¿Olvidaste tu contraseña?
+								</ActionText>
+							</Pressable>
+						</Link>
 						<Link href="./register" asChild>
 							<Pressable
 								style={{

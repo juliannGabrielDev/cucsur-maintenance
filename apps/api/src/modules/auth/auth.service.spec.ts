@@ -26,6 +26,10 @@ describe('AuthService (CUCSUR-AUTH-009 email verification)', () => {
 				create: jest.fn(),
 				updateMany: jest.fn(),
 			},
+			passwordResetToken: {
+				create: jest.fn(),
+				updateMany: jest.fn(),
+			},
 			accessCode: {
 				findUnique: jest.fn(),
 				updateMany: jest.fn(),
@@ -41,6 +45,9 @@ describe('AuthService (CUCSUR-AUTH-009 email verification)', () => {
 			user: {
 				findUnique: jest.fn(),
 			},
+			passwordResetToken: {
+				findUnique: jest.fn(),
+			},
 			department: {
 				findUnique: jest.fn(),
 			},
@@ -51,6 +58,8 @@ describe('AuthService (CUCSUR-AUTH-009 email verification)', () => {
 
 		const mailService = {
 			sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+			sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+			sendPasswordChangedNotice: jest.fn().mockResolvedValue(undefined),
 		} as unknown as MailService;
 
 		const service = new AuthService(prisma, mailService);
@@ -211,5 +220,282 @@ describe('AuthService (CUCSUR-AUTH-009 email verification)', () => {
 		const result = await service.resendVerification('missing@cucsur.udg.mx');
 		expect(result).toEqual({ success: true });
 		expect(mailService.sendVerificationEmail).not.toHaveBeenCalled();
+	});
+});
+
+describe('AuthService (CUCSUR-AUTH-045 password recovery)', () => {
+	const createHarness = () => {
+		const tx = {
+			user: {
+				findUnique: jest.fn(),
+				update: jest.fn(),
+			},
+			passwordResetToken: {
+				create: jest.fn(),
+				updateMany: jest.fn(),
+			},
+		};
+
+		const prisma = {
+			user: {
+				findUnique: jest.fn(),
+			},
+			passwordResetToken: {
+				findUnique: jest.fn(),
+			},
+			$transaction: jest.fn((cb: (client: typeof tx) => unknown) =>
+				cb(tx),
+			),
+		} as unknown as PrismaService;
+
+		const mailService = {
+			sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+			sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+			sendPasswordChangedNotice: jest.fn().mockResolvedValue(undefined),
+		} as unknown as MailService;
+
+		const service = new AuthService(prisma, mailService);
+		return { service, prisma, tx, mailService };
+	};
+
+	const genericMessage =
+		'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.';
+
+	it('returns identical generic success without issuing tokens for unknown, unverified, or inactive accounts', async () => {
+		const { service, prisma, tx, mailService } = createHarness();
+
+		(prisma.user.findUnique as jest.Mock)
+			.mockResolvedValueOnce(null)
+			.mockResolvedValueOnce({
+				id: 'u-unverified',
+				email: 'unverified@cucsur.udg.mx',
+				isActive: true,
+				emailVerifiedAt: null,
+			})
+			.mockResolvedValueOnce({
+				id: 'u-inactive',
+				email: 'inactive@cucsur.udg.mx',
+				isActive: false,
+				emailVerifiedAt: new Date(),
+			});
+
+		for (const email of [
+			'missing@cucsur.udg.mx',
+			'unverified@cucsur.udg.mx',
+			'inactive@cucsur.udg.mx',
+		]) {
+			await expect(service.forgotPassword(email)).resolves.toEqual({
+				success: true,
+				message: genericMessage,
+			});
+		}
+
+		expect(tx.passwordResetToken.create).not.toHaveBeenCalled();
+		expect(mailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+	});
+
+	it('invalidates prior unused tokens, stores SHA-256 hash only, and sends reset email', async () => {
+		const { service, prisma, tx, mailService } = createHarness();
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u-active',
+			email: 'docente@academicos.udg.mx',
+			isActive: true,
+			emailVerifiedAt: new Date(),
+		});
+		tx.passwordResetToken.updateMany.mockResolvedValue({ count: 1 });
+		tx.passwordResetToken.create.mockResolvedValue({ id: 'prt-1' });
+
+		const result = await service.forgotPassword(
+			' Docente@ACADEMICOS.udg.mx ',
+		);
+
+		expect(result).toEqual({ success: true, message: genericMessage });
+		expect(tx.passwordResetToken.updateMany).toHaveBeenCalledWith({
+			where: { userId: 'u-active', usedAt: null },
+			data: { usedAt: expect.any(Date) },
+		});
+		expect(mailService.sendPasswordResetEmail).toHaveBeenCalledTimes(1);
+		const [sentTo, rawToken, ttlMinutes] = (
+			mailService.sendPasswordResetEmail as jest.Mock
+		).mock.calls[0] as [string, string, number];
+		expect(sentTo).toBe('docente@academicos.udg.mx');
+		expect(ttlMinutes).toBe(60);
+
+		const expectedHash = createHash('sha256')
+			.update(rawToken)
+			.digest('hex');
+		expect(tx.passwordResetToken.create).toHaveBeenCalledWith({
+			data: expect.objectContaining({
+				userId: 'u-active',
+				tokenHash: expectedHash,
+				expiresAt: expect.any(Date),
+			}),
+		});
+		expect(expectedHash).not.toBe(rawToken);
+	});
+
+	it('keeps forgotPassword non-enumerating when mail delivery fails', async () => {
+		const { service, prisma, tx, mailService } = createHarness();
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u-mail-fail',
+			email: 'user@cucsur.udg.mx',
+			isActive: true,
+			emailVerifiedAt: new Date(),
+		});
+		tx.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
+		tx.passwordResetToken.create.mockResolvedValue({ id: 'prt-2' });
+		(mailService.sendPasswordResetEmail as jest.Mock).mockRejectedValue(
+			new Error('SMTP unreachable'),
+		);
+
+		await expect(
+			service.forgotPassword('user@cucsur.udg.mx'),
+		).resolves.toEqual({
+			success: true,
+			message: genericMessage,
+		});
+	});
+
+	it('rejects invalid, used, expired, inactive-user, and unverified-user reset tokens', async () => {
+		const { service, prisma, tx } = createHarness();
+
+		(prisma.passwordResetToken.findUnique as jest.Mock)
+			.mockResolvedValueOnce(null)
+			.mockResolvedValueOnce({
+				id: 'prt-used',
+				userId: 'u1',
+				usedAt: new Date(),
+				expiresAt: new Date(Date.now() + 60_000),
+				user: {
+					id: 'u1',
+					email: 'u1@cucsur.udg.mx',
+					isActive: true,
+					emailVerifiedAt: new Date(),
+				},
+			})
+			.mockResolvedValueOnce({
+				id: 'prt-exp',
+				userId: 'u1',
+				usedAt: null,
+				expiresAt: new Date(Date.now() - 1_000),
+				user: {
+					id: 'u1',
+					email: 'u1@cucsur.udg.mx',
+					isActive: true,
+					emailVerifiedAt: new Date(),
+				},
+			})
+			.mockResolvedValueOnce({
+				id: 'prt-inactive',
+				userId: 'u1',
+				usedAt: null,
+				expiresAt: new Date(Date.now() + 60_000),
+				user: {
+					id: 'u1',
+					email: 'u1@cucsur.udg.mx',
+					isActive: false,
+					emailVerifiedAt: new Date(),
+				},
+			})
+			.mockResolvedValueOnce({
+				id: 'prt-unverified',
+				userId: 'u1',
+				usedAt: null,
+				expiresAt: new Date(Date.now() + 60_000),
+				user: {
+					id: 'u1',
+					email: 'u1@cucsur.udg.mx',
+					isActive: true,
+					emailVerifiedAt: null,
+				},
+			});
+
+		for (const token of [
+			'missing',
+			'used',
+			'expired',
+			'inactive',
+			'unverified',
+		]) {
+			await expect(
+				service.resetPassword(token, 'NewPass123!'),
+			).rejects.toBeInstanceOf(BadRequestException);
+		}
+		expect(tx.user.update).not.toHaveBeenCalled();
+	});
+
+	it('rejects concurrent resetPassword replay when atomic consume returns 0', async () => {
+		const { service, prisma, tx } = createHarness();
+		(prisma.passwordResetToken.findUnique as jest.Mock).mockResolvedValue({
+			id: 'prt-race',
+			userId: 'u1',
+			usedAt: null,
+			expiresAt: new Date(Date.now() + 60_000),
+			user: {
+				id: 'u1',
+				email: 'u1@cucsur.udg.mx',
+				isActive: true,
+				emailVerifiedAt: new Date(),
+			},
+		});
+		tx.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
+
+		await expect(
+			service.resetPassword('race-token', 'NewPass123!'),
+		).rejects.toBeInstanceOf(BadRequestException);
+		expect(tx.user.update).not.toHaveBeenCalled();
+	});
+
+	it('resets password atomically, increments tokenVersion, revokes sibling tokens, and sends best-effort notice', async () => {
+		const { service, prisma, tx, mailService } = createHarness();
+		(prisma.passwordResetToken.findUnique as jest.Mock).mockResolvedValue({
+			id: 'prt-ok',
+			userId: 'u-ok',
+			usedAt: null,
+			expiresAt: new Date(Date.now() + 60_000),
+			user: {
+				id: 'u-ok',
+				email: 'ok@cucsur.udg.mx',
+				isActive: true,
+				emailVerifiedAt: new Date(),
+			},
+		});
+		tx.passwordResetToken.updateMany
+			.mockResolvedValueOnce({ count: 1 })
+			.mockResolvedValueOnce({ count: 0 });
+		tx.user.findUnique.mockResolvedValue({
+			id: 'u-ok',
+			email: 'ok@cucsur.udg.mx',
+			isActive: true,
+			emailVerifiedAt: new Date(),
+		});
+		tx.user.update.mockResolvedValue({ id: 'u-ok' });
+		(mailService.sendPasswordChangedNotice as jest.Mock).mockRejectedValue(
+			new Error('notice smtp down'),
+		);
+
+		const result = await service.resetPassword('valid-token', 'NewPass123!');
+
+		expect(result).toEqual({
+			success: true,
+			message: 'Tu contraseña ha sido actualizada correctamente.',
+		});
+		expect(tx.user.update).toHaveBeenCalledTimes(1);
+		const updateCall = tx.user.update.mock.calls[0][0] as {
+			where: { id: string };
+			data: { password: string; tokenVersion: { increment: number } };
+		};
+		expect(updateCall.where).toEqual({ id: 'u-ok' });
+		expect(updateCall.data.tokenVersion).toEqual({ increment: 1 });
+		expect(
+			await bcrypt.compare('NewPass123!', updateCall.data.password),
+		).toBe(true);
+		expect(tx.passwordResetToken.updateMany).toHaveBeenNthCalledWith(2, {
+			where: { userId: 'u-ok', usedAt: null },
+			data: { usedAt: expect.any(Date) },
+		});
+		expect(mailService.sendPasswordChangedNotice).toHaveBeenCalledWith(
+			'ok@cucsur.udg.mx',
+		);
 	});
 });

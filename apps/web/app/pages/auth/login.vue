@@ -230,7 +230,7 @@
 						</Transition>
 					</div>
 
-					<div class="mb-6 flex items-center">
+					<div class="mb-6 flex flex-wrap items-center justify-between gap-2">
 						<label
 							for="remember-me"
 							class="flex cursor-pointer items-center gap-2 select-none"
@@ -256,6 +256,12 @@
 								>Recordar mi correo</span
 							>
 						</label>
+						<NuxtLink
+							to="/auth/forgot-password"
+							class="inline-flex min-h-11 items-center text-sm font-semibold text-on-surface-variant underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+						>
+							¿Olvidaste tu contraseña?
+						</NuxtLink>
 					</div>
 
 					<Transition

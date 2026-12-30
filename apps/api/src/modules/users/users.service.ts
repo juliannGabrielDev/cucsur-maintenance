@@ -334,6 +334,7 @@ export class UsersService {
 		}
 		if (dto.password) {
 			updateData.password = await bcrypt.hash(dto.password, 10);
+			updateData.tokenVersion = { increment: 1 };
 		}
 
 		let rawEmailChangeToken: string | null = null;
@@ -362,6 +363,13 @@ export class UsersService {
 		const expiresAt = new Date(now.getTime() + EMAIL_CHANGE_TOKEN_TTL_MS);
 
 		const updatedUser = await this.prisma.$transaction(async (tx) => {
+			if (dto.password) {
+				await tx.passwordResetToken.updateMany({
+					where: { userId, usedAt: null },
+					data: { usedAt: now },
+				});
+			}
+
 			if (rawEmailChangeToken && requestedNewEmail) {
 				await tx.emailChangeToken.updateMany({
 					where: { userId, usedAt: null },
@@ -610,14 +618,28 @@ export class UsersService {
 			}
 		}
 
+		const isPasswordUpdated = Boolean(updateData.password);
+		const prismaUpdateData: Prisma.UserUpdateInput = { ...updateData };
 		if (updateData.password) {
-			updateData.password = await bcrypt.hash(updateData.password, 10);
+			prismaUpdateData.password = await bcrypt.hash(
+				updateData.password,
+				10,
+			);
+			prismaUpdateData.tokenVersion = { increment: 1 };
 		}
 
 		try {
-			await this.prisma.user.update({
-				where: { id },
-				data: updateData,
+			await this.prisma.$transaction(async (tx) => {
+				if (isPasswordUpdated) {
+					await tx.passwordResetToken.updateMany({
+						where: { userId: id, usedAt: null },
+						data: { usedAt: new Date() },
+					});
+				}
+				await tx.user.update({
+					where: { id },
+					data: prismaUpdateData,
+				});
 			});
 			return { success: true };
 		} catch (error: any) {
@@ -806,10 +828,19 @@ export class UsersService {
 			);
 		}
 
-		return await this.prisma.user.update({
-			where: { id },
-			data: { isActive: false },
-			select: { id: true, name: true, isActive: true },
+		return await this.prisma.$transaction(async (tx) => {
+			await tx.passwordResetToken.updateMany({
+				where: { userId: id, usedAt: null },
+				data: { usedAt: new Date() },
+			});
+			return tx.user.update({
+				where: { id },
+				data: {
+					isActive: false,
+					tokenVersion: { increment: 1 },
+				},
+				select: { id: true, name: true, isActive: true },
+			});
 		});
 	}
 

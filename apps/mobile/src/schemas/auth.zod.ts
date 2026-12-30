@@ -36,3 +36,14 @@ export const credentialsSchema = z
 		path: ['confirmPassword'],
 		message: 'Las contraseñas no coinciden.',
 	});
+
+export const forgotPasswordSchema = z.object({
+	email: z
+		.string()
+		.trim()
+		.min(1, 'El correo electrónico es obligatorio.')
+		.toLowerCase()
+		.pipe(z.email('Ingresa un correo electrónico válido.')),
+});
+
+export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;

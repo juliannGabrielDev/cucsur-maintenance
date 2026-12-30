@@ -303,4 +303,75 @@ describe('MailService', () => {
 			}),
 		).rejects.toThrow(/RESEND_API_KEY/);
 	});
+
+	it('renders Spanish Neo-Brutalist password reset email with dynamic expiry and encoded token', async () => {
+		process.env.MAIL_PROVIDER = 'resend';
+		process.env.RESEND_API_KEY = 're_test_key';
+		process.env.APP_WEB_URL = 'https://mantenimiento.cucsur.udg.mx/';
+
+		const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+			ok: true,
+			status: 200,
+			statusText: 'OK',
+			text: async () => '{"id":"msg_reset"}',
+		} as Response);
+
+		await service.sendPasswordResetEmail(
+			'user@cucsur.udg.mx',
+			'rst+1/2',
+			60,
+		);
+
+		let body = JSON.parse(
+			String((fetchSpy.mock.calls[0][1] as RequestInit).body),
+		) as { subject: string; text: string; html: string };
+		expect(body.subject).toBe('Restablece tu contraseña - CUCSur');
+		expect(body.text).toContain(
+			'https://mantenimiento.cucsur.udg.mx/auth/reset-password?token=rst%2B1%2F2',
+		);
+		expect(body.text).toContain('1 hora');
+		expect(body.html).toContain('Restablecer contraseña');
+		expect(body.html).toContain('<strong>1 hora</strong>');
+		expect(body.html).toContain(
+			'href="https://mantenimiento.cucsur.udg.mx/auth/reset-password?token=rst%2B1%2F2"',
+		);
+		expect(body.html).toContain(
+			'https://mantenimiento.cucsur.udg.mx/mail-logo.png',
+		);
+
+		await service.sendPasswordResetEmail(
+			'user@cucsur.udg.mx',
+			'tok-30',
+			30,
+		);
+		body = JSON.parse(
+			String((fetchSpy.mock.calls[1][1] as RequestInit).body),
+		) as { subject: string; text: string; html: string };
+		expect(body.text).toContain('30 minutos');
+		expect(body.html).toContain('<strong>30 minutos</strong>');
+	});
+
+	it('renders Spanish Neo-Brutalist password changed security notice', async () => {
+		process.env.MAIL_PROVIDER = 'resend';
+		process.env.RESEND_API_KEY = 're_test_key';
+		process.env.APP_WEB_URL = 'https://mantenimiento.cucsur.udg.mx';
+
+		const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+			ok: true,
+			status: 200,
+			statusText: 'OK',
+			text: async () => '{"id":"msg_notice"}',
+		} as Response);
+
+		await service.sendPasswordChangedNotice('user@cucsur.udg.mx');
+
+		const body = JSON.parse(
+			String((fetchSpy.mock.calls[0][1] as RequestInit).body),
+		) as { to: string[]; subject: string; text: string; html: string };
+		expect(body.to).toEqual(['user@cucsur.udg.mx']);
+		expect(body.subject).toBe('Tu contraseña fue actualizada - CUCSur');
+		expect(body.text).toContain('fueron cerradas');
+		expect(body.html).toContain('Tu contraseña fue actualizada');
+		expect(body.html).toContain('contacta al administrador');
+	});
 });

@@ -68,6 +68,7 @@ model User {
   isActive        Boolean   @default(true)
   emailVerifiedAt DateTime?
   pendingEmail    String?
+  tokenVersion    Int       @default(0)
   avatar          Json?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -96,6 +97,7 @@ model User {
   pushSubscriptions       PushSubscription[]
   emailVerificationTokens EmailVerificationToken[]
   emailChangeTokens       EmailChangeToken[]
+  passwordResetTokens     PasswordResetToken[]
 
   accessCodeId String?
   accessCode   AccessCode? @relation("UserAccessCode", fields: [accessCodeId], references: [id])
@@ -129,6 +131,19 @@ model EmailChangeToken {
 
   @@index([userId])
   @@map("email_change_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 model Department {
