@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — API (`cucsur-api`), Database (`cucsur-database`), Web (`cucsur-web`), Mobile (`cucsur-mobile`); security review (`cucsur-security`).
-- Live status — [Pilot queue](README.md) (`Active` — Slice 1 merged in PR #81 at `837b915`; Slice 2 API `HttpOnly` cookie + Web single-flight refresh implemented locally on `feat/cucsur-auth-047-web-refresh`; Slice 3 Mobile pending).
+- Live status — [Pilot queue](README.md) (`Review` — Slice 1 merged in PR #81 at `837b915`; Slice 2 merged in PR #82 at `23ef381`; Slice 3 Mobile implemented locally on `feat/cucsur-auth-047-mobile-refresh`; Android/iOS device QA pending).
 - Priority and reason — Security & UX foundation for `CUCSUR-MOB-046` (biometric unlock). Replaces the 7-day JWT access token with a 15-minute access token plus rotated, revocable 30–90 day refresh tokens stored per device, allowing users to stay signed in via fingerprint/Face ID without weekly password prompts.
 
 ## Current behavior
@@ -55,14 +55,15 @@ At `63adb3d` (`main`):
 - [x] Replaying a previously rotated refresh token revokes the entire `familyId` and returns `401`.
 - [x] Concurrent refresh calls with the same token produce exactly one `201` and one `401`.
 - [x] Password reset/change and user deactivation revoke all refresh tokens for that user.
-- [ ] Web and Mobile replay concurrent `401` requests using a single refresh flight and log out cleanly if refresh fails.
+- [x] Web and Mobile replay concurrent `401` requests using a single refresh flight and log out cleanly if refresh fails.
 
 ## Verification evidence
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
 | Slice 1 · API + DB | `feat/cucsur-auth-047-refresh-tokens` | `pnpm --filter reportes-backend exec prisma generate`; `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `pnpm --filter reportes-backend test:e2e` | Prisma client generated (v7.9.1); Jest **15/15 suites, 176/176 passed** (incl. `RefreshRateLimitGuard` defaulting to `200`/15m for campus NAT on `/auth/refresh` and `/auth/logout`); Nest build **exit 0**; **23/23 migrations** applied on fresh PG 16 (`cucsur_test`); E2E **20/20 passed (0 failed)**. | PR #81 (`837b915`) |
-| Slice 2 · API `HttpOnly` cookie + Web | `feat/cucsur-auth-047-web-refresh` (based on `837b915`) | `pnpm --filter reportes-backend test && pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `test:e2e`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/token-refresh.spec.ts tests/e2e/auth-login.spec.ts tests/e2e/auth-smoke.spec.ts` | Jest **16/16 suites, 179/179 passed**; API build **exit 0**; E2E **20/20 passed (0 failed)** incl. `HttpOnly; SameSite=Lax; Path=/api/auth` cookie login/refresh/logout with empty body while keeping body fallback for Mobile; Web build **exit 0**; Playwright **14/14 passed (8.8s)** incl. single-flight refresh across concurrent `401`s and clean logout/redirect on refresh `401`. Mobile (Slice 3) pending. | Pending PR |
+| Slice 2 · API `HttpOnly` cookie + Web | `feat/cucsur-auth-047-web-refresh` | `pnpm --filter reportes-backend test && pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `test:e2e`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/token-refresh.spec.ts tests/e2e/auth-login.spec.ts tests/e2e/auth-smoke.spec.ts` | Jest **16/16 suites, 179/179 passed**; API build **exit 0**; E2E **20/20 passed (0 failed)**; Web build **exit 0**; Playwright **14/14 passed (8.8s)**; local dev DB migrated (`20261229200000_add_refresh_tokens`). | PR #82 (`23ef381`) |
+| Slice 3 · Mobile | `feat/cucsur-auth-047-mobile-refresh` (based on `23ef381`) | `pnpm --filter reportes-mobile exec tsc --noEmit && pnpm --filter reportes-mobile exec node --test tests/*.test.mjs` | `tsc --noEmit` **exit 0 (0 diagnostics)**; mobile unit tests **64/64 passed (0 failed)** incl. new `tests/token-refresh.test.mjs` covering `isPublicAuthPath`, `shouldAttemptRefresh`, single-flight concurrency, reset, and error recovery. Android/iOS runtime QA against live API pending. | Pending PR |
 
 ## Follow-up tasks
 
