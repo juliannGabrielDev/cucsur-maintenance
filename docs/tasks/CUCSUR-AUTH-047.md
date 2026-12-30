@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — API (`cucsur-api`), Database (`cucsur-database`), Web (`cucsur-web`), Mobile (`cucsur-mobile`); security review (`cucsur-security`).
-- Live status — [Pilot queue](README.md) (`Active` — Slice 1 API + DB implemented locally on `feat/cucsur-auth-047-refresh-tokens`; Slices 2 & 3 pending).
+- Live status — [Pilot queue](README.md) (`Active` — Slice 1 merged in PR #81 at `837b915`; Slice 2 API `HttpOnly` cookie + Web single-flight refresh implemented locally on `feat/cucsur-auth-047-web-refresh`; Slice 3 Mobile pending).
 - Priority and reason — Security & UX foundation for `CUCSUR-MOB-046` (biometric unlock). Replaces the 7-day JWT access token with a 15-minute access token plus rotated, revocable 30–90 day refresh tokens stored per device, allowing users to stay signed in via fingerprint/Face ID without weekly password prompts.
 
 ## Current behavior
@@ -61,7 +61,8 @@ At `63adb3d` (`main`):
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Slice 1 · API + DB | `feat/cucsur-auth-047-refresh-tokens` (based on `5d369b4`) | `pnpm --filter reportes-backend exec prisma generate`; `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `pnpm --filter reportes-backend test:e2e` | Prisma client generated (v7.9.1); Jest **15/15 suites, 176/176 passed** (incl. `RefreshRateLimitGuard` defaulting to `200`/15m for campus NAT on `/auth/refresh` and `/auth/logout`); Nest build **exit 0**; **23/23 migrations** applied on fresh PG 16 (`cucsur_test`); E2E **20/20 passed (0 failed)** incl. 15m JWT, 30d hashed refresh token, atomic rotation, reuse detection, concurrent `[201, 401]` + family revocation, logout isolation, `logoutAll`, password reset, and admin deactivation hooks. Web (Slice 2) and Mobile (Slice 3) pending. | Pending PR |
+| Slice 1 · API + DB | `feat/cucsur-auth-047-refresh-tokens` | `pnpm --filter reportes-backend exec prisma generate`; `pnpm --filter reportes-backend test`; `pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `pnpm --filter reportes-backend test:e2e` | Prisma client generated (v7.9.1); Jest **15/15 suites, 176/176 passed** (incl. `RefreshRateLimitGuard` defaulting to `200`/15m for campus NAT on `/auth/refresh` and `/auth/logout`); Nest build **exit 0**; **23/23 migrations** applied on fresh PG 16 (`cucsur_test`); E2E **20/20 passed (0 failed)**. | PR #81 (`837b915`) |
+| Slice 2 · API `HttpOnly` cookie + Web | `feat/cucsur-auth-047-web-refresh` (based on `837b915`) | `pnpm --filter reportes-backend test && pnpm --filter reportes-backend build`; disposable `postgres:16-alpine` `prisma migrate deploy` + `test:e2e`; `NUXT_TELEMETRY_DISABLED=1 pnpm --filter reportes-web build`; `pnpm --filter reportes-web exec playwright test tests/e2e/token-refresh.spec.ts tests/e2e/auth-login.spec.ts tests/e2e/auth-smoke.spec.ts` | Jest **16/16 suites, 179/179 passed**; API build **exit 0**; E2E **20/20 passed (0 failed)** incl. `HttpOnly; SameSite=Lax; Path=/api/auth` cookie login/refresh/logout with empty body while keeping body fallback for Mobile; Web build **exit 0**; Playwright **14/14 passed (8.8s)** incl. single-flight refresh across concurrent `401`s and clean logout/redirect on refresh `401`. Mobile (Slice 3) pending. | Pending PR |
 
 ## Follow-up tasks
 

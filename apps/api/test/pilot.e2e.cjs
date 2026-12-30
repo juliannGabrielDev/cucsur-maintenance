@@ -2290,6 +2290,54 @@ test('campus pilot', async (t) => {
 				.post('/api/auth/refresh')
 				.send({ refreshToken: preDeactivate.body.refreshToken })
 				.expect(401);
+
+			// 9. HttpOnly cookie flow works with empty request body (Web)
+			await api
+				.patch(`/api/users/${user.id}/activate`)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			const cookieLogin = await api
+				.post('/api/auth/login')
+				.send({ email, password: updatedPassword, deviceLabel: 'Cookie Web' })
+				.expect(201);
+			const setCookies = cookieLogin.headers['set-cookie'] || [];
+			const refreshSetCookie = setCookies.find((c) =>
+				c.startsWith('refreshToken='),
+			);
+			assert.ok(refreshSetCookie, 'Expected refreshToken Set-Cookie header');
+			assert.match(refreshSetCookie, /HttpOnly/i);
+			assert.match(refreshSetCookie, /Path=\/api\/auth/i);
+			assert.match(refreshSetCookie, /SameSite=Lax/i);
+			const cookiePair = refreshSetCookie.split(';')[0];
+
+			const cookieRefresh = await api
+				.post('/api/auth/refresh')
+				.set('Cookie', cookiePair)
+				.send({})
+				.expect(201);
+			assert.ok(cookieRefresh.body.token);
+			const rotatedSetCookie = (cookieRefresh.headers['set-cookie'] || []).find(
+				(c) => c.startsWith('refreshToken='),
+			);
+			assert.ok(rotatedSetCookie);
+			const rotatedCookiePair = rotatedSetCookie.split(';')[0];
+			assert.notEqual(rotatedCookiePair, cookiePair);
+
+			const cookieLogout = await api
+				.post('/api/auth/logout')
+				.set('Cookie', rotatedCookiePair)
+				.send({})
+				.expect(201);
+			assert.deepEqual(cookieLogout.body, { success: true });
+			const clearedCookie = (cookieLogout.headers['set-cookie'] || []).find(
+				(c) => c.startsWith('refreshToken=;'),
+			);
+			assert.ok(clearedCookie, 'Expected refreshToken cookie to be cleared');
+			await api
+				.post('/api/auth/refresh')
+				.set('Cookie', rotatedCookiePair)
+				.send({})
+				.expect(401);
 		},
 	);
 });

@@ -72,6 +72,7 @@
 			try {
 				const data = await $api<{ token: string; user: ApiUser }>('/auth/login', {
 					method: 'POST',
+					credentials: 'include',
 					body: {
 						email: values.email,
 						password: values.password,

@@ -2,8 +2,15 @@ import { defineStore } from 'pinia';
 import type { ApiUser } from '~/types/users.types';
 
 export const useAuthStore = defineStore('auth', () => {
-	const tokenCookie = useCookie<string | null>('authToken', { maxAge: 60 * 60 * 24 * 7 });
-	const userCookie = useCookie<ApiUser | null>('authUser', { maxAge: 60 * 60 * 24 * 7 });
+	const SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+	const tokenCookie = useCookie<string | null>('authToken', {
+		maxAge: SESSION_COOKIE_MAX_AGE,
+		sameSite: 'lax',
+	});
+	const userCookie = useCookie<ApiUser | null>('authUser', {
+		maxAge: SESSION_COOKIE_MAX_AGE,
+		sameSite: 'lax',
+	});
 
 	const token = ref<string | null>(tokenCookie.value || null);
 	const user = ref<ApiUser | null>(userCookie.value || null);
@@ -17,6 +24,11 @@ export const useAuthStore = defineStore('auth', () => {
 
 		tokenCookie.value = newToken;
 		userCookie.value = newUser;
+	}
+
+	function setToken(newToken: string) {
+		token.value = newToken;
+		tokenCookie.value = newToken;
 	}
 
 	function clearSession() {
@@ -33,6 +45,7 @@ export const useAuthStore = defineStore('auth', () => {
 		isAuthenticated,
 		userRole,
 		setSession,
+		setToken,
 		clearSession,
 	};
 });
