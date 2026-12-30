@@ -5,13 +5,18 @@ import { RegisterDto } from './dto/register.dto';
 import { ValidateCodeDto } from './dto/validate-code.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
+import { ConfirmEmailChangeDto } from '@/modules/users/dto/confirm-email-change.dto';
+import { UsersService } from '@/modules/users/users.service';
 import { AuthRateLimitGuard } from '@/common/guards/auth-rate-limit.guard';
 
 import { AuthResponse, ApiSuccessResponse } from './entities/auth.entity';
 
 @Controller('auth')
 export class AuthController {
-	constructor(private readonly authService: AuthService) {}
+	constructor(
+		private readonly authService: AuthService,
+		private readonly usersService: UsersService,
+	) {}
 
 	@Post('login')
 	@UseGuards(AuthRateLimitGuard)
@@ -31,6 +36,12 @@ export class AuthController {
 		@Body() dto: VerifyEmailDto,
 	): Promise<ApiSuccessResponse> {
 		return this.authService.verifyEmail(dto.token);
+	}
+
+	@Post('confirm-email-change')
+	@UseGuards(AuthRateLimitGuard)
+	async confirmEmailChange(@Body() dto: ConfirmEmailChangeDto) {
+		return this.usersService.confirmEmailChange(dto.token);
 	}
 
 	@Post('resend-verification')

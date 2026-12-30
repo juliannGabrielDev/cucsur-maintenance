@@ -23,6 +23,7 @@
 
 	const authStore = useAuthStore();
 	const { $api } = useNuxtApp();
+	const { showToast } = useToast();
 
 	const user = computed(() => authStore.user);
 	const isLoading = computed(() => props.pending || !user.value);
@@ -58,7 +59,9 @@
 	const showPassword = ref(false);
 	const showConfirmPassword = ref(false);
 	const isSaving = ref(false);
+	const isCancellingEmailChange = ref(false);
 	const profileError = ref('');
+	const profileNotice = ref('');
 	const avatarError = ref('');
 
 	const { errors, handleSubmit, defineField, setValues } = useForm({
@@ -72,6 +75,7 @@
 
 	const startEditing = () => {
 		profileError.value = '';
+		profileNotice.value = '';
 		avatarError.value = '';
 		setValues({
 			name: user.value?.name,
@@ -110,9 +114,37 @@
 		}
 	};
 
+	const cancelPendingEmailChange = async () => {
+		if (isCancellingEmailChange.value) return;
+		profileError.value = '';
+		profileNotice.value = '';
+		isCancellingEmailChange.value = true;
+		try {
+			await $api<{ success: boolean }>('/users/me/cancel-email-change', {
+				method: 'POST',
+			});
+			if (authStore.user) {
+				authStore.user.pendingEmail = null;
+				const userCookie = useCookie<any>('authUser');
+				userCookie.value = authStore.user;
+			}
+			const msg = 'La solicitud de cambio de correo fue cancelada.';
+			profileNotice.value = msg;
+			showToast(msg);
+		} catch (err: any) {
+			console.error(err);
+			profileError.value =
+				err?.data?.message ||
+				'No se pudo cancelar el cambio de correo. Intenta nuevamente.';
+		} finally {
+			isCancellingEmailChange.value = false;
+		}
+	};
+
 	const saveProfile = handleSubmit(async (values) => {
 		if (isSaving.value) return;
 		profileError.value = '';
+		profileNotice.value = '';
 
 		const payload: Record<string, any> = {};
 		if (values.name !== user.value?.name) payload.name = values.name;
@@ -120,6 +152,7 @@
 		if (values.password) payload.password = values.password;
 
 		if (Object.keys(payload).length > 0) {
+			const previousPending = user.value?.pendingEmail ?? null;
 			isSaving.value = true;
 			try {
 				const updatedUser = await $api<ApiUser>('/users/me/edit', {
@@ -131,10 +164,23 @@
 				if (authStore.user) {
 					authStore.user.name = updatedUser.name;
 					authStore.user.email = updatedUser.email;
+					authStore.user.pendingEmail = updatedUser.pendingEmail ?? null;
 
 					// Sync authUser cookie
 					const userCookie = useCookie<any>('authUser');
 					userCookie.value = authStore.user;
+				}
+				if (
+					updatedUser.pendingEmail &&
+					(payload.email || updatedUser.pendingEmail !== previousPending)
+				) {
+					const msg = `Te enviamos un enlace de confirmación a ${updatedUser.pendingEmail}. Tu correo actual seguirá activo hasta que lo verifiques.`;
+					profileNotice.value = msg;
+					showToast({ message: msg, duration: 8 });
+				} else {
+					const msg = 'Tu perfil fue actualizado correctamente.';
+					profileNotice.value = msg;
+					showToast(msg);
 				}
 				isEditing.value = false;
 			} catch (err: any) {
@@ -287,22 +333,84 @@
 					<h2 class="text-xl font-bold">Información de la Cuenta</h2>
 				</div>
 
-				<div v-if="!isEditing" class="grid grid-cols-1 gap-6 text-sm md:grid-cols-2">
-					<div class="flex flex-col gap-1">
-						<span class="font-bold text-on-surface-variant">Nombre Completo</span>
-						<span class="text-base font-medium">{{ user?.name }}</span>
+				<div v-if="!isEditing" class="space-y-6">
+					<div
+						v-if="profileNotice"
+						role="status"
+						aria-live="polite"
+						class="rounded-xl border-2 border-primary bg-primary/10 p-3 text-sm font-semibold text-on-surface"
+					>
+						<div class="flex items-start gap-2">
+							<Icon
+								icon="ion:information-circle-outline"
+								class="mt-0.5 shrink-0 text-primary"
+								width="20"
+								height="20"
+							/>
+							<span>{{ profileNotice }}</span>
+						</div>
 					</div>
-					<div class="flex flex-col gap-1">
-						<span class="font-bold text-on-surface-variant">Correo Electrónico</span>
-						<span class="text-base font-medium">{{ user?.email }}</span>
+
+					<div
+						v-if="user?.pendingEmail"
+						role="status"
+						aria-live="polite"
+						class="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-secondary bg-secondary/10 p-4 text-sm text-on-surface"
+					>
+						<div class="flex items-start gap-2">
+							<Icon
+								icon="ion:mail-unread-outline"
+								class="mt-0.5 shrink-0 text-secondary"
+								width="20"
+								height="20"
+							/>
+							<div>
+								<p class="font-bold">Cambio de correo pendiente de verificación</p>
+								<p class="text-on-surface-variant">
+									Revisa la bandeja de
+									<strong class="text-on-surface">{{ user.pendingEmail }}</strong>
+									para confirmar el cambio. Tu correo actual seguirá activo mientras tanto.
+								</p>
+							</div>
+						</div>
+						<button
+							type="button"
+							class="btn btn--nothing btn--compact uppercase"
+							:disabled="isCancellingEmailChange"
+							@click="cancelPendingEmailChange"
+						>
+							{{ isCancellingEmailChange ? 'Cancelando...' : 'Cancelar cambio' }}
+						</button>
 					</div>
-					<div class="flex flex-col gap-1">
-						<span class="font-bold text-on-surface-variant">Contraseña</span>
-						<span class="text-base font-medium">••••••••</span>
+
+					<div
+						v-if="profileError"
+						role="alert"
+						class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+					>
+						<div class="flex items-center gap-2">
+							<Icon icon="ion:alert-circle-outline" width="20" height="20" />
+							<span>{{ profileError }}</span>
+						</div>
 					</div>
-					<div class="flex flex-col gap-1">
-						<span class="font-bold text-on-surface-variant">Avatar Seleccionado</span>
-						<span class="text-base font-medium">Avatar Personalizado</span>
+
+					<div class="grid grid-cols-1 gap-6 text-sm md:grid-cols-2">
+						<div class="flex flex-col gap-1">
+							<span class="font-bold text-on-surface-variant">Nombre Completo</span>
+							<span class="text-base font-medium">{{ user?.name }}</span>
+						</div>
+						<div class="flex flex-col gap-1">
+							<span class="font-bold text-on-surface-variant">Correo Electrónico</span>
+							<span class="text-base font-medium">{{ user?.email }}</span>
+						</div>
+						<div class="flex flex-col gap-1">
+							<span class="font-bold text-on-surface-variant">Contraseña</span>
+							<span class="text-base font-medium">••••••••</span>
+						</div>
+						<div class="flex flex-col gap-1">
+							<span class="font-bold text-on-surface-variant">Avatar Seleccionado</span>
+							<span class="text-base font-medium">Avatar Personalizado</span>
+						</div>
 					</div>
 				</div>
 

@@ -12,7 +12,11 @@ import TopAppBar from '@/components/ui/top-app-bar';
 import { AvatarConfig, DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
-import { useUpdateMyAvatar, useUpdateMyProfile } from '@/hooks/use-users';
+import {
+	useCancelPendingEmailChange,
+	useUpdateMyAvatar,
+	useUpdateMyProfile,
+} from '@/hooks/use-users';
 import { formatJoinDate } from '@/lib/utils';
 import { MyProfileFormValues, myProfileSchema } from '@/schemas/users.zod';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -47,6 +51,7 @@ export default function MyProfileScreen() {
 	// ==========================================
 	const updateProfileMutation = useUpdateMyProfile();
 	const updateAvatarMutation = useUpdateMyAvatar();
+	const cancelEmailChangeMutation = useCancelPendingEmailChange();
 
 	// ==========================================
 	// config
@@ -71,6 +76,7 @@ export default function MyProfileScreen() {
 	);
 	const [isEditorOpen, setIsEditorOpen] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
+	const [profileNotice, setProfileNotice] = useState<string | null>(null);
 	const [avatarError, setAvatarError] = useState<string | null>(null);
 
 	// ==========================================
@@ -96,6 +102,7 @@ export default function MyProfileScreen() {
 	// ==========================================
 	const handleStartEditing = () => {
 		setSaveError(null);
+		setProfileNotice(null);
 		setAvatarError(null);
 		reset({
 			name: user?.name ?? '',
@@ -121,11 +128,30 @@ export default function MyProfileScreen() {
 		});
 	};
 
+	const handleCancelPendingEmailChange = () => {
+		setSaveError(null);
+		setProfileNotice(null);
+		cancelEmailChangeMutation.mutate(undefined, {
+			onSuccess: () => {
+				setProfileNotice(
+					'La solicitud de cambio de correo fue cancelada.',
+				);
+			},
+			onError: () => {
+				setSaveError(
+					'No se pudo cancelar el cambio de correo. Intenta nuevamente.',
+				);
+			},
+		});
+	};
+
 	// ==========================================
 	// onSubmit
 	// ==========================================
 	const onSubmit = (data: MyProfileFormValues) => {
 		setSaveError(null);
+		setProfileNotice(null);
+		const previousPending = user?.pendingEmail ?? null;
 		const payload: Partial<ApiUpdateProfileRequest> = {
 			name: data.name,
 			email: data.email,
@@ -136,7 +162,20 @@ export default function MyProfileScreen() {
 		}
 
 		updateProfileMutation.mutate(payload, {
-			onSuccess: () => {
+			onSuccess: (updatedUser) => {
+				if (
+					updatedUser.pendingEmail &&
+					(updatedUser.pendingEmail !== previousPending ||
+						(data.email &&
+							data.email.trim().toLowerCase() !==
+								user?.email?.toLowerCase()))
+				) {
+					setProfileNotice(
+						`Te enviamos un enlace de confirmación a ${updatedUser.pendingEmail}. Tu correo actual seguirá activo hasta que lo verifiques.`,
+					);
+				} else {
+					setProfileNotice('Tu perfil fue actualizado correctamente.');
+				}
 				setIsEditing(false);
 			},
 			onError: () => {
@@ -482,6 +521,106 @@ export default function MyProfileScreen() {
 										Información de la Cuenta
 									</StyledText>
 								</View>
+
+								{profileNotice ? (
+									<View
+										accessibilityRole="status"
+										accessibilityLiveRegion="polite"
+										style={{
+											flexDirection: 'row',
+											alignItems: 'flex-start',
+											gap: 8,
+											padding: 12,
+											borderRadius: 12,
+											borderWidth: 2,
+											borderColor: brand.primary,
+											backgroundColor:
+												'rgba(59, 130, 246, 0.1)',
+										}}
+									>
+										<Ionicons
+											name="information-circle-outline"
+											size={20}
+											color={brand.primary}
+										/>
+										<StyledText
+											variant="captionBold"
+											style={{ flex: 1 }}
+										>
+											{profileNotice}
+										</StyledText>
+									</View>
+								) : null}
+
+								{user?.pendingEmail ? (
+									<View
+										accessibilityRole="status"
+										accessibilityLiveRegion="polite"
+										style={{
+											gap: 10,
+											padding: 12,
+											borderRadius: 12,
+											borderWidth: 2,
+											borderColor: brand.secondary,
+											backgroundColor:
+												'rgba(255, 159, 28, 0.12)',
+										}}
+									>
+										<View
+											style={{
+												flexDirection: 'row',
+												alignItems: 'flex-start',
+												gap: 8,
+											}}
+										>
+											<Ionicons
+												name="mail-unread-outline"
+												size={20}
+												color={brand.secondary}
+											/>
+											<View style={{ flex: 1, gap: 2 }}>
+												<StyledText variant="labelBold">
+													Cambio de correo pendiente de verificación
+												</StyledText>
+												<StyledText
+													variant="caption"
+													muted
+												>
+													Revisa la bandeja de{' '}
+													{user.pendingEmail} para
+													confirmar el cambio. Tu
+													correo actual seguirá activo
+													mientras tanto.
+												</StyledText>
+											</View>
+										</View>
+										<Button
+											variant="nothing"
+											disabled={
+												cancelEmailChangeMutation.isPending
+											}
+											onPress={
+												handleCancelPendingEmailChange
+											}
+										>
+											<Button.Text className="text-xs uppercase">
+												{cancelEmailChangeMutation.isPending
+													? 'Cancelando...'
+													: 'Cancelar cambio'}
+											</Button.Text>
+										</Button>
+									</View>
+								) : null}
+
+								{saveError ? (
+									<StyledText
+										variant="captionBold"
+										accessibilityRole="alert"
+										style={{ color: brand.danger }}
+									>
+										{saveError}
+									</StyledText>
+								) : null}
 
 								{/* name */}
 								<View style={styles.infoField}>

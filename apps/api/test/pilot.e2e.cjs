@@ -67,9 +67,9 @@ function startLocalSmtpSink() {
 						.reverse()
 						.find((m) => m.to.toLowerCase() === normalized);
 					assert.ok(msg, `Expected verification email for ${email}`);
-					const match = msg.data.match(/token=([A-Za-z0-9]+)/);
+					const match = msg.data.match(/token=([A-Za-z0-9_%-]+)/);
 					assert.ok(match, `Expected token link in email for ${email}`);
-					return match[1];
+					return decodeURIComponent(match[1]);
 				},
 				close: () => new Promise((r) => server.close(r)),
 			});
@@ -1801,6 +1801,102 @@ test('campus pilot', async (t) => {
 					where: { userId: nManager.id, reportId: toCancel.id },
 				}),
 				0,
+			);
+		},
+	);
+
+	await t.test(
+		'CUCSUR-AUTH-044: verified email change defers swap, notifies previous address, supports cancel and rejects replay',
+		async () => {
+			const suffix = randomUUID().slice(0, 8);
+			const initialEmail = `auth044-old-${suffix}@cucsur.udg.mx`;
+			const pendingEmail = `auth044-new-${suffix}@cucsur.udg.mx`;
+			const finalEmail = `auth044-final-${suffix}@cucsur.udg.mx`;
+
+			const user = await db.user.create({
+				data: {
+					name: 'AUTH044 User',
+					email: initialEmail,
+					password,
+					role: 'MEMBER',
+					emailVerifiedAt: new Date(),
+				},
+			});
+
+			const loginRes = await api
+				.post('/api/auth/login')
+				.send({ email: initialEmail, password: member.password })
+				.expect(201);
+			const token = loginRes.body.token;
+
+			// Non-institutional domain is rejected
+			await api
+				.patch('/api/users/me/edit')
+				.auth(token, { type: 'bearer' })
+				.send({ email: `bad-${suffix}@gmail.com` })
+				.expect(400);
+
+			// Request email change -> email unchanged, pendingEmail set, both addresses emailed
+			const req1 = await api
+				.patch('/api/users/me/edit')
+				.auth(token, { type: 'bearer' })
+				.send({ email: pendingEmail })
+				.expect(200);
+			assert.equal(req1.body.email, initialEmail);
+			assert.equal(req1.body.pendingEmail, pendingEmail);
+
+			const cancelledToken = smtp.latestTokenFor(pendingEmail);
+			assert.ok(
+				smtp.messages.some(
+					(m) =>
+						m.to.toLowerCase() === initialEmail.toLowerCase() &&
+						/Solicitud de cambio de correo/i.test(m.data),
+				),
+				'Expected security notice at previous address',
+			);
+
+			// Cancel invalidates pendingEmail and token
+			await api
+				.post('/api/users/me/cancel-email-change')
+				.auth(token, { type: 'bearer' })
+				.expect(201);
+			await api
+				.post('/api/auth/confirm-email-change')
+				.send({ token: cancelledToken })
+				.expect(400);
+
+			// Request again and confirm atomically
+			await api
+				.patch('/api/users/me/edit')
+				.auth(token, { type: 'bearer' })
+				.send({ email: finalEmail })
+				.expect(200);
+			const confirmToken = smtp.latestTokenFor(finalEmail);
+			const confirmRes = await api
+				.post('/api/auth/confirm-email-change')
+				.send({ token: confirmToken })
+				.expect(201);
+			assert.equal(confirmRes.body.email, finalEmail);
+
+			// Replay rejected
+			await api
+				.post('/api/auth/confirm-email-change')
+				.send({ token: confirmToken })
+				.expect(400);
+
+			// DB updated and completion notice sent to previous address
+			const updated = await db.user.findUniqueOrThrow({
+				where: { id: user.id },
+			});
+			assert.equal(updated.email, finalEmail);
+			assert.equal(updated.pendingEmail, null);
+			assert.ok(
+				smtp.messages.some(
+					(m) =>
+						m.to.toLowerCase() === initialEmail.toLowerCase() &&
+						/actualizado/i.test(m.data),
+				),
+				'Expected completion notice at previous address',
 			);
 		},
 	);

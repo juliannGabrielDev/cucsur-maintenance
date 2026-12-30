@@ -1,13 +1,8 @@
 # Next session
 
-Bun 1.5.0 tooling spike completed on `chore/bun-tooling-spike` (from `8fb8cc4`, PR #76 merged). `docs/tasks/CUCSUR-OSS-014.md` records clean-clone verification (kept open pending final Bun decision). All 24 non-deferred UX remediation tasks are merged on `origin/main` (`2 Done`, `24 Review`, `1 Planned` deferred: `CUCSUR-DS-029`).
-
-See the Bun 1.5.0 benchmark in [PROJECT_STATUS.md](PROJECT_STATUS.md#bun-150-tooling-spike-chorebun-tooling-spike). Next options:
-- Commit/PR this spike (safe `apps/api/tsconfig.json` `baseUrl` removal + docs) or revert `baseUrl` if deferring.
-- Start `chore/nestjs-v12-upgrade` (NestJS v11 → v12 in `apps/api`).
-- Address `CUCSUR-DS-029` (contrast tokens) or begin live/device verification across the 24 `Review` tasks.
+CUCSUR-AUTH-044 · [Verified institutional email change](tasks/CUCSUR-AUTH-044.md) (`Review` — API + DB + Mail HTML templates + Web + Mobile UI complete on `feat/cucsur-auth-044-verified-email-change`, awaiting PR/merge). Local dev DB `reportesdb` migrated (21/21). Next task is **`CUCSUR-AUTH-045`** (password recovery: `forgot-password` / `reset-password` API + Web + Mobile UI).
 
 ## Fresh chat prompt
 
-    Read AGENTS.md and check Git on main. Choose next step with the maintainer: NestJS v12 upgrade (chore/nestjs-v12-upgrade), fixing the 1 bun check web error (useWebPush.ts) / adopting bun check selectively, CUCSUR-DS-029 (contrast tokens), or live/device verification.
+    Read AGENTS.md and check Git on main (after CUCSUR-AUTH-044 PR merges). Prepare docs/tasks/CUCSUR-AUTH-045.md (password recovery) and implement Slice 1 (API + DB + Mail HTML templates + unit/E2E tests) on feat/cucsur-auth-045-password-recovery.
     Do not touch unrelated edits (apps/mobile/src/uniwind-types.d.ts).
