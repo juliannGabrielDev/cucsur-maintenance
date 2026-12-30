@@ -7,6 +7,7 @@ import { PasswordInput } from '@/components/forms/password-input';
 import { DotBackground } from '@/components/ui/dot-background';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import { brand } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useThemeColors, useStyles, type ThemeColors } from '@/hooks/use-theme';
 import { loginSchema, type LoginFormData } from '@/schemas/auth.zod';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -55,6 +56,7 @@ export default function AuthScreen() {
 	const reduceMotion = useReducedMotion();
 	const { colors } = useThemeColors();
 	const styles = useStyles((c) => createStyles(c));
+	const { t } = useT();
 	const [rememberEmail, setRememberEmail] = useState(false);
 	const [loginError, setLoginError] = useState<string | null>(null);
 
@@ -176,10 +178,10 @@ export default function AuthScreen() {
 							}}
 						/>
 						<StyledText variant="super" className="text-6xl">
-							CUCSur
+							{t('common.appName')}
 						</StyledText>
 						<StyledText variant="bodyBold" muted>
-							Reportes de Mantenimiento
+							{t('common.appSubtitle')}
 						</StyledText>
 					</View>
 
@@ -206,14 +208,18 @@ export default function AuthScreen() {
 								}) => (
 									<Input hasError={!!errors.email}>
 										<Input.Label required>
-											Correo Electrónico
+											{t('auth.emailLabel')}
 										</Input.Label>
 										<Input.Container>
 											<Input.Icon name="mail-outline" />
 											<Input.Field
 												ref={emailInputRef}
-												placeholder="Ingrese su correo electrónico"
-												accessibilityLabel="Correo Electrónico"
+												placeholder={t(
+													'auth.emailPlaceholder',
+												)}
+												accessibilityLabel={t(
+													'auth.emailLabel',
+												)}
 												autoComplete="email"
 												autoCorrect={false}
 												keyboardType="email-address"
@@ -253,8 +259,10 @@ export default function AuthScreen() {
 									<PasswordInput
 										ref={passwordInputRef}
 										icon="lock-closed-outline"
-										label="Contraseña"
-										accessibilityLabel="Contraseña"
+										label={t('auth.passwordLabel')}
+										accessibilityLabel={t(
+											'auth.passwordLabel',
+										)}
 										placeholder="••••••••"
 										autoComplete="current-password"
 										returnKeyType="go"
@@ -278,7 +286,7 @@ export default function AuthScreen() {
 						</View>
 
 						<Checkbox
-							label="Recordar mi correo"
+							label={t('auth.rememberEmail')}
 							checked={rememberEmail}
 							onChange={(nextValue) =>
 								setRememberEmail(nextValue)
@@ -323,8 +331,8 @@ export default function AuthScreen() {
 							</Button.Icon>
 							<Button.Text className="uppercase">
 								{isSubmitting
-									? 'Cargando...'
-									: 'Iniciar Sesión'}
+									? t('common.loading')
+									: t('auth.signIn')}
 							</Button.Text>
 						</Button>
 
@@ -336,7 +344,7 @@ export default function AuthScreen() {
 								}}
 							>
 								<ActionText>
-									¿Olvidaste tu contraseña?
+									{t('auth.forgotPasswordLink')}
 								</ActionText>
 							</Pressable>
 						</Link>
@@ -347,7 +355,9 @@ export default function AuthScreen() {
 									justifyContent: 'center',
 								}}
 							>
-								<ActionText bold>Crear una cuenta</ActionText>
+								<ActionText bold>
+									{t('auth.createAccountLink')}
+								</ActionText>
 							</Pressable>
 						</Link>
 						<Link href="./register?resend=1" asChild>
@@ -358,7 +368,7 @@ export default function AuthScreen() {
 								}}
 							>
 								<ActionText>
-									Reenviar enlace de verificación
+									{t('auth.resendLink')}
 								</ActionText>
 							</Pressable>
 						</Link>

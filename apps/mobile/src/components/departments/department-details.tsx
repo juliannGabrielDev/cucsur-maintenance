@@ -8,6 +8,7 @@ import { Input } from '@/components/forms/input';
 import { Select, SelectOption } from '@/components/forms/select';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
 import { useUpdateDepartment } from '@/hooks/use-departments';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatCreatedDate } from '@/lib/utils';
 import {
@@ -19,7 +20,10 @@ import {
 	ApiDepartment,
 	ApiUpdateDepartmentRequest,
 } from '@/types/departments.types';
-import { DEPARTMENT_VISIBILITY_CONFIG } from '@/utils/labels';
+import {
+	DEPARTMENT_VISIBILITY_CONFIG,
+	getDepartmentVisibilityLabel,
+} from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
@@ -30,24 +34,27 @@ interface DepartmentDetailsProps {
 	department: ApiDepartment;
 }
 
-const VISIBILITY_OPTIONS: SelectOption[] = [
-	{ label: 'Público', value: 'true' },
-	{ label: 'Privado', value: 'false' },
-];
-
-const APPROVAL_OPTIONS: SelectOption[] = [
-	{ label: 'Sí', value: 'true' },
-	{ label: 'No', value: 'false' },
-];
-
 export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const [isEditing, setIsEditing] = useState(false);
 
 	const visibilityConfig =
 		DEPARTMENT_VISIBILITY_CONFIG[department.isPublic ? 'true' : 'false'];
+	const visibilityLabel = getDepartmentVisibilityLabel(
+		department.isPublic,
+		locale,
+	);
+	const visibilityOptions: SelectOption[] = [
+		{ label: getDepartmentVisibilityLabel(true, locale), value: 'true' },
+		{ label: getDepartmentVisibilityLabel(false, locale), value: 'false' },
+	];
+	const approvalOptions: SelectOption[] = [
+		{ label: t('common.yes'), value: 'true' },
+		{ label: t('common.no'), value: 'false' },
+	];
 
 	const updateDepartmentMutation = useUpdateDepartment(department.id);
 
@@ -105,7 +112,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 				</StyledText>
 
 				<Tag
-					label={visibilityConfig.label}
+					label={visibilityLabel}
 					icon={visibilityConfig.icon}
 					backgroundColor={visibilityConfig.color}
 					textColor={visibilityConfig.textColor}
@@ -149,7 +156,9 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							color={colors.onSurfaceVariant}
 						/>
 						<StyledText variant="label">
-							{department._count?.members || 0} miembros
+							{t('departments.detail.membersCountLower', {
+								count: department._count?.members || 0,
+							})}
 						</StyledText>
 					</View>
 
@@ -161,7 +170,9 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							color={colors.onSurfaceVariant}
 						/>
 						<StyledText variant="label">
-							{department._count?.reports || 0} reportes
+							{t('departments.detail.reportsCountLower', {
+								count: department._count?.reports || 0,
+							})}
 						</StyledText>
 					</View>
 
@@ -173,7 +184,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							color={colors.onSurfaceVariant}
 						/>
 						<StyledText variant="label">
-							{formatCreatedDate(department.createdAt)}
+							{formatCreatedDate(department.createdAt, locale)}
 						</StyledText>
 					</View>
 				</View>
@@ -189,7 +200,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								color={colors.onSurface}
 							/>
 							<StyledText variant="h3">
-								Información del Área
+								{t('departments.detail.infoTitle')}
 							</StyledText>
 						</View>
 
@@ -200,7 +211,9 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								name="name"
 								render={({ field: { onChange, value } }) => (
 									<Input hasError={!!errors.name}>
-										<Input.Label>Nombre</Input.Label>
+										<Input.Label>
+											{t('departments.detail.nameLabel')}
+										</Input.Label>
 										<Input.Container>
 											<Input.Icon name="business-outline" />
 											<Input.Field
@@ -221,16 +234,20 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								name="isPublic"
 								render={({ field: { onChange, value } }) => (
 									<Select
-										label="Visibilidad"
-										placeholder="Seleccionar visibilidad..."
+										label={t(
+											'departments.detail.visibilityLabel',
+										)}
+										placeholder={t(
+											'departments.detail.visibilityPlaceholder',
+										)}
 										value={
-											VISIBILITY_OPTIONS.find(
+											visibilityOptions.find(
 												(opt) =>
 													opt.value ===
 													(value ? 'true' : 'false'),
 											) || null
 										}
-										options={VISIBILITY_OPTIONS}
+										options={visibilityOptions}
 										onChange={(option) =>
 											onChange(option?.value === 'true')
 										}
@@ -252,7 +269,9 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 											hasError={!!errors.enrollmentCode}
 										>
 											<Input.Label>
-												Código de inscripción
+												{t(
+													'departments.detail.enrollmentCodeLabel',
+												)}
 											</Input.Label>
 											<Input.Container>
 												<Input.Icon name="key-outline" />
@@ -276,16 +295,18 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								name="requiresApproval"
 								render={({ field: { onChange, value } }) => (
 									<Select
-										label="¿Requiere aprobación?"
-										placeholder="Seleccionar opción..."
+										label={t(
+											'departments.detail.requiresApprovalLabel',
+										)}
+										placeholder={t('ui.selectPlaceholder')}
 										value={
-											APPROVAL_OPTIONS.find(
+											approvalOptions.find(
 												(opt) =>
 													opt.value ===
 													(value ? 'true' : 'false'),
 											) || null
 										}
-										options={APPROVAL_OPTIONS}
+										options={approvalOptions}
 										onChange={(option) =>
 											onChange(option?.value === 'true')
 										}
@@ -302,8 +323,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								accessibilityRole="alert"
 								style={{ color: brand.danger }}
 							>
-								No se pudo actualizar la información del área.
-								Inténtalo de nuevo.
+								{t('departments.detail.saveError')}
 							</StyledText>
 						)}
 
@@ -318,7 +338,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								disabled={updateDepartmentMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Cancelar
+									{t('common.cancel')}
 								</Button.Text>
 							</Button>
 							<Button
@@ -340,7 +360,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 									)}
 								</Button.Icon>
 								<Button.Text className="uppercase">
-									Guardar
+									{t('common.save')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -359,7 +379,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								/>
 							</Button.Icon>
 							<Button.Text className="text-sm uppercase">
-								Editar
+								{t('common.edit')}
 							</Button.Text>
 						</Button>
 
@@ -370,7 +390,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 								color={colors.onSurface}
 							/>
 							<StyledText variant="h3">
-								Información del Área
+								{t('departments.detail.infoTitle')}
 							</StyledText>
 						</View>
 
@@ -378,7 +398,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							{/* name */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Nombre
+									{t('departments.detail.nameLabel')}
 								</StyledText>
 								<StyledText variant="bodyMedium">
 									{department.name}
@@ -388,17 +408,19 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							{/* visibility */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Visibilidad
+									{t('departments.detail.visibilityLabel')}
 								</StyledText>
 								<StyledText variant="bodyMedium">
-									{visibilityConfig.label}
+									{visibilityLabel}
 								</StyledText>
 							</View>
 
 							{/* enrollment code */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Código de inscripción
+									{t(
+										'departments.detail.enrollmentCodeLabel',
+									)}
 								</StyledText>
 								<StyledText variant="bodyMedium">
 									{department.enrollmentCode || '—'}
@@ -408,10 +430,14 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 							{/* requires approval */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									¿Requiere aprobación?
+									{t(
+										'departments.detail.requiresApprovalLabel',
+									)}
 								</StyledText>
 								<StyledText variant="bodyMedium">
-									{department.requiresApproval ? 'Sí' : 'No'}
+									{department.requiresApproval
+										? t('common.yes')
+										: t('common.no')}
 								</StyledText>
 							</View>
 						</View>

@@ -16,7 +16,9 @@ import { brand, rounded, spacing, type ThemeColors } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useListReports } from '@/hooks/use-reports';
 import { useFaultsStats, useServicesStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
+import type { TranslationKey } from '@/i18n';
 import { formatReportDate } from '@/lib/utils';
 import { useAuthStore } from '@/stores/use-auth-store';
 import {
@@ -26,7 +28,12 @@ import {
 } from '@/styles/common';
 import { Campus, ReportStatus, ReportType } from '@/types/domain.types';
 import type { ApiManagerReportsStats } from '@/types/stats.types';
-import { CAMPUS_LABELS, getCategoryConfig, STATUS_CONFIG } from '@/utils/labels';
+import {
+	CAMPUS_LABELS,
+	STATUS_CONFIG,
+	getCampusLabel,
+	getLocalizedCategoryConfig,
+} from '@/utils/labels';
 import {
 	buildManagerTabRoute,
 	combineManagerHomeStats,
@@ -44,11 +51,19 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+const PERIOD_LABEL_KEYS: Record<Exclude<ManagerHomePeriod, ''>, TranslationKey> = {
+	'7d': 'homes.period.7d',
+	'1m': 'homes.period.1m',
+	'6m': 'homes.period.6m',
+	'1y': 'homes.period.1y',
+};
+
 export default function ManagerHome() {
 	const user = useAuthStore((state) => state.user);
 	const router = useRouter();
 	const haptics = useHaptics();
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 
 	const insets = useSafeAreaInsets();
 	const screenStyles = useStyles(() => createScreenStyles(insets));
@@ -122,12 +137,15 @@ export default function ManagerHome() {
 		[
 			selectedSede !== undefined && {
 				key: 'sede',
-				label: CAMPUS_LABELS[selectedSede],
+				label: getCampusLabel(selectedSede, locale),
 				onRemove: () => setSelectedSede(undefined),
 			},
 			selectedPeriod !== '' && {
 				key: 'period',
-				label: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
+				label:
+					PERIOD_LABEL_KEYS[selectedPeriod]
+						? t(PERIOD_LABEL_KEYS[selectedPeriod])
+						: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
 				onRemove: () => setSelectedPeriod(''),
 			},
 		] as (ActiveFilterItem | false)[]
@@ -183,7 +201,7 @@ export default function ManagerHome() {
 		});
 	}
 
-	const firstName = user?.name?.split(' ')[0] || 'Usuario';
+	const firstName = user?.name?.split(' ')[0] || t('homes.defaultUser');
 
 	return (
 		<PullToRefresh refreshing={isRefreshing} onRefresh={handleRefresh}>
@@ -200,7 +218,7 @@ export default function ManagerHome() {
 						<Pressable
 							onPress={() => router.push('/my-profile')}
 							accessibilityRole="button"
-							accessibilityLabel="Ir a mi perfil"
+							accessibilityLabel={t('homes.goToProfileA11y')}
 							style={({ pressed }) => ({
 								opacity: pressed ? 0.8 : 1,
 							})}
@@ -213,14 +231,14 @@ export default function ManagerHome() {
 						</Pressable>
 					</View>
 					<StyledText variant="h1" style={styles.greeting}>
-						Hola, {firstName}
+						{t('homes.greeting', { name: firstName })}
 					</StyledText>
 					<StyledText
 						variant="bodySemiBold"
 						muted
 						style={sharedStyles.subtitle}
 					>
-						Resumen operativo del CUCSur.
+						{t('homes.manager.subtitle')}
 					</StyledText>
 				</View>
 
@@ -230,11 +248,14 @@ export default function ManagerHome() {
 					onValueChange={(next) => setScope(next as ManagerHomeScope)}
 					style={styles.tabSwitcher}
 				>
-					<TabSwitcher.Tab value="ALL" label="Todos" />
-					<TabSwitcher.Tab value={ReportType.FAULT} label="Fallas" />
+					<TabSwitcher.Tab value="ALL" label={t('homes.allTab')} />
+					<TabSwitcher.Tab
+						value={ReportType.FAULT}
+						label={t('tabs.faults')}
+					/>
 					<TabSwitcher.Tab
 						value={ReportType.SERVICE_REQUEST}
-						label="Servicios"
+						label={t('tabs.services')}
 					/>
 				</TabSwitcher>
 
@@ -243,14 +264,19 @@ export default function ManagerHome() {
 					activeFilters={activeFilters}
 					hasActiveFilters={hasActiveFilters}
 					onClearAll={handleClearFilters}
-					sheetTitle="Filtrar resumen"
+					sheetTitle={t('homes.filterSummaryTitle')}
 					snapPoints={['72%']}
 				>
-					<FilterChipGroup label="Periodo:">
+					<FilterChipGroup label={t('homes.periodFilter')}>
 						{MANAGER_HOME_PERIOD_OPTIONS.map((option) => (
 							<FilterChip
 								key={option.value}
-								label={option.label}
+								label={
+									option.value &&
+									PERIOD_LABEL_KEYS[option.value]
+										? t(PERIOD_LABEL_KEYS[option.value])
+										: option.label
+								}
 								isSelected={selectedPeriod === option.value}
 								onPress={() =>
 									setSelectedPeriod(
@@ -263,12 +289,12 @@ export default function ManagerHome() {
 						))}
 					</FilterChipGroup>
 
-					<FilterChipGroup label="Sede:">
+					<FilterChipGroup label={t('homes.campusFilter')}>
 						{(Object.keys(CAMPUS_LABELS) as Campus[]).map(
 							(campus) => (
 								<FilterChip
 									key={campus}
-									label={CAMPUS_LABELS[campus]}
+									label={getCampusLabel(campus, locale)}
 									isSelected={selectedSede === campus}
 									onPress={() =>
 										setSelectedSede(
@@ -287,21 +313,23 @@ export default function ManagerHome() {
 				{isStatsError ? (
 					<ErrorState
 						compact
-						title="No se pudieron cargar las estadísticas"
-						description="No pudimos obtener los conteos actuales. Intenta nuevamente."
+						title={t('homes.statsErrorTitle')}
+						description={t('homes.statsErrorDescGeneric')}
 						onRetry={handleRefresh}
 					/>
 				) : (
 					<View style={styles.statsGrid}>
 						<View style={styles.statsRow}>
 							<StatCard
-								label="Por asignar"
+								label={t('homes.stat.toAssign')}
 								value={summary.porAsignar}
 								iconName="person-add"
 								boxClassName="bg-primary"
 								className="shadow-sm"
 								isLoading={isStatsLoading}
-								accessibilityHint="Abre los reportes aprobados pendientes de asignar"
+								accessibilityHint={t(
+									'homes.manager.hintToAssign',
+								)}
 								onPress={() =>
 									navigateToQueue({
 										status: ReportStatus.APPROVED,
@@ -314,13 +342,15 @@ export default function ManagerHome() {
 								}
 							/>
 							<StatCard
-								label="En atención"
+								label={t('homes.stat.inAttention')}
 								value={summary.enAtencion}
 								iconName="play-circle"
 								boxClassName="bg-brutalist-purple"
 								className="shadow-sm"
 								isLoading={isStatsLoading}
-								accessibilityHint="Abre los reportes asignados y en progreso"
+								accessibilityHint={t(
+									'homes.manager.hintInAttention',
+								)}
 								onPress={() =>
 									navigateToQueue({
 										status: IN_ATTENTION_STATUS_PARAM,
@@ -336,13 +366,15 @@ export default function ManagerHome() {
 
 						<View style={styles.statsRow}>
 							<StatCard
-								label="Por verificar"
+								label={t('homes.stat.toVerify')}
 								value={summary.porVerificar}
 								iconName="checkmark-done"
 								boxClassName="bg-brutalist-green"
 								className="shadow-sm"
 								isLoading={isStatsLoading}
-								accessibilityHint="Abre los reportes resueltos pendientes de verificación"
+								accessibilityHint={t(
+									'homes.manager.hintToVerify',
+								)}
 								onPress={() =>
 									navigateToQueue({
 										status: ReportStatus.RESOLVED,
@@ -355,13 +387,15 @@ export default function ManagerHome() {
 								}
 							/>
 							<StatCard
-								label="Pend. de jefe"
+								label={t('homes.stat.pendingHead')}
 								value={summary.pendientesDeJefe}
 								iconName="hourglass"
 								boxClassName="bg-brutalist-orange"
 								className="shadow-sm"
 								isLoading={isStatsLoading}
-								accessibilityHint="Abre las fallas pendientes de aprobación de jefatura"
+								accessibilityHint={t(
+									'homes.manager.hintPendingHead',
+								)}
 								onPress={() =>
 									navigateToQueue({
 										status: ReportStatus.PENDING_APPROVAL,
@@ -373,16 +407,16 @@ export default function ManagerHome() {
 
 						<View style={styles.statsRow}>
 							<StatCard
-								label="Escalados SLA"
+								label={t('homes.stat.escalatedSla')}
 								value={summary.escalados}
 								iconName="warning"
 								boxClassName="bg-danger"
 								className="shadow-sm"
 								isLoading={isStatsLoading}
-								caption="Plazo 24h vencido"
+								caption={t('homes.manager.slaExpiredCaption')}
 							/>
 							<StatCard
-								label="Resolución"
+								label={t('homes.stat.resolution')}
 								value={formatResolutionTime(
 									summary.avgResolutionTime,
 								)}
@@ -393,8 +427,8 @@ export default function ManagerHome() {
 								isLoading={isStatsLoading}
 								caption={
 									selectedPeriod
-										? 'En el periodo'
-										: 'Últimos 30 días'
+										? t('homes.manager.inPeriodCaption')
+										: t('homes.manager.last30DaysCaption')
 								}
 							/>
 						</View>
@@ -409,10 +443,10 @@ export default function ManagerHome() {
 					<View style={commonStyles.rowBetween}>
 						<View style={styles.attentionHeading}>
 							<StyledText variant="h3">
-								Requiere tu atención
+								{t('homes.manager.attentionTitle')}
 							</StyledText>
 							<StyledText variant="caption" muted>
-								Por asignar o listos para verificar (máx. 5)
+								{t('homes.manager.attentionSubtitle')}
 							</StyledText>
 						</View>
 
@@ -425,7 +459,7 @@ export default function ManagerHome() {
 								variant="captionBold"
 								style={styles.queueLink}
 							>
-								Ver cola
+								{t('homes.manager.viewQueue')}
 							</StyledText>
 						</Pressable>
 					</View>
@@ -460,8 +494,8 @@ export default function ManagerHome() {
 					) : attentionQuery.isError ? (
 						<ErrorState
 							compact
-							title="No se pudo cargar la lista de atención"
-							description="No pudimos obtener los reportes pendientes de tu acción. Intenta nuevamente."
+							title={t('homes.manager.attentionErrorTitle')}
+							description={t('homes.manager.attentionErrorDesc')}
 							onRetry={handleRefresh}
 						/>
 					) : attentionReports.length === 0 ? (
@@ -469,21 +503,23 @@ export default function ManagerHome() {
 							icon="checkmark-circle-outline"
 							title={
 								hasActiveFilters
-									? 'Sin pendientes'
-									: 'Todo al día'
+									? t('homes.manager.noPendingTitle')
+									: t('homes.manager.allCaughtUpTitle')
 							}
 							description={
 								hasActiveFilters
-									? 'No hay reportes por asignar ni por verificar con estos filtros.'
-									: 'No tienes reportes pendientes de asignar o verificar en este momento.'
+									? t('homes.manager.noPendingFilteredDesc')
+									: t('homes.manager.allCaughtUpDesc')
 							}
 						/>
 					) : (
 						<View style={styles.attentionList}>
 							{attentionReports.map((report, index) => {
-								const categoryConfig = getCategoryConfig(
-									report.category,
-								);
+								const categoryConfig =
+									getLocalizedCategoryConfig(
+										report.category,
+										locale,
+									);
 								const statusConfig =
 									STATUS_CONFIG[report.status];
 								const overdue = report.slaDeadline
@@ -492,8 +528,8 @@ export default function ManagerHome() {
 									: false;
 								const actionText =
 									report.status === ReportStatus.APPROVED
-										? 'Por asignar'
-										: 'Por verificar';
+										? t('homes.stat.toAssign')
+										: t('homes.stat.toVerify');
 
 								return (
 									<View key={report.id}>
@@ -537,7 +573,9 @@ export default function ManagerHome() {
 													) : null}
 													{overdue ? (
 														<Tag
-															label="SLA vencido"
+															label={t(
+																'homes.manager.slaOverdueTag',
+															)}
 															icon="warning-outline"
 															backgroundColor={
 																brand.danger
@@ -561,15 +599,21 @@ export default function ManagerHome() {
 												>
 													{report.type ===
 													ReportType.FAULT
-														? 'Falla'
-														: 'Servicio'}{' '}
+														? t(
+																'reports.detail.typeFault',
+															)
+														: t(
+																'reports.detail.typeService',
+															)}{' '}
 													·{' '}
-													{CAMPUS_LABELS[
-														report.sede
-													] ?? report.sede}{' '}
+													{getCampusLabel(
+														report.sede,
+														locale,
+													)}{' '}
 													· {report.location} ·{' '}
 													{formatReportDate(
 														report.createdAt,
+														locale,
 													)}
 												</StyledText>
 											</View>

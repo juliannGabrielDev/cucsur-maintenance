@@ -1,5 +1,6 @@
 import StyledText from '@/components/common/styled-text';
 import BottomSheet from '@/components/ui/bottom-sheets';
+import { useT } from '@/hooks/use-t';
 import { useThemeColors } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +26,7 @@ type SelectProps = {
 
 export function Select({
 	label,
-	placeholder = 'Selecciona una opción...',
+	placeholder,
 	required = false,
 	value,
 	options,
@@ -36,7 +37,9 @@ export function Select({
 }: SelectProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const { colors } = useThemeColors();
+	const { t } = useT();
 	const hasError = !!error;
+	const resolvedPlaceholder = placeholder ?? t('ui.selectPlaceholder');
 
 	return (
 		<View className={cn('mb-4 w-full', className)}>
@@ -75,7 +78,7 @@ export function Select({
 									: 'text-on-surface-variant'
 							}
 						>
-							{value?.label ?? placeholder}
+							{value?.label ?? resolvedPlaceholder}
 						</StyledText>
 					</View>
 
@@ -96,7 +99,7 @@ export function Select({
 			<BottomSheet
 				isOpen={isOpen}
 				onClose={() => setIsOpen(false)}
-				title={label || 'Seleccionar opción'}
+				title={label || t('ui.selectOptionTitle')}
 			>
 				<View className="gap-2 py-2">
 					{options.map((option) => {

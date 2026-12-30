@@ -1,6 +1,7 @@
 import Skeleton from '@/components/common/skeleton';
 import { Tag } from '@/components/common/tag';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -13,15 +14,14 @@ import {
 	ReportType,
 } from '@/types/domain.types';
 import {
-	CAMPUS_LABELS,
-	getCategoryConfig,
 	IMPACT_CONFIG,
 	STATUS_CONFIG,
+	getCampusLabel,
+	getImpactLabel,
+	getLocalizedCategoryConfig,
+	getStatusLabel,
 } from '@/utils/labels';
-import {
-	isTechnicianSpecialtyPreview,
-	SPECIALTY_PREVIEW_LABEL,
-} from '@/utils/queue-meaning';
+import { isTechnicianSpecialtyPreview } from '@/utils/queue-meaning';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Box } from '../common/box';
@@ -60,6 +60,7 @@ export default function ReportCard({
 }: ReportCardProps) {
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles(createSharedStyles);
+	const { t, locale } = useT();
 	const user = useAuthStore((state) => state.user);
 
 	const router = useRouter();
@@ -68,7 +69,7 @@ export default function ReportCard({
 		router.push(`/reports/${id}`);
 	}
 
-	const tagConfig = getCategoryConfig(category);
+	const tagConfig = getLocalizedCategoryConfig(category, locale);
 
 	const statusConfig = STATUS_CONFIG[status];
 	const impactConfig = IMPACT_CONFIG[impact];
@@ -99,7 +100,7 @@ export default function ReportCard({
 							</>
 						) : null}
 						<StyledText variant="caption" muted truncate>
-							{CAMPUS_LABELS[sede] ?? sede}
+							{getCampusLabel(sede, locale)}
 						</StyledText>
 						<View style={styles.dot}></View>
 						<StyledText variant="caption" muted truncate>
@@ -118,7 +119,7 @@ export default function ReportCard({
 							]}
 						></View>
 						<StyledText variant="captionBold">
-							{statusConfig.label}
+							{getStatusLabel(status, locale)}
 						</StyledText>
 					</View>
 				)}
@@ -127,7 +128,7 @@ export default function ReportCard({
 			{isPreview && (
 				<View style={styles.previewRow}>
 					<Tag
-						label={SPECIALTY_PREVIEW_LABEL}
+						label={t('reports.card.specialtyPreview')}
 						icon="eye-outline"
 						backgroundColor={brand.brutalistYellow}
 						textColor="#18181b"
@@ -149,7 +150,7 @@ export default function ReportCard({
 
 				{impactConfig && type === ReportType.FAULT && (
 					<Tag
-						label={impactConfig.label}
+						label={getImpactLabel(impact, locale)}
 						backgroundColor={impactConfig.color}
 						textColor={impactConfig.textColor}
 					/>
@@ -160,10 +161,10 @@ export default function ReportCard({
 
 			<View className="flex-row items-center gap-1">
 				<StyledText variant="captionBold" uppercase>
-					Fecha
+					{t('reports.card.dateLabel')}
 				</StyledText>
 				<StyledText variant="caption" muted>
-					{formatReportDate(createdAt)}
+					{formatReportDate(createdAt, locale)}
 				</StyledText>
 			</View>
 		</Box>

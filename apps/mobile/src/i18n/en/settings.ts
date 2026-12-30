@@ -1,0 +1,56 @@
+import type { settings as esSettings } from '../es-MX/settings';
+
+export const settings: Record<keyof typeof esSettings, string> = {
+	'settings.title': 'Settings',
+	'settings.accountSectionTitle': 'Account & profile',
+	'settings.accountSectionSubtitle': 'View and edit your personal details',
+	'settings.goToProfileA11y': 'Go to my profile',
+	'settings.defaultAccountName': 'My account',
+	'settings.preferencesTitle': 'Preferences',
+	'settings.preferencesSubtitle': 'App appearance and language',
+	'settings.themeLabel': 'Theme',
+	'settings.themeA11y': 'Theme {label}',
+	'settings.theme.light': 'Light',
+	'settings.theme.lightDesc': 'Bright background',
+	'settings.theme.dark': 'Dark',
+	'settings.theme.darkDesc': 'Lower brightness',
+	'settings.theme.system': 'System',
+	'settings.theme.systemDesc': 'Match device',
+	'settings.languageLabel': 'Language',
+	'settings.languageA11y': 'Language {label}',
+	'settings.notificationsTitle': 'Notifications',
+	'settings.notificationsSubtitle': 'System alerts and inbox',
+	'settings.openNotificationsA11y': 'Open notifications inbox',
+	'settings.notificationsInboxRowTitle': 'Notifications inbox',
+	'settings.notificationsInboxRowSubtitle':
+		'View your alerts and mark them as read.',
+	'settings.notificationsPushNote':
+		'Native push notifications will arrive in a post-pilot update.',
+	'settings.sessionsTitle': 'Active sessions',
+	'settings.sessionsSubtitle': 'Devices with active access',
+	'settings.sessionsLoading': 'Loading...',
+	'settings.sessionsCountOne': '{count} active device',
+	'settings.sessionsCountMany': '{count} active devices',
+	'settings.sessionsErrorTitle': 'Could not load your sessions',
+	'settings.sessionsErrorDescription':
+		'Check your connection and try again.',
+	'settings.sessionsEmpty': 'No active sessions found.',
+	'settings.sessionDefaultDevice': 'Device',
+	'settings.sessionStartedAt': 'Started {date}',
+	'settings.sessionCurrentTag': 'Current session',
+	'settings.sessionRevoke': 'Revoke',
+	'settings.sessionRevoking': 'Revoking...',
+	'settings.signOutSectionTitle': 'Session',
+	'settings.signOutSectionSubtitle':
+		'Sign out on this device or all devices',
+	'settings.signOutHere': 'Sign out here',
+	'settings.signOutAll': 'Sign out on all devices',
+	'settings.logoutAlertTitle': 'Sign out?',
+	'settings.logoutAlertMessage':
+		'You will need to sign in again on this device.',
+	'settings.logoutAlertConfirm': 'Sign out',
+	'settings.logoutAllAlertTitle': 'Sign out on all devices?',
+	'settings.logoutAllAlertMessage':
+		'All your active sessions on web and other devices will be disconnected.',
+	'settings.logoutAllAlertConfirm': 'Sign out all',
+};

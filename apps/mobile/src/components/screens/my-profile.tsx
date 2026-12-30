@@ -11,6 +11,7 @@ import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import TopAppBar from '@/components/ui/top-app-bar';
 import { AvatarConfig, DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import {
 	useCancelPendingEmailChange,
@@ -23,7 +24,13 @@ import { useAuthStore } from '@/stores/use-auth-store';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
 import { Role, TechnicianSpecialty } from '@/types/domain.types';
 import { ApiUpdateProfileRequest } from '@/types/users.types';
-import { ROLE_CONFIG, TECHNICIAN_SPECIALTY_CONFIG } from '@/utils/labels';
+import {
+	ROLE_CONFIG,
+	TECHNICIAN_SPECIALTY_CONFIG,
+	getRoleShortLabel,
+	getSpecialtyLabel,
+	getUserStatusLabel,
+} from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
@@ -40,6 +47,7 @@ export default function MyProfileScreen() {
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 
 	// ==========================================
 	// computed
@@ -59,12 +67,13 @@ export default function MyProfileScreen() {
 	const roleConfig = user ? ROLE_CONFIG[user.role] : null;
 	const specialtyConfigs =
 		user?.role === Role.TECHNICIAN
-			? (user.specialties ?? []).map(
-					(specialty) =>
-						TECHNICIAN_SPECIALTY_CONFIG[
-							specialty as TechnicianSpecialty
-						],
-				)
+			? (user.specialties ?? []).map((specialty) => {
+					const typed = specialty as TechnicianSpecialty;
+					return {
+						...TECHNICIAN_SPECIALTY_CONFIG[typed],
+						label: getSpecialtyLabel(typed, locale),
+					};
+				})
 			: [];
 
 	// ==========================================
@@ -121,9 +130,7 @@ export default function MyProfileScreen() {
 			},
 			onError: () => {
 				setAvatarConfig(user?.avatar || DEFAULT_AVATAR);
-				setAvatarError(
-					'No se pudo actualizar tu avatar. Intenta nuevamente.',
-				);
+				setAvatarError(t('profile.avatarSaveError'));
 			},
 		});
 	};
@@ -133,14 +140,10 @@ export default function MyProfileScreen() {
 		setProfileNotice(null);
 		cancelEmailChangeMutation.mutate(undefined, {
 			onSuccess: () => {
-				setProfileNotice(
-					'La solicitud de cambio de correo fue cancelada.',
-				);
+				setProfileNotice(t('profile.emailChangeCancelled'));
 			},
 			onError: () => {
-				setSaveError(
-					'No se pudo cancelar el cambio de correo. Intenta nuevamente.',
-				);
+				setSaveError(t('profile.emailChangeCancelError'));
 			},
 		});
 	};
@@ -171,17 +174,17 @@ export default function MyProfileScreen() {
 								user?.email?.toLowerCase()))
 				) {
 					setProfileNotice(
-						`Te enviamos un enlace de confirmación a ${updatedUser.pendingEmail}. Tu correo actual seguirá activo hasta que lo verifiques.`,
+						t('profile.emailChangeSent', {
+							email: updatedUser.pendingEmail,
+						}),
 					);
 				} else {
-					setProfileNotice('Tu perfil fue actualizado correctamente.');
+					setProfileNotice(t('profile.profileUpdated'));
 				}
 				setIsEditing(false);
 			},
 			onError: () => {
-				setSaveError(
-					'No se pudieron guardar los cambios de tu perfil. Intenta nuevamente.',
-				);
+				setSaveError(t('profile.profileSaveError'));
 			},
 		});
 	};
@@ -198,7 +201,9 @@ export default function MyProfileScreen() {
 					contentContainerStyle={screenStyles.screen}
 					showsVerticalScrollIndicator={false}
 				>
-					<StyledText variant="super">Mi Perfil</StyledText>
+					<StyledText variant="super">
+						{t('profile.title')}
+					</StyledText>
 
 					{/* header */}
 					<View style={[sharedStyles.card, styles.header]}>
@@ -215,9 +220,9 @@ export default function MyProfileScreen() {
 						</View>
 						<View style={styles.tagsContainer}>
 							{/* ROLE TAG */}
-							{roleConfig && (
+							{roleConfig && user && (
 								<Tag
-									label={roleConfig.label}
+									label={getRoleShortLabel(user.role, locale)}
 									icon={roleConfig.icon}
 									backgroundColor={roleConfig.color}
 									textColor={roleConfig.textColor}
@@ -226,7 +231,10 @@ export default function MyProfileScreen() {
 
 							{/* STATUS TAG */}
 							<Tag
-								label={user?.isActive ? 'Activo' : 'Inactivo'}
+								label={getUserStatusLabel(
+									Boolean(user?.isActive),
+									locale,
+								)}
 								backgroundColor={
 									user?.isActive
 										? brand.brutalistGreen
@@ -245,7 +253,7 @@ export default function MyProfileScreen() {
 									variant="labelBold"
 									style={{ alignSelf: 'flex-start' }}
 								>
-									Especialidades:
+									{t('profile.specialtiesLabel')}
 								</StyledText>
 								<View
 									style={{
@@ -285,7 +293,7 @@ export default function MyProfileScreen() {
 								/>
 								<StyledText variant="label">
 									{user?.department?.name ||
-										'Sin Departamento'}
+										t('profile.noDepartment')}
 								</StyledText>
 							</View>
 							{/* joined date */}
@@ -296,7 +304,7 @@ export default function MyProfileScreen() {
 									color={colors.onSurfaceVariant}
 								/>
 								<StyledText variant="label">
-									{formatJoinDate(user?.createdAt)}
+									{formatJoinDate(user?.createdAt, locale)}
 								</StyledText>
 							</View>
 						</View>
@@ -312,7 +320,7 @@ export default function MyProfileScreen() {
 										color={colors.onSurface}
 									/>
 									<StyledText variant="h3">
-										Información de la Cuenta
+										{t('profile.accountInfoTitle')}
 									</StyledText>
 								</View>
 
@@ -346,7 +354,7 @@ export default function MyProfileScreen() {
 										}) => (
 											<Input hasError={!!errors.name}>
 												<Input.Label>
-													Nombre
+													{t('profile.nameLabel')}
 												</Input.Label>
 												<Input.Container>
 													<Input.Icon name="person-outline" />
@@ -371,7 +379,7 @@ export default function MyProfileScreen() {
 										}) => (
 											<Input hasError={!!errors.email}>
 												<Input.Label>
-													Correo
+													{t('profile.emailLabel')}
 												</Input.Label>
 												<Input.Container>
 													<Input.Icon name="mail-outline" />
@@ -392,7 +400,7 @@ export default function MyProfileScreen() {
 
 								{/* avatar */}
 								<StyledText variant="labelBold">
-									Avatar
+									{t('profile.avatarLabel')}
 								</StyledText>
 								<View style={styles.avatarRow}>
 									<Avatar config={avatarConfig} size={80} />
@@ -404,7 +412,7 @@ export default function MyProfileScreen() {
 										}
 									>
 										<Button.Text className="text-sm uppercase">
-											Personalizar
+											{t('profile.customizeAvatar')}
 										</Button.Text>
 									</Button>
 								</View>
@@ -413,7 +421,7 @@ export default function MyProfileScreen() {
 								<View style={styles.dividerDashed} />
 
 								<StyledText variant="bodyBold">
-									Actualizar Contraseña
+									{t('profile.updatePasswordTitle')}
 								</StyledText>
 
 								<View style={styles.fieldsGap}>
@@ -425,8 +433,12 @@ export default function MyProfileScreen() {
 										}) => (
 											<PasswordInput
 												icon="key-outline"
-												label="Nueva Contraseña"
-												placeholder="Opcional (mínimo 8 caracteres)"
+												label={t(
+													'profile.newPasswordLabel',
+												)}
+												placeholder={t(
+													'profile.newPasswordPlaceholder',
+												)}
 												value={value}
 												onChangeText={onChange}
 												error={errors.password?.message}
@@ -441,7 +453,9 @@ export default function MyProfileScreen() {
 										}) => (
 											<PasswordInput
 												icon="shield-checkmark-outline"
-												label="Confirmar Contraseña"
+												label={t(
+													'profile.confirmPasswordLabel',
+												)}
 												placeholder="••••••••"
 												value={value}
 												onChangeText={onChange}
@@ -464,7 +478,7 @@ export default function MyProfileScreen() {
 										}
 									>
 										<Button.Text className="uppercase">
-											Cancelar
+											{t('common.cancel')}
 										</Button.Text>
 									</Button>
 									<Button
@@ -488,7 +502,7 @@ export default function MyProfileScreen() {
 											)}
 										</Button.Icon>
 										<Button.Text className="uppercase">
-											Guardar
+											{t('common.save')}
 										</Button.Text>
 									</Button>
 								</View>
@@ -507,7 +521,7 @@ export default function MyProfileScreen() {
 										/>
 									</Button.Icon>
 									<Button.Text className="text-sm uppercase">
-										Editar
+										{t('common.edit')}
 									</Button.Text>
 								</Button>
 
@@ -518,7 +532,7 @@ export default function MyProfileScreen() {
 										color={colors.onSurface}
 									/>
 									<StyledText variant="h3">
-										Información de la Cuenta
+										{t('profile.accountInfoTitle')}
 									</StyledText>
 								</View>
 
@@ -580,17 +594,20 @@ export default function MyProfileScreen() {
 											/>
 											<View style={{ flex: 1, gap: 2 }}>
 												<StyledText variant="labelBold">
-													Cambio de correo pendiente de verificación
+													{t(
+														'profile.pendingEmailTitle',
+													)}
 												</StyledText>
 												<StyledText
 													variant="caption"
 													muted
 												>
-													Revisa la bandeja de{' '}
-													{user.pendingEmail} para
-													confirmar el cambio. Tu
-													correo actual seguirá activo
-													mientras tanto.
+													{t(
+														'profile.pendingEmailDescription',
+														{
+															email: user.pendingEmail,
+														},
+													)}
 												</StyledText>
 											</View>
 										</View>
@@ -605,8 +622,12 @@ export default function MyProfileScreen() {
 										>
 											<Button.Text className="text-xs uppercase">
 												{cancelEmailChangeMutation.isPending
-													? 'Cancelando...'
-													: 'Cancelar cambio'}
+													? t(
+															'profile.cancellingEmailChange',
+														)
+													: t(
+															'profile.cancelEmailChange',
+														)}
 											</Button.Text>
 										</Button>
 									</View>
@@ -625,7 +646,7 @@ export default function MyProfileScreen() {
 								{/* name */}
 								<View style={styles.infoField}>
 									<StyledText variant="captionBold" muted>
-										Nombre
+										{t('profile.nameLabel')}
 									</StyledText>
 									<StyledText variant="bodyMedium">
 										{user?.name}
@@ -635,7 +656,7 @@ export default function MyProfileScreen() {
 								{/* email */}
 								<View style={styles.infoField}>
 									<StyledText variant="captionBold" muted>
-										Correo
+										{t('profile.emailLabel')}
 									</StyledText>
 									<StyledText variant="bodyMedium">
 										{user?.email}
@@ -645,7 +666,7 @@ export default function MyProfileScreen() {
 								{/* password */}
 								<View style={styles.infoField}>
 									<StyledText variant="captionBold" muted>
-										Contraseña
+										{t('profile.passwordLabel')}
 									</StyledText>
 									<StyledText variant="bodyMedium">
 										••••••••

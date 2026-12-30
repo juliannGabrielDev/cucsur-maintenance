@@ -12,6 +12,7 @@ import UserCard, { UserCardListSkeleton } from '@/components/users/user-card';
 import { rounded } from '@/constants/theme';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useUsersStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { useListUsers } from '@/hooks/use-users';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
@@ -21,6 +22,9 @@ import {
 	ROLE_CONFIG,
 	TECHNICIAN_SPECIALTY_CONFIG,
 	USER_STATUS_CONFIG,
+	getRoleShortLabel,
+	getSpecialtyLabel,
+	getUserStatusLabel,
 } from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
@@ -36,6 +40,7 @@ export default function ManagerUsers() {
 	const insets = useSafeAreaInsets();
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const { t, locale } = useT();
 
 	// ==========================================
 	// fetch set up
@@ -146,14 +151,14 @@ export default function ManagerUsers() {
 							variant="superBlack"
 							style={sharedStyles.title}
 						>
-							Usuarios
+							{t('tabs.users')}
 						</StyledText>
 						<StyledText
 							variant="labelBold"
 							style={sharedStyles.subtitle}
 							muted
 						>
-							Administra los usuarios de la aplicación.
+							{t('homes.manager.usersSubtitle')}
 						</StyledText>
 					</View>
 
@@ -161,7 +166,7 @@ export default function ManagerUsers() {
 					{isStatsError ? (
 						<ErrorState
 							compact
-							title="No se pudieron cargar las estadísticas"
+							title={t('homes.statsErrorTitle')}
 							onRetry={handleRefresh}
 						/>
 					) : (
@@ -174,7 +179,7 @@ export default function ManagerUsers() {
 							style={{ borderRadius: rounded.rnd3xl }}
 						>
 							<StatCard
-								label="En total"
+								label={t('homes.stat.totalCount')}
 								value={stats?.total ?? 0}
 								iconName="people"
 								boxClassName="bg-brutalist-blue"
@@ -182,7 +187,7 @@ export default function ManagerUsers() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Jefes"
+								label={t('homes.stat.heads')}
 								value={stats?.departmentHeads ?? 0}
 								iconName="briefcase"
 								boxClassName="bg-brutalist-purple"
@@ -190,7 +195,7 @@ export default function ManagerUsers() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Técnicos"
+								label={t('homes.stat.technicians')}
 								value={stats?.technicians ?? 0}
 								iconName="build"
 								boxClassName="bg-brutalist-orange"
@@ -198,7 +203,7 @@ export default function ManagerUsers() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Miembros"
+								label={t('homes.stat.members')}
 								value={stats?.members ?? 0}
 								iconName="person"
 								boxClassName="bg-brutalist-cyan"
@@ -206,7 +211,7 @@ export default function ManagerUsers() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Activos"
+								label={t('homes.stat.actives')}
 								value={stats?.actives ?? 0}
 								iconName="checkmark-circle"
 								boxClassName="bg-brutalist-green"
@@ -214,7 +219,7 @@ export default function ManagerUsers() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Inactivos"
+								label={t('homes.stat.inactives')}
 								value={stats?.inactives ?? 0}
 								iconName="close-circle"
 								boxClassName="bg-brutalist-red"
@@ -228,7 +233,7 @@ export default function ManagerUsers() {
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar por nombre o correo..."
+								placeholder={t('homes.searchUsersPlaceholder')}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -238,7 +243,7 @@ export default function ManagerUsers() {
 
 					{/* Filter Section */}
 					<View style={sharedStyles.filterSection}>
-						<FilterChipRow label="Estado:">
+						<FilterChipRow label={t('homes.statusFilter')}>
 							{(
 								Object.keys(USER_STATUS_CONFIG) as (
 									| 'true'
@@ -250,7 +255,10 @@ export default function ManagerUsers() {
 								return (
 									<FilterChip
 										key={key}
-										label={config.label}
+										label={getUserStatusLabel(
+											isActiveValue,
+											locale,
+										)}
 										icon={config.icon}
 										color={config.color}
 										textColor={config.textColor}
@@ -263,13 +271,13 @@ export default function ManagerUsers() {
 							})}
 						</FilterChipRow>
 
-						<FilterChipRow label="Rol:">
+						<FilterChipRow label={t('homes.roleFilter')}>
 							{(Object.keys(ROLE_CONFIG) as Role[]).map((r) => {
 								const config = ROLE_CONFIG[r];
 								return (
 									<FilterChip
 										key={r}
-										label={config.label}
+										label={getRoleShortLabel(r, locale)}
 										icon={config.icon}
 										color={config.color}
 										textColor={config.textColor}
@@ -282,7 +290,7 @@ export default function ManagerUsers() {
 
 						{/* Specialty Filter (shown when role is Technician) */}
 						{selectedRole === Role.TECHNICIAN && (
-							<FilterChipRow label="Especialidad:">
+							<FilterChipRow label={t('homes.specialtyFilter')}>
 								{(
 									Object.keys(
 										TECHNICIAN_SPECIALTY_CONFIG,
@@ -293,7 +301,10 @@ export default function ManagerUsers() {
 									return (
 										<FilterChip
 											key={sp}
-											label={config.label}
+											label={getSpecialtyLabel(
+												sp,
+												locale,
+											)}
 											icon={config.icon}
 											color={config.color}
 											textColor={config.textColor}
@@ -327,7 +338,9 @@ export default function ManagerUsers() {
 											color="white"
 										/>
 									</Button.Icon>
-									<Button.Text>Limpiar</Button.Text>
+									<Button.Text>
+										{t('ui.clearFilters')}
+									</Button.Text>
 								</Button>
 							</View>
 						)}
@@ -338,7 +351,7 @@ export default function ManagerUsers() {
 						<UserCardListSkeleton count={4} />
 					) : isUsersError ? (
 						<ErrorState
-							title="No se pudieron cargar los usuarios"
+							title={t('homes.usersLoadErrorTitle')}
 							onRetry={handleRefresh}
 						/>
 					) : users.length === 0 ? (
@@ -346,13 +359,13 @@ export default function ManagerUsers() {
 							icon="people"
 							title={
 								hasActiveFilters
-									? 'Sin resultados'
-									: 'Sin usuarios'
+									? t('homes.noResults')
+									: t('homes.noUsers')
 							}
 							description={
 								hasActiveFilters
-									? 'Intenta ajustando los filtros o el término de búsqueda.'
-									: 'No hay usuarios registrados en el sistema.'
+									? t('homes.tryAdjustFiltersOrSearch')
+									: t('homes.emptyUsers')
 							}
 						/>
 					) : (

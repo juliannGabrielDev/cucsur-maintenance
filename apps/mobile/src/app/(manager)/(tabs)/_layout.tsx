@@ -1,10 +1,12 @@
 import { DotBackground } from '@/components/ui/dot-background';
 import { CustomTabBar } from '@/components/ui/tabs/custom-tab-bar';
 import TopAppBar from '@/components/ui/top-app-bar';
+import { useT } from '@/hooks/use-t';
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 
 export default function ManagerTabsLayout() {
+	const { t } = useT();
 	return (
 		<View className="bg-surface flex-1">
 			<DotBackground />
@@ -20,7 +22,7 @@ export default function ManagerTabsLayout() {
 				<Tabs.Screen
 					name="index"
 					options={{
-						title: 'Inicio',
+						title: t('tabs.home'),
 						tabBarIcon: 'home' as any,
 					}}
 				/>
@@ -28,7 +30,7 @@ export default function ManagerTabsLayout() {
 				<Tabs.Screen
 					name="faults"
 					options={{
-						title: 'Fallas',
+						title: t('tabs.faults'),
 						tabBarIcon: 'alert-circle' as any,
 					}}
 				/>
@@ -36,7 +38,7 @@ export default function ManagerTabsLayout() {
 				<Tabs.Screen
 					name="services"
 					options={{
-						title: 'Servicios',
+						title: t('tabs.services'),
 						tabBarIcon: 'document-text' as any,
 					}}
 				/>
@@ -44,7 +46,7 @@ export default function ManagerTabsLayout() {
 				<Tabs.Screen
 					name="departments"
 					options={{
-						title: 'Áreas',
+						title: t('tabs.departments'),
 						tabBarIcon: 'business' as any,
 					}}
 				/>
@@ -52,7 +54,7 @@ export default function ManagerTabsLayout() {
 				<Tabs.Screen
 					name="users"
 					options={{
-						title: 'Usuarios',
+						title: t('tabs.users'),
 						tabBarIcon: 'people' as any,
 					}}
 				/>

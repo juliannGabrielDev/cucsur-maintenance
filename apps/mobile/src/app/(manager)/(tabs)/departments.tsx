@@ -15,9 +15,13 @@ import { rounded } from '@/constants/theme';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListDepartments } from '@/hooks/use-departments';
 import { useDepartmentsStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
-import { DEPARTMENT_VISIBILITY_CONFIG } from '@/utils/labels';
+import {
+	DEPARTMENT_VISIBILITY_CONFIG,
+	getDepartmentVisibilityLabel,
+} from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -32,6 +36,7 @@ export default function ManagerDepartments() {
 	const insets = useSafeAreaInsets();
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const { t, locale } = useT();
 
 	// ==========================================
 	// fetch set up
@@ -111,21 +116,21 @@ export default function ManagerDepartments() {
 							variant="superBlack"
 							style={sharedStyles.title}
 						>
-							Áreas
+							{t('tabs.departments')}
 						</StyledText>
 						<StyledText
 							variant="labelBold"
 							style={sharedStyles.subtitle}
 							muted
 						>
-							Administra los lugares del CUCSur.
+							{t('homes.manager.departmentsSubtitle')}
 						</StyledText>
 					</View>
 
 					{isStatsError ? (
 						<ErrorState
 							compact
-							title="No se pudieron cargar las estadísticas"
+							title={t('homes.statsErrorTitle')}
 							onRetry={handleRefresh}
 						/>
 					) : (
@@ -140,7 +145,7 @@ export default function ManagerDepartments() {
 							}}
 						>
 							<StatCard
-								label="En total"
+								label={t('homes.stat.totalCount')}
 								value={stats?.total ?? 0}
 								iconName="business"
 								boxClassName="bg-primary"
@@ -148,7 +153,7 @@ export default function ManagerDepartments() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Públicos"
+								label={t('homes.stat.public')}
 								value={stats?.public ?? 0}
 								iconName="earth"
 								boxClassName="bg-brutalist-green"
@@ -156,7 +161,7 @@ export default function ManagerDepartments() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Privados"
+								label={t('homes.stat.private')}
 								value={stats?.private ?? 0}
 								iconName="lock-closed"
 								boxClassName="bg-brutalist-purple"
@@ -164,7 +169,7 @@ export default function ManagerDepartments() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Sin Jefe"
+								label={t('homes.stat.withoutHead')}
 								value={stats?.withoutHead ?? 0}
 								iconName="sad"
 								boxClassName="bg-brutalist-orange"
@@ -179,7 +184,7 @@ export default function ManagerDepartments() {
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar..."
+								placeholder={t('homes.searchPlaceholder')}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -189,7 +194,7 @@ export default function ManagerDepartments() {
 
 					{/* Filter Section */}
 					<View style={sharedStyles.filterSection}>
-						<FilterChipRow label="Visibilidad:">
+						<FilterChipRow label={t('homes.visibilityFilter')}>
 							{(
 								Object.keys(DEPARTMENT_VISIBILITY_CONFIG) as (
 									| 'true'
@@ -202,7 +207,10 @@ export default function ManagerDepartments() {
 								return (
 									<FilterChip
 										key={key}
-										label={config.label}
+										label={getDepartmentVisibilityLabel(
+											isPublicValue,
+											locale,
+										)}
 										icon={config.icon}
 										color={config.color}
 										textColor={config.textColor}
@@ -233,7 +241,9 @@ export default function ManagerDepartments() {
 											color="white"
 										/>
 									</Button.Icon>
-									<Button.Text>Limpiar</Button.Text>
+									<Button.Text>
+										{t('ui.clearFilters')}
+									</Button.Text>
 								</Button>
 							</View>
 						)}
@@ -244,19 +254,21 @@ export default function ManagerDepartments() {
 						<DepartmentCardListSkeleton count={4} />
 					) : isDepartsError ? (
 						<ErrorState
-							title="No se pudieron cargar las áreas"
+							title={t('homes.departmentsLoadErrorTitle')}
 							onRetry={handleRefresh}
 						/>
 					) : departments.length === 0 ? (
 						<EmptyState
 							icon="business"
 							title={
-								search ? 'Sin resultados' : 'Sin departamentos'
+								search
+									? t('homes.noResults')
+									: t('homes.noDepartments')
 							}
 							description={
 								search
-									? 'Intenta con otro término de búsqueda.'
-									: 'No hay departamentos registrados aún.'
+									? t('homes.tryAnotherSearch')
+									: t('homes.emptyDepartments')
 							}
 						/>
 					) : (

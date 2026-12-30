@@ -2,9 +2,10 @@ import { Button } from '@/components/common/button';
 import StyledText from '@/components/common/styled-text';
 import BottomSheet from '@/components/ui/bottom-sheets';
 import { brand, rounded, spacing } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles, type ThemeColors } from '@/hooks/use-theme';
 import { Priority } from '@/types/domain.types';
-import { PRIORITY_LABELS } from '@/utils/labels';
+import { getPriorityLabel } from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -36,13 +37,14 @@ function PriorityForm({
 	onConfirm: (priority: Priority) => void;
 }) {
 	const styles = useStyles(createStyles);
+	const { t, locale } = useT();
 	const [selected, setSelected] = useState<Priority>(currentPriority);
 	const isUnchanged = selected === currentPriority;
 
 	return (
 		<View style={styles.content}>
 			<StyledText variant="label" muted>
-				Selecciona la nueva prioridad para este reporte.
+				{t('reports.priority.description')}
 			</StyledText>
 
 			<View style={styles.optionsList}>
@@ -67,7 +69,7 @@ function PriorityForm({
 										: undefined
 								}
 							>
-								{PRIORITY_LABELS[option]}
+								{getPriorityLabel(option, locale)}
 							</StyledText>
 							{isSelected && (
 								<Ionicons
@@ -88,7 +90,9 @@ function PriorityForm({
 					disabled={isPending}
 					style={{ flex: 1 }}
 				>
-					<Button.Text className="uppercase">Cancelar</Button.Text>
+					<Button.Text className="uppercase">
+						{t('common.cancel')}
+					</Button.Text>
 				</Button>
 				<Button
 					onPress={() => onConfirm(selected)}
@@ -96,7 +100,9 @@ function PriorityForm({
 					style={{ flex: 1 }}
 				>
 					<Button.Text className="uppercase">
-						{isPending ? 'Guardando...' : 'Guardar'}
+						{isPending
+							? t('reports.priority.saving')
+							: t('common.save')}
 					</Button.Text>
 				</Button>
 			</View>
@@ -111,11 +117,12 @@ export default function PrioritySheet({
 	onClose,
 	onConfirm,
 }: PrioritySheetProps) {
+	const { t } = useT();
 	return (
 		<BottomSheet
 			isOpen={isOpen}
 			onClose={onClose}
-			title="Cambiar Prioridad"
+			title={t('reports.priority.title')}
 		>
 			{isOpen && (
 				<PriorityForm

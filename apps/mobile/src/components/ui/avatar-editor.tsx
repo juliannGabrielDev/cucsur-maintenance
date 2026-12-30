@@ -9,7 +9,9 @@ import {
 	DEFAULT_AVATAR,
 } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles } from '@/hooks/use-theme';
+import type { TranslationKey } from '@/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import React, {
 	startTransition,
@@ -40,25 +42,25 @@ const ACCENTS = {
 
 const SLOTS_METADATA: {
 	id: SlotKey;
-	name: string;
+	labelKey: TranslationKey;
 	icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-	{ id: 'head', name: 'Peinado', icon: 'person' },
-	{ id: 'body', name: 'Ropa', icon: 'shirt' },
-	{ id: 'glasses', name: 'Lentes', icon: 'glasses' },
-	{ id: 'cat', name: 'Mascota', icon: 'paw' },
-	{ id: 'item', name: 'Accesorio', icon: 'gift' },
+	{ id: 'head', labelKey: 'avatar.slot.head', icon: 'person' },
+	{ id: 'body', labelKey: 'avatar.slot.body', icon: 'shirt' },
+	{ id: 'glasses', labelKey: 'avatar.slot.glasses', icon: 'glasses' },
+	{ id: 'cat', labelKey: 'avatar.slot.cat', icon: 'paw' },
+	{ id: 'item', labelKey: 'avatar.slot.item', icon: 'gift' },
 ];
 
 const COLORS_METADATA: {
 	id: ColorKey;
-	name: string;
+	labelKey: TranslationKey;
 	icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-	{ id: 'skin', name: 'Piel', icon: 'color-palette-outline' },
-	{ id: 'hair', name: 'Cabello', icon: 'sparkles-outline' },
-	{ id: 'clothes', name: 'Ropa', icon: 'color-fill-outline' },
-	{ id: 'background', name: 'Fondo', icon: 'image-outline' },
+	{ id: 'skin', labelKey: 'avatar.color.skin', icon: 'color-palette-outline' },
+	{ id: 'hair', labelKey: 'avatar.color.hair', icon: 'sparkles-outline' },
+	{ id: 'clothes', labelKey: 'avatar.color.clothes', icon: 'color-fill-outline' },
+	{ id: 'background', labelKey: 'avatar.color.background', icon: 'image-outline' },
 ];
 
 interface OptionCardProps {
@@ -133,6 +135,7 @@ export default function AvatarEditor({
 	onSave,
 }: AvatarEditorProps) {
 	const styles = useStyles(createStyles);
+	const { t } = useT();
 
 	// Copia local para editar sin guardar
 	const [localConfig, setLocalConfig] = useState<AvatarConfig>({
@@ -186,12 +189,15 @@ export default function AvatarEditor({
 	}, [activeSlot]);
 
 	// Nombre legible de la opción de parte
-	const getOptionLabel = useCallback((slot: string, id: string) => {
-		const key = `${slot}-${id}`;
-		if (AVATAR_LABELS[key]) return AVATAR_LABELS[key];
-		if (id === '000') return 'Ninguno';
-		return `Opción ${parseInt(id, 10)}`;
-	}, []);
+	const getOptionLabel = useCallback(
+		(slot: string, id: string) => {
+			const key = `${slot}-${id}`;
+			if (AVATAR_LABELS[key]) return AVATAR_LABELS[key];
+			if (id === '000') return t('common.none');
+			return t('avatar.optionFallback', { num: parseInt(id, 10) });
+		},
+		[t],
+	);
 
 	const handleSelectOption = useCallback(
 		(optId: string) => {
@@ -234,7 +240,7 @@ export default function AvatarEditor({
 		<BottomSheet
 			isOpen={isOpen}
 			onClose={onClose}
-			title="¡Personaliza tu Avatar!"
+			title={t('avatar.editorTitle')}
 			snapPoints={['88%']}
 		>
 			{isOpen && (
@@ -265,7 +271,7 @@ export default function AvatarEditor({
 									/>
 								</Button.Icon>
 								<Button.Text className="uppercase">
-									Aleatorio
+									{t('avatar.random')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -311,7 +317,7 @@ export default function AvatarEditor({
 											: styles.slotChipTextInactive,
 									]}
 								>
-									{slot.name}
+									{t(slot.labelKey)}
 								</StyledText>
 							</Pressable>
 						);
@@ -362,7 +368,9 @@ export default function AvatarEditor({
 										color={ACCENTS.iconMuted}
 									/>
 									<StyledText style={styles.colorAttrLabel}>
-										Color de {colorAttr.name}
+										{t('avatar.colorLabel', {
+											name: t(colorAttr.labelKey),
+										})}
 									</StyledText>
 								</View>
 								<View style={styles.swatchContainer}>
@@ -418,14 +426,14 @@ export default function AvatarEditor({
 						<View style={styles.actionButtonLeft}>
 							<Button variant="nothing" onPress={onClose}>
 								<Button.Text className="uppercase">
-									Cancelar
+									{t('common.cancel')}
 								</Button.Text>
 							</Button>
 						</View>
 						<View style={styles.actionButton}>
 							<Button variant="primary" onPress={handleSave}>
 								<Button.Text className="uppercase">
-									Guardar
+									{t('common.save')}
 								</Button.Text>
 							</Button>
 						</View>

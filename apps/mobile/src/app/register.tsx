@@ -9,12 +9,13 @@ import { PasswordInput } from '@/components/forms/password-input';
 import { Select } from '@/components/forms/select';
 import { DotBackground } from '@/components/ui/dot-background';
 import { brand } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useThemeColors } from '@/hooks/use-theme';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import { credentialsSchema, identitySchema } from '@/schemas/auth.zod';
 import { api } from '@/services/api';
 import { Role, TechnicianSpecialty } from '@/types/domain.types';
-import { ROLE_LABELS, SPECIALTY_LABELS } from '@/utils/labels';
+import { getRoleLabel, getSpecialtyLabel } from '@/utils/labels';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -56,6 +57,7 @@ function errorText(error: unknown) {
 export default function RegisterScreen() {
 	const insets = useSafeAreaInsets();
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 	const { width, height } = useWindowDimensions();
 	const gutter = width < 360 ? 16 : 20;
 	const { resend } = useLocalSearchParams<{ resend?: string }>();
@@ -82,7 +84,7 @@ export default function RegisterScreen() {
 			(await api.get<{ id: string; name: string }[]>('/departments/public/list')).data.map(
 				({ id, name }) => ({ value: id, label: name }),
 			),
-		meta: { errorMessage: 'No se pudieron cargar las áreas.' },
+		meta: { errorMessage: t('register.errorDepartments') },
 	});
 	const invitation = useMutation({
 		mutationFn: async () =>
@@ -91,7 +93,7 @@ export default function RegisterScreen() {
 					code: code.trim(),
 				})
 			).data,
-		meta: { errorMessage: 'No se pudo validar la invitación.' },
+		meta: { errorMessage: t('register.errorValidateCode') },
 		gcTime: 0,
 	});
 	const staff = method === 'staff';
@@ -114,14 +116,14 @@ export default function RegisterScreen() {
 				...affiliation,
 			});
 		},
-		meta: { errorMessage: 'No se pudo completar el registro.' },
+		meta: { errorMessage: t('register.errorRegister') },
 		gcTime: 0,
 	});
 	const resendLink = useMutation({
 		mutationFn: async (email: string) => {
 			await api.post('/auth/resend-verification', { email });
 		},
-		meta: { errorMessage: 'No se pudo reenviar el enlace.' },
+		meta: { errorMessage: t('register.errorResend') },
 		gcTime: 0,
 	});
 	const busy = invitation.isPending || registration.isPending || resendLink.isPending;
@@ -149,7 +151,7 @@ export default function RegisterScreen() {
 				go('sent');
 			},
 			onError: (err) => {
-				setError(errorText(err) ?? 'Revisa tus datos e inténtalo de nuevo.');
+				setError(errorText(err) ?? t('register.errorFallback'));
 				registration.reset();
 			},
 		});
@@ -160,18 +162,22 @@ export default function RegisterScreen() {
 		if (step === 'identity') {
 			if (await trigger(['name', 'email'])) go(steps[progress]);
 		} else if (step === 'affiliation') {
-			if (method !== 'public' && !code.trim()) return setError('Escribe tu código.');
+			if (method !== 'public' && !code.trim())
+				return setError(t('register.errorEmptyCode'));
 			if (method === 'staff' && !invitation.data) {
 				invitation.mutate(undefined, {
 					onSuccess: ({ role }) => {
 						if (role !== Role.TECHNICIAN) go('identity');
 					},
-					onError: (err) => setError(errorText(err) ?? 'Revisa el código de invitación.'),
+					onError: (err) =>
+						setError(
+							errorText(err) ?? t('register.errorCheckCode'),
+						),
 				});
 				return;
 			}
 			if (technician && !specialties.length)
-				return setError('Selecciona al menos una especialidad.');
+				return setError(t('register.errorSelectSpecialty'));
 			go(steps[progress]);
 		} else if (step === 'password') {
 			await submit();
@@ -187,11 +193,14 @@ export default function RegisterScreen() {
 		} else login();
 	}
 	const titles = {
-		identity: 'Datos personales',
-		affiliation: method === 'staff' ? 'Código de activación' : 'Carrera o área (opcional)',
-		password: 'Seguridad',
-		sent: 'Revisa tu correo',
-		resend: 'Solicita otro enlace',
+		identity: t('register.titleIdentity'),
+		affiliation:
+			method === 'staff'
+				? t('register.titleAffiliationStaff')
+				: t('register.titleAffiliationMember'),
+		password: t('register.titlePassword'),
+		sent: t('register.titleSent'),
+		resend: t('register.titleResend'),
 	};
 
 	function switchMethod(next: RegistrationMethod) {
@@ -200,16 +209,16 @@ export default function RegisterScreen() {
 		changeCode('');
 	}
 	const action = {
-		identity: 'Siguiente',
+		identity: t('common.next'),
 		affiliation:
 			method === 'public' && !departmentId
-				? 'Omitir'
+				? t('common.skip')
 				: method === 'staff' && !invitation.data
-					? 'Validar código'
-					: 'Siguiente',
-		password: 'Crear cuenta',
-		sent: 'Iniciar sesión',
-		resend: 'Reenviar enlace',
+					? t('register.validateCode')
+					: t('common.next'),
+		password: t('register.createAccount'),
+		sent: t('auth.signIn'),
+		resend: t('register.resendButton'),
 	}[step];
 
 	function toggleSpecialty(item: TechnicianSpecialty, checked: boolean) {
@@ -249,14 +258,14 @@ export default function RegisterScreen() {
 									lineHeight: compact ? 34 : 52,
 								}}
 							>
-								CUCSur
+								{t('common.appName')}
 							</StyledText>
 							<StyledText
 								variant={compact ? 'captionSemiBold' : 'bodyBold'}
 								muted
 								style={styles.center}
 							>
-								Reportes de Mantenimiento
+								{t('common.appSubtitle')}
 							</StyledText>
 						</View>
 					</View>
@@ -268,10 +277,15 @@ export default function RegisterScreen() {
 							<View style={styles.progress}>
 								<View style={styles.heading}>
 									<StyledText variant="h1">
-										{staff ? 'Registro de personal' : '¡Regístrate!'}
+										{staff
+											? t('register.staffHeading')
+											: t('register.memberHeading')}
 									</StyledText>
 									<StyledText variant="label" muted>
-										Paso {progress} de 3
+										{t('register.stepProgress', {
+											step: progress,
+											total: 3,
+										})}
 									</StyledText>
 								</View>
 								<View style={styles.track}>
@@ -303,13 +317,17 @@ export default function RegisterScreen() {
 									style={styles.title}
 									accessibilityLiveRegion="polite"
 								>
-									Código validado ·{' '}
-									{[
-										ROLE_LABELS[invitation.data.role],
-										invitation.data.departmentName,
-									]
-										.filter(Boolean)
-										.join(' · ')}
+									{t('register.validatedCode', {
+										details: [
+											getRoleLabel(
+												invitation.data.role,
+												locale,
+											),
+											invitation.data.departmentName,
+										]
+											.filter(Boolean)
+											.join(' · '),
+									})}
 								</StyledText>
 							)}
 						{(step === 'identity' || step === 'resend') &&
@@ -325,8 +343,12 @@ export default function RegisterScreen() {
 											<Input hasError={!!fieldState.error}>
 												<Input.Label required>
 													{mail
-														? 'Correo institucional'
-														: 'Nombre completo'}
+														? t(
+																'register.institutionalEmailLabel',
+															)
+														: t(
+																'register.fullNameLabel',
+															)}
 												</Input.Label>
 												<Input.Container>
 													<Input.Icon
@@ -347,8 +369,12 @@ export default function RegisterScreen() {
 														}
 														placeholder={
 															mail
-																? 'nombre@cucsur.udg.mx'
-																: 'Nombre y apellidos'
+																? t(
+																		'register.institutionalEmailPlaceholder',
+																	)
+																: t(
+																		'register.fullNamePlaceholder',
+																	)
 														}
 													/>
 												</Input.Container>
@@ -364,17 +390,16 @@ export default function RegisterScreen() {
 							<>
 								{staff && !invitation.data && (
 									<StyledText muted style={styles.title}>
-										Ingresa el código que te proporcionó la administración para
-										validar tu rol.
+										{t('register.staffInstructions')}
 									</StyledText>
 								)}
 								{method !== 'staff' && (
 									<View className="mb-5 gap-3">
 										<StyledText muted>
-											Puedes crear tu cuenta sin elegir una carrera o área.
+											{t('register.memberOptionalHint')}
 										</StyledText>
 										<Checkbox
-											label="Tengo un código de área privada"
+											label={t('register.hasPrivateCode')}
 											checked={method === 'private'}
 											onChange={(checked) =>
 												switchMethod(checked ? 'private' : 'public')
@@ -387,9 +412,16 @@ export default function RegisterScreen() {
 										<Skeleton height={56} />
 									) : departments.data?.length ? (
 										<Select
-											placeholder="Sin carrera o área"
+											placeholder={t(
+												'register.noDepartment',
+											)}
 											options={[
-												{ label: 'Sin carrera o área', value: '' },
+												{
+													label: t(
+														'register.noDepartment',
+													),
+													value: '',
+												},
 												...departments.data,
 											]}
 											value={
@@ -408,15 +440,21 @@ export default function RegisterScreen() {
 											style={styles.invitation}
 											onPress={() => departments.refetch()}
 										>
-											<ActionText>Recargar áreas</ActionText>
+											<ActionText>
+												{t(
+													'register.reloadDepartments',
+												)}
+											</ActionText>
 										</Pressable>
 									)
 								) : (
 									<Input>
 										<Input.Label required>
 											{method === 'staff'
-												? 'Código de acceso'
-												: 'Código de área privada'}
+												? t('register.staffCodeLabel')
+												: t(
+														'register.privateCodeLabel',
+													)}
 										</Input.Label>
 										<Input.Container>
 											<Input.Icon name="key-outline" />
@@ -426,7 +464,9 @@ export default function RegisterScreen() {
 												onChangeText={changeCode}
 												autoCorrect={false}
 												autoCapitalize="none"
-												placeholder="Escribe el código recibido"
+												placeholder={t(
+													'register.codePlaceholder',
+												)}
 											/>
 										</Input.Container>
 									</Input>
@@ -434,12 +474,15 @@ export default function RegisterScreen() {
 								{technician && (
 									<View className="mt-3 gap-2">
 										<StyledText variant="labelBold">
-											Elige una o más especialidades
+											{t('register.selectSpecialties')}
 										</StyledText>
 										{Object.values(TechnicianSpecialty).map((item) => (
 											<Checkbox
 												key={item}
-												label={SPECIALTY_LABELS[item]}
+												label={getSpecialtyLabel(
+													item,
+													locale,
+												)}
 												checked={specialties.includes(item)}
 												onChange={(checked) =>
 													toggleSpecialty(item, checked)
@@ -453,7 +496,7 @@ export default function RegisterScreen() {
 						{step === 'password' && (
 							<>
 								<StyledText className="mb-4" muted>
-									Usa al menos 6 caracteres.
+									{t('register.passwordHint')}
 								</StyledText>
 								{(['password', 'confirmPassword'] as const).map((name) => (
 									<Controller
@@ -466,8 +509,12 @@ export default function RegisterScreen() {
 												editable={!busy}
 												label={
 													name === 'password'
-														? 'Contraseña'
-														: 'Confirmar contraseña'
+														? t(
+																'register.passwordLabel',
+															)
+														: t(
+																'register.confirmPasswordLabel',
+															)
 												}
 												autoComplete="new-password"
 												value={field.value}
@@ -484,14 +531,12 @@ export default function RegisterScreen() {
 							<View className="gap-3">
 								<StyledText>
 									{resend === '1'
-										? 'Si la cuenta sigue pendiente, recibirás un enlace en'
-										: 'Enviamos un enlace de verificación a'}
+										? t('register.sentResendText')
+										: t('register.sentDefaultText')}
 								</StyledText>
 								<StyledText variant="bodyBold">{email}</StyledText>
 								<StyledText muted>
-									Abre el enlace en tu navegador y vuelve a la app para iniciar
-									sesión. El enlace vence en 24 horas y solo se puede usar una
-									vez.
+									{t('register.sentInstructions')}
 								</StyledText>
 								<Pressable
 									disabled={busy}
@@ -500,12 +545,14 @@ export default function RegisterScreen() {
 									className="py-3"
 								>
 									<ActionText bold>
-										{resendLink.isPending ? 'Enviando…' : 'Reenviar enlace'}
+										{resendLink.isPending
+											? t('register.sending')
+											: t('register.resendButton')}
 									</ActionText>
 								</Pressable>
 								{resendLink.isSuccess && (
 									<StyledText accessibilityLiveRegion="polite" variant="label">
-										Solicitud enviada. Revisa también el correo no deseado.
+										{t('register.resendSuccess')}
 									</StyledText>
 								)}
 							</View>
@@ -519,7 +566,7 @@ export default function RegisterScreen() {
 										contentClassName="px-3 py-3"
 										disabled={busy}
 										accessibilityRole="button"
-										accessibilityLabel="Atrás"
+										accessibilityLabel={t('common.back')}
 										onPress={() => go(steps[progress - 2])}
 									>
 										<Ionicons name="arrow-back" size={21} color="white" />
@@ -553,16 +600,22 @@ export default function RegisterScreen() {
 									}}
 								>
 									{staff ? (
-										<ActionText>Volver al registro de miembro</ActionText>
+										<ActionText>
+											{t('register.switchToMember')}
+										</ActionText>
 									) : (
 										<ActionText>
-											Soy{' '}
+											{t('register.switchToStaffPrefix')}
 											<StyledText variant="labelBold">
-												Jefe de Área
-											</StyledText>{' '}
-											o parte del{' '}
+												{t(
+													'register.switchToStaffRole1',
+												)}
+											</StyledText>
+											{t('register.switchToStaffMiddle')}
 											<StyledText variant="labelBold">
-												Personal de Mantenimiento
+												{t(
+													'register.switchToStaffRole2',
+												)}
 											</StyledText>
 										</ActionText>
 									)}
@@ -578,8 +631,10 @@ export default function RegisterScreen() {
 							style={styles.login}
 						>
 							<ActionText>
-								¿Ya tienes una cuenta?{' '}
-								<StyledText variant="labelBold">Iniciar sesión</StyledText>
+								{t('register.alreadyHaveAccount')}
+								<StyledText variant="labelBold">
+									{t('register.loginAction')}
+								</StyledText>
 							</ActionText>
 						</Pressable>
 					)}

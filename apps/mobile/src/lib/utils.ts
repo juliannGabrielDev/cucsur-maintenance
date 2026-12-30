@@ -13,15 +13,22 @@ export function cn(...inputs: ClassValue[]) {
  * @param {string | Date} createdAt - The date to format
  * @returns {string} The formatted date
  */
-export function formatJoinDate(createdAt?: string | Date): string {
-	if (!createdAt) return 'Fecha desconocida';
+export function formatJoinDate(
+	createdAt?: string | Date,
+	locale: 'es-MX' | 'en' = 'es-MX',
+): string {
+	if (!createdAt) {
+		return locale === 'en' ? 'Unknown date' : 'Fecha desconocida';
+	}
 	const date = new Date(createdAt);
-	const formatter = new Intl.DateTimeFormat('es-ES', {
+	const intlLocale = locale === 'en' ? 'en-US' : 'es-MX';
+	const formatter = new Intl.DateTimeFormat(intlLocale, {
 		month: 'long',
 		year: 'numeric',
 	});
 	const formatted = formatter.format(date);
-	return `Se unió en ${formatted.charAt(0).toUpperCase() + formatted.slice(1)}`;
+	const capitalized = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+	return locale === 'en' ? `Joined ${capitalized}` : `Se unió en ${capitalized}`;
 }
 
 /**
@@ -29,15 +36,22 @@ export function formatJoinDate(createdAt?: string | Date): string {
  * @param {string | Date} createdAt - The date to format
  * @returns {string} The formatted date
  */
-export function formatCreatedDate(createdAt?: string | Date): string {
-	if (!createdAt) return 'Fecha desconocida';
+export function formatCreatedDate(
+	createdAt?: string | Date,
+	locale: 'es-MX' | 'en' = 'es-MX',
+): string {
+	if (!createdAt) {
+		return locale === 'en' ? 'Unknown date' : 'Fecha desconocida';
+	}
 	const date = new Date(createdAt);
-	const formatter = new Intl.DateTimeFormat('es-ES', {
+	const intlLocale = locale === 'en' ? 'en-US' : 'es-MX';
+	const formatter = new Intl.DateTimeFormat(intlLocale, {
 		month: 'long',
 		year: 'numeric',
 	});
 	const formatted = formatter.format(date);
-	return `Creado en ${formatted.charAt(0).toUpperCase() + formatted.slice(1)}`;
+	const capitalized = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+	return locale === 'en' ? `Created ${capitalized}` : `Creado en ${capitalized}`;
 }
 
 /**
@@ -45,10 +59,16 @@ export function formatCreatedDate(createdAt?: string | Date): string {
  * @param {string | Date} createdAt - The date to format
  * @returns {string} The formatted date
  */
-export function formatReportDate(createdAt?: string | Date): string {
-	if (!createdAt) return 'Fecha desconocida';
+export function formatReportDate(
+	createdAt?: string | Date,
+	locale: 'es-MX' | 'en' = 'es-MX',
+): string {
+	if (!createdAt) {
+		return locale === 'en' ? 'Unknown date' : 'Fecha desconocida';
+	}
 	const date = new Date(createdAt);
-	const formatter = new Intl.DateTimeFormat('es-ES', {
+	const intlLocale = locale === 'en' ? 'en-US' : 'es-MX';
+	const formatter = new Intl.DateTimeFormat(intlLocale, {
 		day: '2-digit',
 		month: '2-digit',
 		year: 'numeric',

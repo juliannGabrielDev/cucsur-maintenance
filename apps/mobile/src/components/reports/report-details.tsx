@@ -6,6 +6,7 @@ import {
 	useReportTransition,
 	useUpdateReportPriority,
 } from '@/hooks/use-reports';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
 import { evidenceImageSource } from '@/services/api';
@@ -14,11 +15,13 @@ import { commonStyles, createSharedStyles } from '@/styles/common';
 import { ReportStatus, ReportType, Role } from '@/types/domain.types';
 import { ApiReport } from '@/types/reports.types';
 import {
-	CAMPUS_LABELS,
-	getCategoryConfig,
 	IMPACT_CONFIG,
-	PRIORITY_LABELS,
 	STATUS_CONFIG,
+	getCampusLabel,
+	getImpactLabel,
+	getLocalizedCategoryConfig,
+	getPriorityLabel,
+	getStatusLabel,
 } from '@/utils/labels';
 import { getLatestRejectionReason } from '@/utils/rejection-reason';
 import { getLatestReopenReason } from '@/utils/reopen-reason';
@@ -103,6 +106,7 @@ interface EvidenceImagesProps {
 function EvidenceImages({ urls }: EvidenceImagesProps) {
 	const styles = useStyles((c) => createStyles(c));
 	const { colors } = useThemeColors();
+	const { t } = useT();
 	const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 	const token = useAuthStore((state) => state.token);
@@ -145,7 +149,7 @@ function EvidenceImages({ urls }: EvidenceImagesProps) {
 							muted
 							style={{ textAlign: 'center' }}
 						>
-							No se pudo cargar.
+							{t('reports.evidence.loadError')}
 						</StyledText>
 					</View>
 				) : (
@@ -177,7 +181,7 @@ function EvidenceImages({ urls }: EvidenceImagesProps) {
 							muted
 							style={{ textAlign: 'center' }}
 						>
-							No se adjuntaron imágenes.
+							{t('reports.evidence.empty')}
 						</StyledText>
 					</View>
 				) : urls.length >= 2 ? (
@@ -207,6 +211,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const { colors, isDark } = useThemeColors();
+	const { t, locale } = useT();
 	const rejectionAccentColor = isDark ? brand.danger : '#b91c1c';
 	const reopenAccentColor = isDark ? brand.secondary : '#b45309';
 
@@ -343,7 +348,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						uppercase
 						style={styles.badge}
 					>
-						Reporte No.
+						{t('reports.detail.numberLabel')}
 					</StyledText>
 					<StyledText variant="labelBold" truncate>
 						#{report.id}
@@ -355,7 +360,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				</StyledText>
 
 				<Tag
-					label={STATUS_CONFIG[report.status].label}
+					label={getStatusLabel(report.status, locale)}
 					backgroundColor={STATUS_CONFIG[report.status].color}
 					textColor={STATUS_CONFIG[report.status].textColor}
 					style={{
@@ -382,7 +387,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Iniciar Trabajo
+									{t('reports.detail.startWork')}
 								</Button.Text>
 							</Button>
 						)}
@@ -393,7 +398,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Resolver
+									{t('reports.detail.resolve')}
 								</Button.Text>
 							</Button>
 						)}
@@ -404,7 +409,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Cerrar Reporte
+									{t('reports.detail.closeReport')}
 								</Button.Text>
 							</Button>
 						)}
@@ -416,7 +421,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Reabrir
+									{t('reports.detail.reopen')}
 								</Button.Text>
 							</Button>
 						)}
@@ -427,7 +432,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Aprobar
+									{t('reports.detail.approve')}
 								</Button.Text>
 							</Button>
 						)}
@@ -439,7 +444,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Rechazar
+									{t('reports.detail.reject')}
 								</Button.Text>
 							</Button>
 						)}
@@ -451,7 +456,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								disabled={transitionMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Cancelar
+									{t('reports.detail.cancelReport')}
 								</Button.Text>
 							</Button>
 						)}
@@ -462,9 +467,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 
 				<StyledText variant="label" style={{ textAlign: 'right' }}>
 					<StyledText variant="labelBold">
-						Última actualización:
+						{t('reports.detail.lastUpdated')}
 					</StyledText>{' '}
-					{formatReportDate(report.updatedAt)}
+					{formatReportDate(report.updatedAt, locale)}
 				</StyledText>
 
 				<View
@@ -479,7 +484,10 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 			<View
 				className="shadow-sm"
 				style={[sharedStyles.card, styles.guidanceCard]}
-				accessibilityLabel={`Propietario actual: ${guidance.owner}. Siguiente acción: ${guidance.nextAction}`}
+				accessibilityLabel={t('reports.detail.guidanceA11y', {
+					owner: guidance.owner,
+					nextAction: guidance.nextAction,
+				})}
 			>
 				<View style={styles.guidanceRow}>
 					<View
@@ -496,14 +504,14 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					</View>
 					<View style={styles.guidanceContent}>
 						<StyledText variant="captionBold" uppercase muted>
-							Propietario actual
+							{t('reports.detail.currentOwner')}
 						</StyledText>
 						<StyledText variant="labelBold">
 							{guidance.owner}
 						</StyledText>
 						<StyledText variant="label" muted>
 							<StyledText variant="labelBold">
-								Siguiente acción:
+								{t('reports.detail.nextAction')}
 							</StyledText>{' '}
 							{guidance.nextAction}
 						</StyledText>
@@ -532,7 +540,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 			</View>
 
 			<SectionTitle
-				title="Detalles"
+				title={t('reports.detail.detailsTitle')}
 				indicatorStyle={{
 					backgroundColor: STATUS_CONFIG[report.status].color,
 				}}
@@ -543,21 +551,26 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				style={[sharedStyles.card, { gap: spacing.sp2 }]}
 			>
 				<View style={commonStyles.rowBetween}>
-					<StyledText variant="bodyBold">Tipo</StyledText>
+					<StyledText variant="bodyBold">
+						{t('reports.detail.typeLabel')}
+					</StyledText>
 					<StyledText>
 						{report.type === ReportType.FAULT
-							? 'Falla'
-							: 'Servicio'}
+							? t('reports.detail.typeFault')
+							: t('reports.detail.typeService')}
 					</StyledText>
 				</View>
 
 				<View style={sharedStyles.divider} />
 
 				<View style={commonStyles.rowBetween}>
-					<StyledText variant="bodyBold">Categoría</StyledText>
+					<StyledText variant="bodyBold">
+						{t('reports.detail.categoryLabel')}
+					</StyledText>
 					{(() => {
-						const categoryConfig = getCategoryConfig(
+						const categoryConfig = getLocalizedCategoryConfig(
 							report.category,
+							locale,
 						);
 						if (!categoryConfig) return null;
 						return (
@@ -579,9 +592,11 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						{ flex: 1, gap: spacing.sp2 },
 					]}
 				>
-					<StyledText variant="bodyBold">Sede</StyledText>
+					<StyledText variant="bodyBold">
+						{t('reports.detail.campusLabel')}
+					</StyledText>
 					<StyledText truncate>
-						{CAMPUS_LABELS[report.sede]}
+						{getCampusLabel(report.sede, locale)}
 					</StyledText>
 				</View>
 
@@ -593,7 +608,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						{ flexWrap: 'wrap', gap: spacing.sp2 },
 					]}
 				>
-					<StyledText variant="bodyBold">¿Dónde?</StyledText>
+					<StyledText variant="bodyBold">
+						{t('reports.detail.whereLabel')}
+					</StyledText>
 					<StyledText>{report.location}</StyledText>
 				</View>
 
@@ -602,9 +619,11 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						<View style={sharedStyles.divider} />
 
 						<View style={commonStyles.rowBetween}>
-							<StyledText variant="bodyBold">Impacto</StyledText>
+							<StyledText variant="bodyBold">
+								{t('reports.detail.impactLabel')}
+							</StyledText>
 							<Tag
-								label={IMPACT_CONFIG[report.impact].label}
+								label={getImpactLabel(report.impact, locale)}
 								backgroundColor={
 									IMPACT_CONFIG[report.impact].color
 								}
@@ -619,15 +638,19 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				<View style={sharedStyles.divider} />
 
 				<View style={commonStyles.rowBetween}>
-					<StyledText variant="bodyBold">Prioridad</StyledText>
+					<StyledText variant="bodyBold">
+						{t('reports.detail.priorityLabel')}
+					</StyledText>
 					<View style={[commonStyles.rowCenter, { gap: spacing.sp2 }]}>
 						<StyledText>
-							{PRIORITY_LABELS[report.priority]}
+							{getPriorityLabel(report.priority, locale)}
 						</StyledText>
 						{canEditPriority && (
 							<Pressable
 								accessibilityRole="button"
-								accessibilityLabel="Cambiar prioridad"
+								accessibilityLabel={t(
+									'reports.detail.changePriorityA11y',
+								)}
 								hitSlop={8}
 								disabled={priorityMutation.isPending}
 								onPress={() => setIsPrioritySheetOpen(true)}
@@ -636,7 +659,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 									variant="captionBold"
 									style={styles.managerLink}
 								>
-									Cambiar
+									{t('reports.detail.change')}
 								</StyledText>
 							</Pressable>
 						)}
@@ -646,9 +669,11 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				<View style={sharedStyles.divider} />
 
 				<View style={[commonStyles.rowBetween, { gap: spacing.sp2 }]}>
-					<StyledText variant="bodyBold">Creado el</StyledText>
+					<StyledText variant="bodyBold">
+						{t('reports.detail.createdAtLabel')}
+					</StyledText>
 					<StyledText>
-						{formatReportDate(report.createdAt)}
+						{formatReportDate(report.createdAt, locale)}
 					</StyledText>
 				</View>
 
@@ -663,13 +688,13 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 							]}
 						>
 							<StyledText variant="bodyBold">
-								Plazo SLA
+								{t('reports.detail.slaDeadlineLabel')}
 							</StyledText>
 							<StyledText
 								variant="labelBold"
 								style={{ color: rejectionAccentColor }}
 							>
-								{formatReportDate(report.slaDeadline)}
+								{formatReportDate(report.slaDeadline, locale)}
 							</StyledText>
 						</View>
 					</>
@@ -680,7 +705,16 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				<View
 					style={styles.reopenCallout}
 					accessibilityRole="text"
-					accessibilityLabel={`Motivo de la reapertura: ${reopenReason.comment}${reopenReason.changedBy?.name ? `. Reabierto por ${reopenReason.changedBy.name}` : ''}`}
+					accessibilityLabel={
+						reopenReason.changedBy?.name
+							? t('reports.detail.reopenReasonByA11y', {
+									comment: reopenReason.comment ?? '',
+									name: reopenReason.changedBy.name,
+								})
+							: t('reports.detail.reopenReasonA11y', {
+									comment: reopenReason.comment ?? '',
+								})
+					}
 				>
 					<View style={styles.rejectionHeader}>
 						<Ionicons
@@ -693,7 +727,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 							uppercase
 							style={{ color: reopenAccentColor }}
 						>
-							Motivo de la reapertura
+							{t('reports.detail.reopenReasonTitle')}
 						</StyledText>
 					</View>
 					<StyledText variant="body">
@@ -701,7 +735,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					</StyledText>
 					{reopenReason.changedBy?.name ? (
 						<StyledText variant="caption" muted>
-							Reabierto por {reopenReason.changedBy.name}
+							{t('reports.detail.reopenedBy', {
+								name: reopenReason.changedBy.name,
+							})}
 						</StyledText>
 					) : null}
 				</View>
@@ -711,7 +747,16 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				<View
 					style={styles.rejectionCallout}
 					accessibilityRole="text"
-					accessibilityLabel={`Motivo del rechazo: ${rejectionReason.comment}${rejectionReason.changedBy?.name ? `. Rechazado por ${rejectionReason.changedBy.name}` : ''}`}
+					accessibilityLabel={
+						rejectionReason.changedBy?.name
+							? t('reports.detail.rejectionReasonByA11y', {
+									comment: rejectionReason.comment ?? '',
+									name: rejectionReason.changedBy.name,
+								})
+							: t('reports.detail.rejectionReasonA11y', {
+									comment: rejectionReason.comment ?? '',
+								})
+					}
 				>
 					<View style={styles.rejectionHeader}>
 						<Ionicons
@@ -724,7 +769,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 							uppercase
 							style={{ color: rejectionAccentColor }}
 						>
-							Motivo del rechazo
+							{t('reports.detail.rejectionReasonTitle')}
 						</StyledText>
 					</View>
 					<StyledText variant="body">
@@ -732,7 +777,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					</StyledText>
 					{rejectionReason.changedBy?.name ? (
 						<StyledText variant="caption" muted>
-							Rechazado por {rejectionReason.changedBy.name}
+							{t('reports.detail.rejectedBy', {
+								name: rejectionReason.changedBy.name,
+							})}
 						</StyledText>
 					) : null}
 				</View>
@@ -740,12 +787,12 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 
 			{report.queuePreview ? (
 				<StyledText variant="body" muted>
-					Vista previa de una falla disponible por especialidad.
+					{t('reports.detail.specialtyPreviewNotice')}
 				</StyledText>
 			) : (
 				<>
 					<SectionTitle
-						title="Descripción"
+						title={t('reports.detail.descriptionTitle')}
 						indicatorStyle={{
 							backgroundColor: STATUS_CONFIG[report.status].color,
 						}}
@@ -762,7 +809,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 			{report.createdBy && (
 				<>
 					<SectionTitle
-						title="Creado por"
+						title={t('reports.detail.createdByTitle')}
 						indicatorStyle={{
 							backgroundColor: STATUS_CONFIG[report.status].color,
 						}}
@@ -799,7 +846,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 			)}
 
 			<SectionTitle
-				title="Asignado a"
+				title={t('reports.detail.assignedToTitle')}
 				indicatorStyle={{
 					backgroundColor: STATUS_CONFIG[report.status].color,
 				}}
@@ -860,14 +907,14 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 							size={24}
 						/>
 						<StyledText variant="label" muted>
-							Sin personal asignado por el momento.
+							{t('reports.detail.noAssignee')}
 						</StyledText>
 					</View>
 					{canAssign && (
 						<View style={{ alignSelf: 'flex-start' }}>
 							<Button onPress={() => setIsAssignSheetOpen(true)}>
 								<Button.Text className="uppercase">
-									Asignar Técnico
+									{t('reports.detail.assignTech')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -876,7 +923,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 			)}
 
 			<SectionTitle
-				title="Desde"
+				title={t('reports.detail.fromTitle')}
 				indicatorStyle={{
 					backgroundColor: STATUS_CONFIG[report.status].color,
 				}}
@@ -923,7 +970,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 							size={24}
 						/>
 						<StyledText variant="label" muted>
-							Este reporte no pertenece a ningún área.
+							{t('reports.detail.noDepartment')}
 						</StyledText>
 					</View>
 				</View>
@@ -938,18 +985,22 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				>
 					<TabSwitcher.Tab
 						value="history"
-						label="Historial"
+						label={t('reports.detail.tabHistory')}
 						icon="git-branch-outline"
 					/>
 					<TabSwitcher.Tab
 						value="worklogs"
-						label="Bitácora"
+						label={t('reports.detail.tabWorkLogs')}
 						icon="journal-outline"
 					/>
 				</TabSwitcher>
 			) : (
 				<SectionTitle
-					title={activeTab === 'history' ? 'Historial' : 'Bitácora'}
+					title={
+						activeTab === 'history'
+							? t('reports.detail.tabHistory')
+							: t('reports.detail.tabWorkLogs')
+					}
 					indicatorStyle={{
 						backgroundColor: STATUS_CONFIG[report.status].color,
 					}}
@@ -968,7 +1019,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						variant="secondary"
 					>
 						<Button.Text className="uppercase">
-							Agregar Comentario
+							{t('reports.detail.addComment')}
 						</Button.Text>
 					</Button>
 				)}
@@ -989,9 +1040,10 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								]}
 							>
 								<Tag
-									label={
-										STATUS_CONFIG[historyItem.status].label
-									}
+									label={getStatusLabel(
+										historyItem.status,
+										locale,
+									)}
 									backgroundColor={
 										STATUS_CONFIG[historyItem.status].color
 									}
@@ -1001,7 +1053,10 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 									}
 								/>
 								<StyledText variant="captionBold" muted>
-									{formatReportDate(historyItem.createdAt)}
+									{formatReportDate(
+										historyItem.createdAt,
+										locale,
+									)}
 								</StyledText>
 							</View>
 
@@ -1014,7 +1069,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								]}
 							>
 								<StyledText variant="captionSemiBold">
-									Cambio por
+									{t('reports.detail.changedBy')}
 								</StyledText>
 								{historyItem.changedBy ? (
 									<>
@@ -1049,8 +1104,9 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 											color={colors.onSurfaceVariant}
 										/>
 										<StyledText variant="captionBold">
-											Sistema / Escalación automática de
-											SLA
+											{t(
+												'reports.detail.systemEscalation',
+											)}
 										</StyledText>
 									</View>
 								)}
@@ -1060,8 +1116,8 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				) : (
 					<EmptyState
 						icon="git-branch-outline"
-						title="Sin historial"
-						description="Aún no hay cambios de estado registrados para este reporte."
+						title={t('reports.detail.emptyHistoryTitle')}
+						description={t('reports.detail.emptyHistoryDesc')}
 					/>
 				)
 			) : report.workLogs && report.workLogs.length > 0 ? (
@@ -1080,14 +1136,16 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 						>
 							{workLog.requiresManagerAttention ? (
 								<Tag
-									label="Atención prioritaria"
+									label={t(
+										'reports.detail.priorityAttentionTag',
+									)}
 									backgroundColor={brand.secondary}
 									textColor="#18181b"
 									icon="alert-circle-outline"
 								/>
 							) : null}
 							<StyledText variant="captionBold" muted>
-								{formatReportDate(workLog.createdAt)}
+								{formatReportDate(workLog.createdAt, locale)}
 							</StyledText>
 						</View>
 
@@ -1100,7 +1158,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 							]}
 						>
 							<StyledText variant="captionSemiBold">
-								Comentario por
+								{t('reports.detail.commentBy')}
 							</StyledText>
 							<Avatar
 								config={
@@ -1127,8 +1185,8 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				<>
 					<EmptyState
 						icon="journal-outline"
-						title="Sin comentarios"
-						description="Aún no hay comentarios de trabajo registrados para este reporte."
+						title={t('reports.detail.emptyWorkLogsTitle')}
+						description={t('reports.detail.emptyWorkLogsDesc')}
 					/>
 				</>
 			)}

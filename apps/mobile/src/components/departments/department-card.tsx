@@ -1,7 +1,9 @@
 import { AvatarConfig } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { commonStyles, createSharedStyles } from '@/styles/common';
+import { getDepartmentVisibilityLabel } from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -39,6 +41,7 @@ export default function DepartmentCard({
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles(createSharedStyles);
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 
 	const router = useRouter();
 
@@ -64,7 +67,7 @@ export default function DepartmentCard({
 			<View style={styles.header}>
 				<StyledText variant="labelBold">{name}</StyledText>
 				<Tag
-					label={isPublic ? 'Público' : 'Privado'}
+					label={getDepartmentVisibilityLabel(isPublic, locale)}
 					icon={isPublic ? 'earth' : 'lock-closed'}
 					backgroundColor={tagColor}
 					textColor={tagTextColor}
@@ -75,7 +78,7 @@ export default function DepartmentCard({
 			{/* head */}
 			<View style={styles.headSection}>
 				<StyledText variant="captionSemiBold" uppercase>
-					Jefe Asignado
+					{t('departments.card.assignedHead')}
 				</StyledText>
 				<View style={styles.headRow}>
 					<Avatar
@@ -98,7 +101,7 @@ export default function DepartmentCard({
 							className="font-sans-italic"
 							muted
 						>
-							Sin asignar
+							{t('departments.card.unassigned')}
 						</StyledText>
 					)}
 				</View>
@@ -110,7 +113,9 @@ export default function DepartmentCard({
 				<View style={commonStyles.rowCenter}>
 					<Ionicons name="people-outline" color={colors.onSurface} />
 					<StyledText variant="caption">
-						{count.members} Miembros
+						{t('departments.card.membersCount', {
+							count: count.members,
+						})}
 					</StyledText>
 				</View>
 				<View style={commonStyles.rowCenter}>
@@ -119,12 +124,16 @@ export default function DepartmentCard({
 						color={colors.onSurface}
 					/>
 					<StyledText variant="caption">
-						{count.reports} Reportes
+						{t('departments.card.reportsCount', {
+							count: count.reports,
+						})}
 					</StyledText>
 				</View>
 				{(count.pendingReports ?? 0) > 0 && (
 					<Tag
-						label={`${count.pendingReports} pendientes`}
+						label={t('departments.card.pendingCount', {
+							count: count.pendingReports ?? 0,
+						})}
 						icon="hourglass-outline"
 						backgroundColor={brand.brutalistYellow}
 						textColor="black"

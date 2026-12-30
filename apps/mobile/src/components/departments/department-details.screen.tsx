@@ -9,6 +9,7 @@ import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import TopAppBar from '@/components/ui/top-app-bar';
 import { ThemeColors } from '@/constants/theme';
 import { useViewDepartment } from '@/hooks/use-departments';
+import { useT } from '@/hooks/use-t';
 import { useStyles } from '@/hooks/use-theme';
 import { createScreenStyles } from '@/styles/common';
 import { useLocalSearchParams } from 'expo-router';
@@ -22,6 +23,7 @@ export default function DepartmentDetailsScreen() {
 	const insets = useSafeAreaInsets();
 	const styles = useStyles((c) => createStyles(c));
 	const screenStyles = useStyles(() => createScreenStyles(insets));
+	const { t } = useT();
 
 	// ==========================================
 	// fetch
@@ -50,13 +52,13 @@ export default function DepartmentDetailsScreen() {
 						<DepartmentDetailsSkeleton />
 					) : isError ? (
 						<ErrorState
-							title="No se pudo cargar el área"
+							title={t('departments.detail.loadErrorTitle')}
 							onRetry={refetch}
 						/>
 					) : department ? (
 						<DepartmentDetails department={department} />
 					) : (
-						<EmptyState title="Área no encontrada" />
+						<EmptyState title={t('departments.detail.notFound')} />
 					)}
 				</ScrollView>
 			</KeyboardAvoidingView>

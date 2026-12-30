@@ -36,9 +36,13 @@ export function isValidThemePreference(
 	return value === 'light' || value === 'dark' || value === 'system';
 }
 
-export function formatSessionDate(iso: string): string {
+export function formatSessionDate(
+	iso: string,
+	locale: 'es-MX' | 'en' = 'es-MX',
+): string {
 	try {
-		return new Intl.DateTimeFormat('es-MX', {
+		const intlLocale = locale === 'en' ? 'en-US' : 'es-MX';
+		return new Intl.DateTimeFormat(intlLocale, {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		}).format(new Date(iso));

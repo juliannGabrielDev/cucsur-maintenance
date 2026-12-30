@@ -25,6 +25,7 @@ import { useMyDepartments } from '@/hooks/use-departments';
 import { useEvidenceImages } from '@/hooks/use-evidence-images';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useCreateReport } from '@/hooks/use-reports';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
 import {
@@ -43,8 +44,12 @@ import {
 } from '@/types/domain.types';
 import type { ApiCreateReportRequest } from '@/types/reports.types';
 import {
+	CAMPUS_LABELS,
 	FAULT_CATEGORY_CONFIG,
 	SERVICE_CATEGORY_CONFIG,
+	getCampusLabel,
+	getImpactLabel,
+	getLocalizedCategoryLabel,
 } from '@/utils/labels';
 import {
 	getReportLocationLabel,
@@ -94,6 +99,12 @@ const IMPACT_COLORS: Record<ImpactLevel, string> = {
 	[ImpactLevel.HIGH]: brand.brutalistRed,
 };
 
+const IMPACT_DESC_KEYS: Record<ImpactLevel, 'reports.new.impactLowDesc' | 'reports.new.impactMediumDesc' | 'reports.new.impactHighDesc'> = {
+	[ImpactLevel.LOW]: 'reports.new.impactLowDesc',
+	[ImpactLevel.MEDIUM]: 'reports.new.impactMediumDesc',
+	[ImpactLevel.HIGH]: 'reports.new.impactHighDesc',
+};
+
 const isOtherSubject = (sub: string, isFault: boolean) =>
 	isFault
 		? sub === OTHER_SUBJECT_OPTION
@@ -102,6 +113,7 @@ const isOtherSubject = (sub: string, isFault: boolean) =>
 export default function NewReportForm({ reportType }: NewReportFormProps) {
 	const router = useRouter();
 	const navigation = useNavigation();
+	const { t, locale } = useT();
 	const user = useAuthStore((state) => state.user);
 	const {
 		data: myDepartments = [],
@@ -114,6 +126,14 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 		() => myDepartments.map((d) => ({ label: d.name, value: d.id })),
 		[myDepartments],
 	);
+	const localizedCampusOptions = useMemo(
+		() =>
+			(Object.keys(CAMPUS_LABELS) as Campus[]).map((value) => ({
+				value,
+				label: getCampusLabel(value, locale),
+			})),
+		[locale],
+	);
 	const createReportMutation = useCreateReport();
 	const haptics = useHaptics();
 	const insets = useSafeAreaInsets();
@@ -124,7 +144,20 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 	const { colors } = useThemeColors();
 
 	const isFault = reportType === ReportType.FAULT;
-	const fieldLabels = useMemo(() => getFieldLabels(isFault), [isFault]);
+	const fieldLabels = useMemo<Record<string, string>>(
+		() => ({
+			category: t('reports.new.categoryLabel'),
+			subject: t('reports.new.subjectLabel'),
+			departmentId: t('reports.new.departmentLabel'),
+			sede: t('reports.new.campusLabel'),
+			location: isFault
+				? t('reports.new.locationFaultLabel')
+				: t('reports.new.locationServiceLabel'),
+			description: t('reports.new.detailsLabel'),
+			impact: t('reports.new.impactLabel'),
+		}),
+		[isFault, t],
+	);
 
 	const [isImageSheetOpen, setIsImageSheetOpen] = useState(false);
 	const [previewUri, setPreviewUri] = useState<string | null>(null);
@@ -227,7 +260,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 			: undefined;
 
 	const selectedCampus =
-		campusOptions.find((opt) => opt.value === watchedSede) || null;
+		localizedCampusOptions.find((opt) => opt.value === watchedSede) || null;
 	const selectedDepartmentOption =
 		departmentOptions.find((opt) => opt.value === watchedDepartmentId) ||
 		null;
@@ -279,12 +312,12 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 			if (!isDirty || isSubmittingSuccessRef.current) return;
 			event.preventDefault();
 			Alert.alert(
-				'Tienes cambios sin guardar',
-				'¿Seguro que quieres salir? Se perderán los datos ingresados.',
+				t('reports.new.unsavedTitle'),
+				t('reports.new.unsavedMessage'),
 				[
-					{ text: 'Seguir editando', style: 'cancel' },
+					{ text: t('reports.new.keepEditing'), style: 'cancel' },
 					{
-						text: 'Salir sin guardar',
+						text: t('reports.new.discardChanges'),
 						style: 'destructive',
 						onPress: () => navigation.dispatch(event.data.action),
 					},
@@ -292,7 +325,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 			);
 		});
 		return unsubscribe;
-	}, [navigation, isDirty]);
+	}, [navigation, isDirty, t]);
 
 	const missingFields = useMemo(() => {
 		const missing = new Set<string>();
@@ -323,8 +356,8 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 		if (isOtherSubject(watchedSubject, isFault) && !otherSubject.trim()) {
 			setOtherSubjectError(
 				isFault
-					? 'Describe brevemente el asunto de la falla.'
-					: 'Describe qué material o servicio necesitas.',
+					? t('reports.new.otherFaultError')
+					: t('reports.new.otherServiceError'),
 			);
 		}
 
@@ -351,8 +384,8 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 		if (isOtherSubject(values.subject, isFault) && !otherSubject.trim()) {
 			setOtherSubjectError(
 				isFault
-					? 'Describe brevemente el asunto de la falla.'
-					: 'Describe qué material o servicio necesitas.',
+					? t('reports.new.otherFaultError')
+					: t('reports.new.otherServiceError'),
 			);
 			otherSubjectInputRef.current?.focus();
 			return;
@@ -478,15 +511,19 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 								style={styles.headerTitle}
 							>
 								{isFault
-									? 'Reportar una Falla'
-									: 'Solicitar un servicio'}
+									? t('reports.new.faultHeader')
+									: t('reports.new.serviceHeader')}
 							</StyledText>
 						</View>
 					</LinearGradient>
 				</ImageBackground>
 
 				<SectionTitle
-					title={isFault ? '¿Qué pasó?' : '¿Qué necesitas?'}
+					title={
+						isFault
+							? t('reports.new.whatHappened')
+							: t('reports.new.whatNeeded')
+					}
 					indicatorClassName={
 						isFault ? 'bg-brutalist-purple' : 'bg-brutalist-teal'
 					}
@@ -495,7 +532,9 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 				<View style={[sharedStyles.card, styles.card]}>
 					<View style={styles.labelRow}>
 						<StyledText variant="labelBold">
-							{isFault ? 'Tipo de falla' : 'Tipo de servicio'}
+							{isFault
+								? t('reports.new.faultType')
+								: t('reports.new.serviceType')}
 						</StyledText>
 						<StyledText variant="labelBold" style={styles.required}>
 							*
@@ -558,7 +597,10 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 																: colors.onSurface,
 														}}
 													>
-														{config.label}
+														{getLocalizedCategoryLabel(
+															key,
+															locale,
+														)}
 													</StyledText>
 												</Box>
 											);
@@ -583,7 +625,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 						<View>
 							<View style={styles.labelRow}>
 								<StyledText variant="labelBold">
-									Asunto
+									{t('reports.new.subjectLabel')}
 								</StyledText>
 								<StyledText
 									variant="labelBold"
@@ -665,8 +707,10 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 									<Input hasError={!!otherSubjectError}>
 										<Input.Label required>
 											{isFault
-												? 'Especifique la falla'
-												: 'Especifique el material / servicio'}
+												? t('reports.new.specifyFault')
+												: t(
+														'reports.new.specifyService',
+													)}
 										</Input.Label>
 										<Input.Container>
 											<Input.Icon name="create-outline" />
@@ -674,8 +718,12 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 												ref={otherSubjectInputRef}
 												placeholder={
 													isFault
-														? 'Describe brevemente el asunto de la falla...'
-														: 'Describe qué material o servicio necesitas...'
+														? t(
+																'reports.new.otherFaultPlaceholder',
+															)
+														: t(
+																'reports.new.otherServicePlaceholder',
+															)
 												}
 												value={otherSubject}
 												onChangeText={(text) => {
@@ -706,15 +754,21 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 							fieldState: { error },
 						}) => (
 							<Input hasError={!!error}>
-								<Input.Label required>Detalles</Input.Label>
+								<Input.Label required>
+									{t('reports.new.detailsLabel')}
+								</Input.Label>
 								<Input.Container>
 									<Input.Icon name="chatbubble-ellipses-outline" />
 									<Input.Field
 										ref={descriptionInputRef}
 										placeholder={
 											isFault
-												? 'Describe el problema...'
-												: 'Describe lo que necesitas con mayor detalle...'
+												? t(
+														'reports.new.detailsFaultPlaceholder',
+													)
+												: t(
+														'reports.new.detailsServicePlaceholder',
+													)
 										}
 										value={value}
 										onChangeText={(text) => {
@@ -737,7 +791,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 				</View>
 
 				<SectionTitle
-					title="¿Dónde?"
+					title={t('reports.new.whereTitle')}
 					indicatorClassName="bg-brutalist-cyan"
 				/>
 
@@ -747,8 +801,8 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 					{user?.role === Role.DEPARTMENT_HEAD && isDepartmentsError && (
 						<ErrorState
 							compact
-							title="No pudimos cargar tus áreas"
-							description="Reintenta para seleccionar un departamento."
+							title={t('reports.new.departmentsErrorTitle')}
+							description={t('reports.new.departmentsErrorDesc')}
 							onRetry={() => {
 								void refetchDepartments();
 							}}
@@ -761,9 +815,11 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 							name="departmentId"
 							render={({ field: { onChange }, fieldState: { error } }) => (
 								<Select
-									label="Área"
+									label={t('reports.new.departmentLabel')}
 									required
-									placeholder="Selecciona un área..."
+									placeholder={t(
+										'reports.new.departmentPlaceholder',
+									)}
 									value={selectedDepartmentOption}
 									options={departmentOptions}
 									onChange={(opt) =>
@@ -783,11 +839,11 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 							fieldState: { error },
 						}) => (
 							<Select
-								label="Sede"
+								label={t('reports.new.campusLabel')}
 								required
-								placeholder="Selecciona una sede..."
+								placeholder={t('reports.new.campusPlaceholder')}
 								value={selectedCampus}
-								options={campusOptions}
+								options={localizedCampusOptions}
 								onChange={(opt) => {
 									const val = opt ? opt.value : undefined;
 									onChange(val);
@@ -817,7 +873,9 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 						}) => (
 							<Input hasError={!!error}>
 								<Input.Label required>
-									{getReportLocationLabel(isFault)}
+									{isFault
+										? t('reports.new.locationFaultLabel')
+										: t('reports.new.locationServiceLabel')}
 								</Input.Label>
 								<Input.Container>
 									<Input.Icon name="location-outline" />
@@ -825,8 +883,12 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 										ref={locationInputRef}
 										placeholder={
 											isFault
-												? 'EJ. Edificio C, Aula 4'
-												: 'Ej. Pasillo norte, planta baja'
+												? t(
+														'reports.new.locationFaultPlaceholder',
+													)
+												: t(
+														'reports.new.locationServicePlaceholder',
+													)
 										}
 										value={value}
 										onChangeText={(text) => {
@@ -847,8 +909,8 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 				{isFault && (
 					<>
 						<SectionTitle
-							title="Evidencia (Opcional)"
-							subtitle="Adjunta hasta 2 fotos del problema."
+							title={t('reports.new.evidenceTitle')}
+							subtitle={t('reports.new.evidenceSubtitle')}
 							indicatorClassName="bg-brutalist-orange"
 						/>
 
@@ -878,24 +940,24 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 									style={styles.evidenceAddTitle}
 								>
 									{isProcessing
-										? 'Procesando foto...'
+										? t('reports.new.processingPhoto')
 										: evidenceImages.length >= 2
-											? 'Límite alcanzado'
-											: 'Agregar fotos'}
+											? t('reports.new.limitReached')
+											: t('reports.new.addPhotos')}
 								</StyledText>
 								<StyledText
 									variant="caption"
 									muted
 									style={styles.evidenceAddHint}
 								>
-									máx. 2
+									{t('reports.new.maxTwo')}
 								</StyledText>
 							</Pressable>
 
 							<BottomSheet
 								isOpen={isImageSheetOpen}
 								onClose={() => setIsImageSheetOpen(false)}
-								title="Seleccionar Evidencia"
+								title={t('reports.new.selectEvidenceTitle')}
 							>
 								<View style={styles.bottomSheetActions}>
 									<Button
@@ -913,7 +975,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 											/>
 										</Button.Icon>
 										<Button.Text className="uppercase">
-											Tomar foto
+											{t('reports.new.takePhoto')}
 										</Button.Text>
 									</Button>
 
@@ -932,7 +994,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 											/>
 										</Button.Icon>
 										<Button.Text className="uppercase">
-											Elegir de galería
+											{t('reports.new.chooseGallery')}
 										</Button.Text>
 									</Button>
 								</View>
@@ -956,7 +1018,10 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 										>
 											<Pressable
 												accessibilityRole="button"
-												accessibilityLabel={`Ampliar evidencia ${index + 1}`}
+												accessibilityLabel={t(
+													'reports.new.enlargeEvidenceA11y',
+													{ index: index + 1 },
+												)}
 												style={styles.evidenceThumbnail}
 												onPress={() => {
 													haptics.light();
@@ -971,7 +1036,10 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 											</Pressable>
 											<Pressable
 												accessibilityRole="button"
-												accessibilityLabel={`Eliminar evidencia ${index + 1}`}
+												accessibilityLabel={t(
+													'reports.new.removeEvidenceA11y',
+													{ index: index + 1 },
+												)}
 												onPress={() => {
 													haptics.light();
 													uploadedEvidenceIdsRef.current.delete(
@@ -1001,15 +1069,15 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 						</View>
 
 						<SectionTitle
-							title="Considero que..."
-							subtitle="¿Esta falla impide las actividades normales?"
+							title={t('reports.new.impactSectionTitle')}
+							subtitle={t('reports.new.impactSectionSubtitle')}
 							indicatorClassName="bg-brutalist-pink"
 						/>
 
 						<View style={[sharedStyles.card, styles.card]}>
 							<View style={styles.labelRow}>
 								<StyledText variant="labelBold">
-									Impacto
+									{t('reports.new.impactLabel')}
 								</StyledText>
 								<StyledText
 									variant="h2"
@@ -1065,7 +1133,10 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 															}
 														>
 															<StyledText variant="labelBold">
-																{impact.label}
+																{getImpactLabel(
+																	impact.value as ImpactLevel,
+																	locale,
+																)}
 															</StyledText>
 															<StyledText
 																variant="caption"
@@ -1074,9 +1145,11 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 																	styles.impactDescription
 																}
 															>
-																{
-																	impact.description
-																}
+																{t(
+																	IMPACT_DESC_KEYS[
+																		impact.value as ImpactLevel
+																	],
+																)}
 															</StyledText>
 														</View>
 														{isSelected && (
@@ -1119,7 +1192,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 					>
 						<View style={styles.missingHeader}>
 							<StyledText variant="bodyBold">
-								Campos faltantes
+								{t('reports.new.missingFieldsTitle')}
 							</StyledText>
 						</View>
 						<View style={styles.missingList}>
@@ -1179,7 +1252,7 @@ export default function NewReportForm({ reportType }: NewReportFormProps) {
 									/>
 								</Button.Icon>
 								<Button.Text className="uppercase">
-									Enviar y Finalizar
+									{t('reports.new.submit')}
 								</Button.Text>
 							</>
 						)}

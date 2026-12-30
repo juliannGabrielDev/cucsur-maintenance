@@ -4,6 +4,7 @@ import StyledText from '@/components/common/styled-text';
 import BottomSheet from '@/components/ui/bottom-sheets';
 import { brand, rounded, type ThemeColors } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles, useThemeColors } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -57,6 +58,7 @@ export function FilterDrawerBar({
 	const styles = useStyles(createStyles);
 	const { colors } = useThemeColors();
 	const haptics = useHaptics();
+	const { t } = useT();
 
 	const activeCount = activeFilters.length;
 	const filterBtnScale = useSharedValue(1);
@@ -129,7 +131,7 @@ export function FilterDrawerBar({
 						variant="captionBold"
 						style={{ color: colors.onSurface }}
 					>
-						Filtros
+						{t('ui.filters')}
 					</StyledText>
 					{activeCount > 0 && (
 						<Animated.View
@@ -193,7 +195,7 @@ export function FilterDrawerBar({
 								style={styles.clearFiltersButton}
 							>
 								<StyledText variant="captionBold" muted>
-									Limpiar
+									{t('ui.clearFilters')}
 								</StyledText>
 							</Pressable>
 						</Animated.View>
@@ -221,7 +223,7 @@ export function FilterDrawerBar({
 							className="flex-1"
 							onPress={onClearAll}
 						>
-							<Button.Text>Limpiar</Button.Text>
+							<Button.Text>{t('ui.clearFilters')}</Button.Text>
 						</Button>
 					)}
 					<Button
@@ -231,8 +233,8 @@ export function FilterDrawerBar({
 					>
 						<Button.Text>
 							{totalResults !== undefined
-								? `Ver ${totalResults} resultados`
-								: 'Aplicar'}
+								? t('ui.viewResults', { count: totalResults })
+								: t('ui.apply')}
 						</Button.Text>
 					</Button>
 				</View>

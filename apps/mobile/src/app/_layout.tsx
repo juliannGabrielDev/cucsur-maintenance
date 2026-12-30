@@ -8,7 +8,9 @@ import {
 } from '@/context/alert-context';
 import { BlurTargetProvider } from '@/context/blur-target-context';
 import { useThemeColors } from '@/hooks/use-theme';
+import { translate } from '@/i18n';
 import { useAuthStore } from '@/stores/use-auth-store';
+import { useLocaleStore } from '@/stores/use-locale-store';
 import { useThemeStore } from '@/stores/use-theme-store';
 import { Anton_400Regular } from '@expo-google-fonts/anton';
 import {
@@ -44,6 +46,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 SplashScreen.preventAutoHideAsync();
 
 export function ErrorBoundary({ error: _error, retry }: ErrorBoundaryProps) {
+	const locale = useLocaleStore.getState().locale;
 	return (
 		<DotBackground
 			style={{
@@ -53,9 +56,12 @@ export function ErrorBoundary({ error: _error, retry }: ErrorBoundaryProps) {
 			}}
 		>
 			<ErrorState
-				title="Algo salió mal"
-				description="Ocurrió un error inesperado al mostrar esta pantalla."
-				retryLabel="Reintentar"
+				title={translate(locale, 'common.errorStateTitle')}
+				description={translate(
+					locale,
+					'common.errorBoundaryDescription',
+				)}
+				retryLabel={translate(locale, 'common.retry')}
 				onRetry={retry}
 			/>
 		</DotBackground>
@@ -71,18 +77,24 @@ const showAlertHandler: {
 const queryClient = new QueryClient({
 	queryCache: new QueryCache({
 		onError: (error, query) => {
+			const locale = useLocaleStore.getState().locale;
 			const message =
 				(query.meta?.errorMessage as string | undefined) ??
-				'Ocurrió un error al cargar los datos.';
-			showAlertHandler.current('Error', { message });
+				translate(locale, 'common.unexpectedLoadError');
+			showAlertHandler.current(translate(locale, 'common.error'), {
+				message,
+			});
 		},
 	}),
 	mutationCache: new MutationCache({
 		onError: (error, _variables, _context, mutation) => {
+			const locale = useLocaleStore.getState().locale;
 			const message =
 				(mutation.meta?.errorMessage as string | undefined) ??
-				'Ocurrió un error al guardar los cambios.';
-			showAlertHandler.current('Error', { message });
+				translate(locale, 'common.unexpectedSaveError');
+			showAlertHandler.current(translate(locale, 'common.error'), {
+				message,
+			});
 		},
 	}),
 });
@@ -108,12 +120,14 @@ export default function RootLayout() {
 	const restoreThemePreference = useThemeStore(
 		(state) => state.restorePreference,
 	);
+	const restoreLocale = useLocaleStore((state) => state.restoreLocale);
 	const { colors } = useThemeColors();
 
 	useEffect(() => {
 		restoreSession();
 		restoreThemePreference();
-	}, [restoreSession, restoreThemePreference]);
+		restoreLocale();
+	}, [restoreSession, restoreThemePreference, restoreLocale]);
 
 	useEffect(() => {
 		if (loaded || error) {

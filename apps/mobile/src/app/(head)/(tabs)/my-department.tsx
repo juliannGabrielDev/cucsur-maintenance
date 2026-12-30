@@ -7,6 +7,7 @@ import {
 	DepartmentDetailsSkeleton,
 } from '@/components/departments/department-details';
 import { useMyDepartments } from '@/hooks/use-departments';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
 import { useRouter } from 'expo-router';
@@ -21,6 +22,7 @@ export default function HeadMyDepartment() {
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const router = useRouter();
+	const { t } = useT();
 
 	// ==========================================
 	// fetch
@@ -50,7 +52,9 @@ export default function HeadMyDepartment() {
 				{/* Header */}
 				<View>
 					<StyledText variant="superBlack" style={sharedStyles.title}>
-						{isMultiDepartment ? 'Mis Áreas' : 'Mi Área'}
+						{isMultiDepartment
+							? t('tabs.myDepartments')
+							: t('tabs.myDepartment')}
 					</StyledText>
 					<StyledText
 						variant="labelBold"
@@ -58,8 +62,8 @@ export default function HeadMyDepartment() {
 						muted
 					>
 						{isMultiDepartment
-							? 'Selecciona un departamento para administrarlo.'
-							: 'Administra tu departamento.'}
+							? t('homes.head.myDeptMultiSubtitle')
+							: t('homes.head.myDeptSingleSubtitle')}
 					</StyledText>
 				</View>
 
@@ -98,8 +102,8 @@ export default function HeadMyDepartment() {
 				) : (
 					<EmptyState
 						icon="business"
-						title="Sin áreas asignadas"
-						description="Aún no tienes departamentos o laboratorios asignados."
+						title={t('homes.head.noDeptsTitle')}
+						description={t('homes.head.noDeptsDesc')}
 					/>
 				)}
 			</ScrollView>

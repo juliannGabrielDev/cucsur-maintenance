@@ -3,6 +3,7 @@ import StyledText from '@/components/common/styled-text';
 import { Checkbox } from '@/components/forms/checkbox';
 import { Input } from '@/components/forms/input';
 import BottomSheet from '@/components/ui/bottom-sheets';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles, type ThemeColors } from '@/hooks/use-theme';
 import {
 	validateWorkLogComment,
@@ -27,6 +28,7 @@ function AddWorkLogForm({
 	onConfirm,
 }: Omit<AddWorkLogSheetProps, 'isOpen'>) {
 	const styles = useStyles(createStyles);
+	const { t } = useT();
 	const [comment, setComment] = useState('');
 	const [requiresManagerAttention, setRequiresManagerAttention] =
 		useState(false);
@@ -49,14 +51,13 @@ function AddWorkLogForm({
 	return (
 		<View style={styles.container}>
 			<StyledText variant="bodyMedium" muted>
-				Describe el avance, trabajo realizado o pendiente en este
-				reporte.
+				{t('reports.workLog.description')}
 			</StyledText>
 
 			<Input hasError={!!error}>
 				<View style={styles.labelRow}>
 					<Input.Label required className="mb-0">
-						Registro de trabajo
+						{t('reports.workLog.label')}
 					</Input.Label>
 					<StyledText variant="caption" muted>
 						{comment.length}/{WORK_LOG_MAX_LENGTH}
@@ -73,7 +74,7 @@ function AddWorkLogForm({
 						maxLength={WORK_LOG_MAX_LENGTH}
 						multiline
 						style={{ minHeight: 120, textAlignVertical: 'top' }}
-						placeholder="Escribe el avance o trabajo realizado (máximo 500 caracteres)..."
+						placeholder={t('reports.workLog.placeholder')}
 						editable={!isPending}
 					/>
 				</Input.Container>
@@ -81,7 +82,7 @@ function AddWorkLogForm({
 			</Input>
 
 			<Checkbox
-				label="Atención prioritaria para Servicios Generales"
+				label={t('reports.workLog.requiresAttention')}
 				checked={requiresManagerAttention}
 				onChange={setRequiresManagerAttention}
 				disabled={isPending}
@@ -93,10 +94,14 @@ function AddWorkLogForm({
 					onPress={onClose}
 					disabled={isPending}
 				>
-					<Button.Text className="uppercase">Volver</Button.Text>
+					<Button.Text className="uppercase">
+						{t('reports.assign.back')}
+					</Button.Text>
 				</Button>
 				<Button onPress={handleConfirm} disabled={isPending}>
-					<Button.Text className="uppercase">Guardar</Button.Text>
+					<Button.Text className="uppercase">
+						{t('common.save')}
+					</Button.Text>
 				</Button>
 			</View>
 		</View>
@@ -109,11 +114,12 @@ export default function AddWorkLogSheet({
 	onClose,
 	onConfirm,
 }: AddWorkLogSheetProps) {
+	const { t } = useT();
 	return (
 		<BottomSheet
 			isOpen={isOpen}
 			onClose={onClose}
-			title="Agregar Registro de Trabajo"
+			title={t('reports.workLog.title')}
 		>
 			{isOpen ? (
 				<AddWorkLogForm

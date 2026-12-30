@@ -11,11 +11,15 @@ import { Input } from '@/components/forms/input';
 import BottomSheet from '@/components/ui/bottom-sheets';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useHaptics } from '@/hooks/use-haptics';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles, type ThemeColors } from '@/hooks/use-theme';
 import { useListUsers } from '@/hooks/use-users';
 import { createSharedStyles } from '@/styles/common';
 import { Role, TechnicianSpecialty } from '@/types/domain.types';
-import { TECHNICIAN_SPECIALTY_CONFIG } from '@/utils/labels';
+import {
+	TECHNICIAN_SPECIALTY_CONFIG,
+	getSpecialtyLabel,
+} from '@/utils/labels';
 import {
 	filterActiveTechnicians,
 	isCurrentAssignee,
@@ -45,6 +49,7 @@ function AssignTechnicianForm({
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const haptics = useHaptics();
+	const { t, locale } = useT();
 
 	// ==========================================
 	// filters
@@ -126,7 +131,7 @@ function AssignTechnicianForm({
 				<Input.Container>
 					<Input.Icon name="search-outline" />
 					<Input.Field
-						placeholder="Buscar por nombre o correo..."
+						placeholder={t('reports.assign.searchPlaceholder')}
 						value={search}
 						onChangeText={handleSearch}
 						returnKeyType="search"
@@ -137,7 +142,7 @@ function AssignTechnicianForm({
 
 			{/* Specialty filter */}
 			<View style={sharedStyles.filterSection}>
-				<FilterChipRow label="Especialidad:">
+				<FilterChipRow label={t('reports.assign.specialtyFilter')}>
 					{(
 						Object.keys(
 							TECHNICIAN_SPECIALTY_CONFIG,
@@ -147,7 +152,7 @@ function AssignTechnicianForm({
 						return (
 							<FilterChip
 								key={sp}
-								label={config.label}
+								label={getSpecialtyLabel(sp, locale)}
 								icon={config.icon}
 								color={config.color}
 								textColor={config.textColor}
@@ -186,15 +191,15 @@ function AssignTechnicianForm({
 				) : isError ? (
 					<ErrorState
 						compact
-						title="No se pudieron cargar los técnicos"
-						description="Ocurrió un problema al consultar el personal disponible. Intenta nuevamente."
+						title={t('reports.assign.loadErrorTitle')}
+						description={t('reports.assign.loadErrorDesc')}
 						onRetry={() => refetch()}
 					/>
 				) : technicians.length === 0 ? (
 					<EmptyState
 						icon="build"
-						title="Sin técnicos"
-						description="No se encontraron técnicos activos con los filtros actuales."
+						title={t('reports.assign.emptyTitle')}
+						description={t('reports.assign.emptyDesc')}
 					/>
 				) : (
 					technicians.map((tech) => {
@@ -204,10 +209,13 @@ function AssignTechnicianForm({
 						);
 						const isSelected = selectedTechnicianId === tech.id;
 						const specialtyConfigs = (tech.specialties ?? []).map(
-							(specialty) =>
-								TECHNICIAN_SPECIALTY_CONFIG[
-									specialty as TechnicianSpecialty
-								],
+							(specialty) => {
+								const typed = specialty as TechnicianSpecialty;
+								return {
+									...TECHNICIAN_SPECIALTY_CONFIG[typed],
+									label: getSpecialtyLabel(typed, locale),
+								};
+							},
 						);
 
 						return (
@@ -249,7 +257,9 @@ function AssignTechnicianForm({
 
 								{isCurrent && (
 									<Tag
-										label="Asignado actual"
+										label={t(
+											'reports.assign.currentAssignee',
+										)}
 										backgroundColor={
 											styles.currentTag.backgroundColor
 										}
@@ -297,7 +307,9 @@ function AssignTechnicianForm({
 			{/* Comment */}
 			<Input hasError={!!error}>
 				<View style={styles.labelRow}>
-					<Input.Label className="mb-0">Comentario (opcional)</Input.Label>
+					<Input.Label className="mb-0">
+						{t('reports.assign.commentOptional')}
+					</Input.Label>
 					<StyledText variant="caption" muted>
 						{comment.length}/500
 					</StyledText>
@@ -309,7 +321,7 @@ function AssignTechnicianForm({
 						onChangeText={handleCommentChange}
 						maxLength={500}
 						multiline
-						placeholder="Escribe un comentario (5 a 500 caracteres)..."
+						placeholder={t('reports.assign.commentPlaceholder')}
 						editable={!isPending}
 					/>
 				</Input.Container>
@@ -323,14 +335,18 @@ function AssignTechnicianForm({
 					onPress={onClose}
 					disabled={isPending}
 				>
-					<Button.Text className="uppercase">Volver</Button.Text>
+					<Button.Text className="uppercase">
+						{t('reports.assign.back')}
+					</Button.Text>
 				</Button>
 				<Button
 					onPress={handleConfirm}
 					disabled={isPending || !selectedTechnicianId}
 				>
 					<Button.Text className="uppercase">
-						{isReassign ? 'Reasignar' : 'Asignar'}
+						{isReassign
+							? t('reports.assign.reassign')
+							: t('reports.assign.assign')}
 					</Button.Text>
 				</Button>
 			</View>
@@ -347,11 +363,16 @@ export default function AssignTechnicianSheet({
 	onClose,
 	onConfirm,
 }: AssignTechnicianSheetProps) {
+	const { t } = useT();
 	return (
 		<BottomSheet
 			isOpen={isOpen}
 			onClose={onClose}
-			title={isReassign ? 'Reasignar Técnico' : 'Asignar Técnico'}
+			title={
+				isReassign
+					? t('reports.assign.reassignTitle')
+					: t('reports.assign.title')
+			}
 		>
 			{isOpen && (
 				<AssignTechnicianForm

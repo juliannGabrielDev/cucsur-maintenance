@@ -19,7 +19,9 @@ import { brand, rounded } from '@/constants/theme';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
 import { useFaultsStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles, useThemeColors } from '@/hooks/use-theme';
+import type { TranslationKey } from '@/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
 import {
@@ -37,6 +39,11 @@ import {
 	IMPACT_CONFIG,
 	PRIORITY_LABELS,
 	STATUS_CONFIG,
+	getCampusLabel,
+	getImpactLabel,
+	getLocalizedCategoryLabel,
+	getPriorityLabel,
+	getStatusLabel,
 } from '@/utils/labels';
 import {
 	IN_ATTENTION_STATUS_PARAM,
@@ -56,6 +63,13 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+const PERIOD_LABEL_KEYS: Record<Exclude<ManagerHomePeriod, ''>, TranslationKey> = {
+	'7d': 'homes.period.7d',
+	'1m': 'homes.period.1m',
+	'6m': 'homes.period.6m',
+	'1y': 'homes.period.1y',
+};
+
 export default function ManagerFaults() {
 	// ==========================================
 	// styles
@@ -65,6 +79,7 @@ export default function ManagerFaults() {
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 
 	// ==========================================
 	// fetch set up
@@ -181,7 +196,7 @@ export default function ManagerFaults() {
 				(selectedStatus === IN_ATTENTION_STATUS_PARAM
 					? {
 							key: 'status',
-							label: 'En atención',
+							label: t('homes.stat.inAttention'),
 							color: brand.brutalistPurple,
 							textColor: '#ffffff',
 							onRemove: () => {
@@ -191,14 +206,16 @@ export default function ManagerFaults() {
 						}
 					: {
 							key: 'status',
-							label: STATUS_CONFIG[selectedStatus].label,
+							label: getStatusLabel(selectedStatus, locale),
 							color: STATUS_CONFIG[selectedStatus].color,
 							textColor: STATUS_CONFIG[selectedStatus].textColor,
 							onRemove: () => handleStatusFilter(selectedStatus),
 						}),
 			selectedPeriod !== undefined && {
 				key: 'period',
-				label: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
+				label: PERIOD_LABEL_KEYS[selectedPeriod]
+					? t(PERIOD_LABEL_KEYS[selectedPeriod])
+					: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
 				onRemove: () => {
 					setSelectedPeriod(undefined);
 					setPage(1);
@@ -206,24 +223,24 @@ export default function ManagerFaults() {
 			},
 			selectedCategory !== undefined && {
 				key: 'category',
-				label: FAULT_CATEGORY_CONFIG[selectedCategory].label,
+				label: getLocalizedCategoryLabel(selectedCategory, locale),
 				color: FAULT_CATEGORY_CONFIG[selectedCategory].color,
 				textColor: FAULT_CATEGORY_CONFIG[selectedCategory].textColor,
 				onRemove: () => handleCategoryFilter(selectedCategory),
 			},
 			selectedSede !== undefined && {
 				key: 'sede',
-				label: CAMPUS_LABELS[selectedSede],
+				label: getCampusLabel(selectedSede, locale),
 				onRemove: () => handleSedeFilter(selectedSede),
 			},
 			selectedPriority !== undefined && {
 				key: 'priority',
-				label: PRIORITY_LABELS[selectedPriority],
+				label: getPriorityLabel(selectedPriority, locale),
 				onRemove: () => handlePriorityFilter(selectedPriority),
 			},
 			selectedImpact !== undefined && {
 				key: 'impact',
-				label: IMPACT_CONFIG[selectedImpact].label,
+				label: getImpactLabel(selectedImpact, locale),
 				color: IMPACT_CONFIG[selectedImpact].color,
 				textColor: IMPACT_CONFIG[selectedImpact].textColor,
 				onRemove: () => handleImpactFilter(selectedImpact),
@@ -287,14 +304,14 @@ export default function ManagerFaults() {
 							variant="superBlack"
 							style={sharedStyles.title}
 						>
-							Fallas
+							{t('tabs.faults')}
 						</StyledText>
 						<StyledText
 							variant="labelBold"
 							style={sharedStyles.subtitle}
 							muted
 						>
-							Esto es lo que está pasando en el CUCSur.
+							{t('homes.manager.faultsSubtitle')}
 						</StyledText>
 						<View style={{ alignItems: 'center', marginTop: spacing.sp3 }}>
 							<Button
@@ -311,7 +328,7 @@ export default function ManagerFaults() {
 									/>
 								</Button.Icon>
 								<Button.Text className="uppercase">
-									Historial
+									{t('tabs.history')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -321,8 +338,8 @@ export default function ManagerFaults() {
 					{isStatsError ? (
 						<ErrorState
 							compact
-							title="No se pudieron cargar las estadísticas"
-							description="No pudimos obtener los conteos actuales. Intenta nuevamente."
+							title={t('homes.statsErrorTitle')}
+							description={t('homes.statsErrorDescGeneric')}
 							onRetry={handleRefresh}
 						/>
 					) : (
@@ -335,7 +352,7 @@ export default function ManagerFaults() {
 						style={{ borderRadius: rounded.rnd3xl }}
 					>
 						<StatCard
-							label="Totales"
+							label={t('homes.stat.total')}
 							value={stats?.total ?? 0}
 							iconName="document-text"
 							boxClassName="bg-primary"
@@ -343,7 +360,7 @@ export default function ManagerFaults() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="Pendientes"
+							label={t('homes.stat.pending')}
 							value={stats?.pendingApproval ?? 0}
 							iconName="time"
 							boxClassName="bg-brutalist-orange"
@@ -351,7 +368,7 @@ export default function ManagerFaults() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="En Atención"
+							label={t('homes.stat.inAttention')}
 							value={stats?.inAttention ?? 0}
 							iconName="play-circle"
 							boxClassName="bg-brutalist-purple"
@@ -359,7 +376,7 @@ export default function ManagerFaults() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="Escalados"
+							label={t('homes.stat.escalated')}
 							value={stats?.escalated ?? 0}
 							iconName="warning"
 							boxClassName="bg-danger"
@@ -367,7 +384,7 @@ export default function ManagerFaults() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="Resueltos"
+							label={t('homes.stat.resolved')}
 							value={stats?.resolved ?? 0}
 							iconName="checkmark-circle"
 							boxClassName="bg-brutalist-green"
@@ -381,7 +398,7 @@ export default function ManagerFaults() {
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar..."
+								placeholder={t('homes.searchPlaceholder')}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -394,15 +411,15 @@ export default function ManagerFaults() {
 						activeFilters={activeFilters}
 						hasActiveFilters={hasActiveFilters}
 						onClearAll={handleClearFilters}
-						sheetTitle="Filtrar fallas"
+						sheetTitle={t('homes.filterFaultsTitle')}
 						totalResults={meta?.total}
 					>
-						<FilterChipGroup label="Estado:">
+						<FilterChipGroup label={t('homes.statusFilter')}>
 							{ACTIVE_MANAGER_STATUSES.map(
 								(s) => (
 									<FilterChip
 										key={s}
-										label={STATUS_CONFIG[s].label}
+										label={getStatusLabel(s, locale)}
 										color={STATUS_CONFIG[s].color}
 										textColor={STATUS_CONFIG[s].textColor}
 										isSelected={selectedStatus === s}
@@ -412,7 +429,7 @@ export default function ManagerFaults() {
 							)}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Categoría:">
+						<FilterChipGroup label={t('homes.categoryFilter')}>
 							{(
 								Object.keys(
 									FAULT_CATEGORY_CONFIG,
@@ -420,7 +437,7 @@ export default function ManagerFaults() {
 							).map((f) => (
 								<FilterChip
 									key={f}
-									label={FAULT_CATEGORY_CONFIG[f].label}
+									label={getLocalizedCategoryLabel(f, locale)}
 									icon={FAULT_CATEGORY_CONFIG[f].icon}
 									color={FAULT_CATEGORY_CONFIG[f].color}
 									textColor={
@@ -432,12 +449,12 @@ export default function ManagerFaults() {
 							))}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Sede:">
+						<FilterChipGroup label={t('homes.campusFilter')}>
 							{(Object.keys(CAMPUS_LABELS) as Campus[]).map(
 								(c) => (
 									<FilterChip
 										key={c}
-										label={CAMPUS_LABELS[c]}
+										label={getCampusLabel(c, locale)}
 										isSelected={selectedSede === c}
 										onPress={() => handleSedeFilter(c)}
 									/>
@@ -445,12 +462,12 @@ export default function ManagerFaults() {
 							)}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Prioridad:">
+						<FilterChipGroup label={t('homes.priorityFilter')}>
 							{(Object.keys(PRIORITY_LABELS) as Priority[]).map(
 								(p) => (
 									<FilterChip
 										key={p}
-										label={PRIORITY_LABELS[p]}
+										label={getPriorityLabel(p, locale)}
 										isSelected={selectedPriority === p}
 										onPress={() => handlePriorityFilter(p)}
 									/>
@@ -458,12 +475,12 @@ export default function ManagerFaults() {
 							)}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Impacto:">
+						<FilterChipGroup label={t('homes.impactFilter')}>
 							{(Object.keys(IMPACT_CONFIG) as ImpactLevel[]).map(
 								(i) => (
 									<FilterChip
 										key={i}
-										label={IMPACT_CONFIG[i].label}
+										label={getImpactLabel(i, locale)}
 										color={IMPACT_CONFIG[i].color}
 										textColor={IMPACT_CONFIG[i].textColor}
 										isSelected={selectedImpact === i}
@@ -479,8 +496,8 @@ export default function ManagerFaults() {
 						<ReportCardListSkeleton count={4} />
 					) : isReportsError ? (
 						<ErrorState
-							title="No se pudieron cargar las fallas"
-							description="Ocurrió un problema de conexión con el servidor."
+							title={t('homes.faultsLoadErrorTitle')}
+							description={t('homes.connectionErrorDesc')}
 							onRetry={handleRefresh}
 						/>
 					) : reports.length === 0 ? (
@@ -488,13 +505,13 @@ export default function ManagerFaults() {
 							icon="document-text"
 							title={
 								hasActiveFilters
-									? 'Sin resultados'
-									: 'Sin fallas'
+									? t('homes.noResults')
+									: t('homes.noFaults')
 							}
 							description={
 								hasActiveFilters
-									? 'Intenta ajustando los filtros o el término de búsqueda.'
-									: 'No hay fallas registradas en el sistema.'
+									? t('homes.tryAdjustFiltersOrSearch')
+									: t('homes.emptyFaults')
 							}
 						/>
 					) : (

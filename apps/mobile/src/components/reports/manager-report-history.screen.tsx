@@ -15,6 +15,7 @@ import ReportCard, {
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { createSharedStyles } from '@/styles/common';
 import {
@@ -30,11 +31,16 @@ import {
 import {
 	CAMPUS_LABELS,
 	FAULT_CATEGORY_CONFIG,
-	getCategoryConfig,
 	IMPACT_CONFIG,
 	PRIORITY_LABELS,
 	SERVICE_CATEGORY_CONFIG,
 	STATUS_CONFIG,
+	getCampusLabel,
+	getImpactLabel,
+	getLocalizedCategoryConfig,
+	getLocalizedCategoryLabel,
+	getPriorityLabel,
+	getStatusLabel,
 } from '@/utils/labels';
 import {
 	HISTORY_MANAGER_STATUSES,
@@ -59,6 +65,7 @@ export default function ManagerReportHistoryScreen({
 	const insets = useSafeAreaInsets();
 	const styles = useStyles(() => createStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const { t, locale } = useT();
 
 	// ==========================================
 	// filter state
@@ -129,13 +136,16 @@ export default function ManagerReportHistoryScreen({
 		setPage(1);
 	}
 
-	const selectedCategoryConfig = getCategoryConfig(selectedCategory);
+	const selectedCategoryConfig = getLocalizedCategoryConfig(
+		selectedCategory,
+		locale,
+	);
 
 	const activeFilters: ActiveFilterItem[] = (
 		[
 			selectedStatus !== undefined && {
 				key: 'status',
-				label: STATUS_CONFIG[selectedStatus].label,
+				label: getStatusLabel(selectedStatus, locale),
 				color: STATUS_CONFIG[selectedStatus].color,
 				textColor: STATUS_CONFIG[selectedStatus].textColor,
 				onRemove: () => handleStatusFilter(selectedStatus),
@@ -150,18 +160,18 @@ export default function ManagerReportHistoryScreen({
 				},
 			selectedSede !== undefined && {
 				key: 'sede',
-				label: CAMPUS_LABELS[selectedSede],
+				label: getCampusLabel(selectedSede, locale),
 				onRemove: () => handleSedeFilter(selectedSede),
 			},
 			selectedPriority !== undefined && {
 				key: 'priority',
-				label: PRIORITY_LABELS[selectedPriority],
+				label: getPriorityLabel(selectedPriority, locale),
 				onRemove: () => handlePriorityFilter(selectedPriority),
 			},
 			isFault &&
 				selectedImpact !== undefined && {
 					key: 'impact',
-					label: IMPACT_CONFIG[selectedImpact].label,
+					label: getImpactLabel(selectedImpact, locale),
 					color: IMPACT_CONFIG[selectedImpact].color,
 					textColor: IMPACT_CONFIG[selectedImpact].textColor,
 					onRemove: () => handleImpactFilter(selectedImpact),
@@ -218,8 +228,8 @@ export default function ManagerReportHistoryScreen({
 							style={sharedStyles.title}
 						>
 							{isFault
-								? 'Historial de Fallas'
-								: 'Historial de Servicios'}
+								? t('reports.history.faultsTitle')
+								: t('reports.history.servicesTitle')}
 						</StyledText>
 						<StyledText
 							variant="labelBold"
@@ -227,8 +237,8 @@ export default function ManagerReportHistoryScreen({
 							muted
 						>
 							{isFault
-								? 'Historial completo de fallas cerradas, canceladas o rechazadas.'
-								: 'Historial completo de solicitudes de servicio cerradas, canceladas o rechazadas.'}
+								? t('reports.history.faultsSubtitle')
+								: t('reports.history.servicesSubtitle')}
 						</StyledText>
 					</View>
 
@@ -236,7 +246,9 @@ export default function ManagerReportHistoryScreen({
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar..."
+								placeholder={t(
+									'reports.history.searchPlaceholder',
+								)}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -251,16 +263,18 @@ export default function ManagerReportHistoryScreen({
 						onClearAll={handleClearFilters}
 						sheetTitle={
 							isFault
-								? 'Filtrar historial de fallas'
-								: 'Filtrar historial de servicios'
+								? t('reports.history.filterFaultsTitle')
+								: t('reports.history.filterServicesTitle')
 						}
 						totalResults={meta?.total}
 					>
-						<FilterChipGroup label="Estado:">
+						<FilterChipGroup
+							label={t('reports.history.statusFilter')}
+						>
 							{HISTORY_MANAGER_STATUSES.map((s) => (
 								<FilterChip
 									key={s}
-									label={STATUS_CONFIG[s].label}
+									label={getStatusLabel(s, locale)}
 									color={STATUS_CONFIG[s].color}
 									textColor={STATUS_CONFIG[s].textColor}
 									isSelected={selectedStatus === s}
@@ -269,7 +283,9 @@ export default function ManagerReportHistoryScreen({
 							))}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Categoría:">
+						<FilterChipGroup
+							label={t('reports.history.categoryFilter')}
+						>
 							{isFault
 								? (
 										Object.keys(
@@ -278,9 +294,10 @@ export default function ManagerReportHistoryScreen({
 									).map((f) => (
 										<FilterChip
 											key={f}
-											label={
-												FAULT_CATEGORY_CONFIG[f].label
-											}
+											label={getLocalizedCategoryLabel(
+												f,
+												locale,
+											)}
 											icon={FAULT_CATEGORY_CONFIG[f].icon}
 											color={
 												FAULT_CATEGORY_CONFIG[f].color
@@ -302,9 +319,10 @@ export default function ManagerReportHistoryScreen({
 									).map((s) => (
 										<FilterChip
 											key={s}
-											label={
-												SERVICE_CATEGORY_CONFIG[s].label
-											}
+											label={getLocalizedCategoryLabel(
+												s,
+												locale,
+											)}
 											icon={
 												SERVICE_CATEGORY_CONFIG[s].icon
 											}
@@ -323,12 +341,14 @@ export default function ManagerReportHistoryScreen({
 									))}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Sede:">
+						<FilterChipGroup
+							label={t('reports.history.campusFilter')}
+						>
 							{(Object.keys(CAMPUS_LABELS) as Campus[]).map(
 								(c) => (
 									<FilterChip
 										key={c}
-										label={CAMPUS_LABELS[c]}
+										label={getCampusLabel(c, locale)}
 										isSelected={selectedSede === c}
 										onPress={() => handleSedeFilter(c)}
 									/>
@@ -336,12 +356,14 @@ export default function ManagerReportHistoryScreen({
 							)}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Prioridad:">
+						<FilterChipGroup
+							label={t('reports.history.priorityFilter')}
+						>
 							{(Object.keys(PRIORITY_LABELS) as Priority[]).map(
 								(p) => (
 									<FilterChip
 										key={p}
-										label={PRIORITY_LABELS[p]}
+										label={getPriorityLabel(p, locale)}
 										isSelected={selectedPriority === p}
 										onPress={() => handlePriorityFilter(p)}
 									/>
@@ -350,13 +372,15 @@ export default function ManagerReportHistoryScreen({
 						</FilterChipGroup>
 
 						{isFault && (
-							<FilterChipGroup label="Impacto:">
+							<FilterChipGroup
+								label={t('reports.history.impactFilter')}
+							>
 								{(
 									Object.keys(IMPACT_CONFIG) as ImpactLevel[]
 								).map((i) => (
 									<FilterChip
 										key={i}
-										label={IMPACT_CONFIG[i].label}
+										label={getImpactLabel(i, locale)}
 										color={IMPACT_CONFIG[i].color}
 										textColor={IMPACT_CONFIG[i].textColor}
 										isSelected={selectedImpact === i}
@@ -372,8 +396,8 @@ export default function ManagerReportHistoryScreen({
 						<ReportCardListSkeleton count={4} />
 					) : isReportsError ? (
 						<ErrorState
-							title="No se pudo cargar el historial"
-							description="Ocurrió un problema de conexión con el servidor."
+							title={t('reports.history.loadErrorTitle')}
+							description={t('reports.history.loadErrorDesc')}
 							onRetry={handleRefresh}
 						/>
 					) : reports.length === 0 ? (
@@ -381,15 +405,17 @@ export default function ManagerReportHistoryScreen({
 							icon="archive"
 							title={
 								hasActiveFilters
-									? 'Sin resultados'
-									: 'Sin registros archivados'
+									? t('reports.history.emptyFilteredTitle')
+									: t('reports.history.emptyTitle')
 							}
 							description={
 								hasActiveFilters
-									? 'Intenta ajustando los filtros o el término de búsqueda.'
+									? t('reports.history.emptyFilteredDesc')
 									: isFault
-										? 'Las fallas cerradas, canceladas o rechazadas aparecerán en esta sección.'
-										: 'Las solicitudes cerradas, canceladas o rechazadas aparecerán en esta sección.'
+										? t('reports.history.emptyFaultsDesc')
+										: t(
+												'reports.history.emptyServicesDesc',
+											)
 							}
 						/>
 					) : (

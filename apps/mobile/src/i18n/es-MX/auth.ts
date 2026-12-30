@@ -1,0 +1,83 @@
+export const auth = {
+	// Login
+	'auth.emailLabel': 'Correo Electrónico',
+	'auth.emailPlaceholder': 'Ingrese su correo electrónico',
+	'auth.passwordLabel': 'Contraseña',
+	'auth.rememberEmail': 'Recordar mi correo',
+	'auth.signIn': 'Iniciar Sesión',
+	'auth.forgotPasswordLink': '¿Olvidaste tu contraseña?',
+	'auth.createAccountLink': 'Crear una cuenta',
+	'auth.resendLink': 'Reenviar enlace de verificación',
+
+	// Forgot Password
+	'forgot.title': '¿Olvidaste tu contraseña?',
+	'forgot.description':
+		'Escribe tu correo institucional y te enviaremos un enlace para crear una nueva contraseña.',
+	'forgot.emailPlaceholder': 'nombre@cucsur.udg.mx',
+	'forgot.sendButton': 'Enviar enlace',
+	'forgot.sending': 'Enviando...',
+	'forgot.sentTitle': 'Revisa tu correo',
+	'forgot.sentDefaultMessage':
+		'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.',
+	'forgot.sentHint':
+		'Abre el enlace desde tu correo para elegir tu nueva contraseña en el navegador. El enlace es de un solo uso y vence en 1 hora.',
+	'forgot.backToLogin': 'Volver a iniciar sesión',
+	'forgot.cooldown': 'Reenviar disponible en {seconds} s',
+	'forgot.resendOrChange': 'Usar otro correo o reenviar',
+
+	// Register
+	'register.staffHeading': 'Registro de personal',
+	'register.memberHeading': '¡Regístrate!',
+	'register.stepProgress': 'Paso {step} de {total}',
+	'register.titleIdentity': 'Datos personales',
+	'register.titleAffiliationStaff': 'Código de activación',
+	'register.titleAffiliationMember': 'Carrera o área (opcional)',
+	'register.titlePassword': 'Seguridad',
+	'register.titleSent': 'Revisa tu correo',
+	'register.titleResend': 'Solicita otro enlace',
+	'register.validateCode': 'Validar código',
+	'register.createAccount': 'Crear cuenta',
+	'register.resendButton': 'Reenviar enlace',
+	'register.validatedCode': 'Código validado · {details}',
+	'register.institutionalEmailLabel': 'Correo institucional',
+	'register.institutionalEmailPlaceholder': 'nombre@cucsur.udg.mx',
+	'register.fullNameLabel': 'Nombre completo',
+	'register.fullNamePlaceholder': 'Nombre y apellidos',
+	'register.staffInstructions':
+		'Ingresa el código que te proporcionó la administración para validar tu rol.',
+	'register.memberOptionalHint':
+		'Puedes crear tu cuenta sin elegir una carrera o área.',
+	'register.hasPrivateCode': 'Tengo un código de área privada',
+	'register.noDepartment': 'Sin carrera o área',
+	'register.reloadDepartments': 'Recargar áreas',
+	'register.staffCodeLabel': 'Código de acceso',
+	'register.privateCodeLabel': 'Código de área privada',
+	'register.codePlaceholder': 'Escribe el código recibido',
+	'register.selectSpecialties': 'Elige una o más especialidades',
+	'register.passwordHint': 'Usa al menos 6 caracteres.',
+	'register.passwordLabel': 'Contraseña',
+	'register.confirmPasswordLabel': 'Confirmar contraseña',
+	'register.sentResendText':
+		'Si la cuenta sigue pendiente, recibirás un enlace en',
+	'register.sentDefaultText': 'Enviamos un enlace de verificación a',
+	'register.sentInstructions':
+		'Abre el enlace en tu navegador y vuelve a la app para iniciar sesión. El enlace vence en 24 horas y solo se puede usar una vez.',
+	'register.sending': 'Enviando…',
+	'register.resendSuccess':
+		'Solicitud enviada. Revisa también el correo no deseado.',
+	'register.switchToMember': 'Volver al registro de miembro',
+	'register.switchToStaffPrefix': 'Soy ',
+	'register.switchToStaffRole1': 'Jefe de Área',
+	'register.switchToStaffMiddle': ' o parte del ',
+	'register.switchToStaffRole2': 'Personal de Mantenimiento',
+	'register.alreadyHaveAccount': '¿Ya tienes una cuenta? ',
+	'register.loginAction': 'Iniciar sesión',
+	'register.errorDepartments': 'No se pudieron cargar las áreas.',
+	'register.errorValidateCode': 'No se pudo validar la invitación.',
+	'register.errorRegister': 'No se pudo completar el registro.',
+	'register.errorResend': 'No se pudo reenviar el enlace.',
+	'register.errorFallback': 'Revisa tus datos e inténtalo de nuevo.',
+	'register.errorEmptyCode': 'Escribe tu código.',
+	'register.errorCheckCode': 'Revisa el código de invitación.',
+	'register.errorSelectSpecialty': 'Selecciona al menos una especialidad.',
+} as const;

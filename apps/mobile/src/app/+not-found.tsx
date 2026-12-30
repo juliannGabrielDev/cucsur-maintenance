@@ -2,6 +2,7 @@ import { Button } from '@/components/common/button';
 import StyledText from '@/components/common/styled-text';
 import { DotBackground } from '@/components/ui/dot-background';
 import { spacing } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles, type ThemeColors } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,6 +30,7 @@ export default function NotFoundScreen() {
 	const router = useRouter();
 	const { user, isAuthenticated } = useAuthStore();
 	const styles = useStyles(createStyles);
+	const { t } = useT();
 
 	const homeRoute = getRoleHomeRoute(isAuthenticated, user?.role);
 
@@ -44,11 +46,10 @@ export default function NotFoundScreen() {
 					404
 				</StyledText>
 				<StyledText variant="h2" style={styles.centered}>
-					Esta página no existe o ya no está disponible.
+					{t('common.notFoundTitle')}
 				</StyledText>
 				<StyledText variant="body" muted style={styles.centered}>
-					Es posible que el enlace haya caducado o que la dirección
-					esté mal escrita.
+					{t('common.notFoundDescription')}
 				</StyledText>
 				<Button
 					variant="primary"
@@ -59,7 +60,7 @@ export default function NotFoundScreen() {
 						<Ionicons name="home-outline" size={20} color="#ffffff" />
 					</Button.Icon>
 					<Button.Text className="uppercase">
-						Volver al inicio
+						{t('common.goHome')}
 					</Button.Text>
 				</Button>
 			</View>
