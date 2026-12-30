@@ -25,6 +25,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { useMyDepartments } from '@/hooks/use-departments';
 import { useListReports } from '@/hooks/use-reports';
 import { useFaultsStats, useServicesStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
@@ -39,10 +40,13 @@ import {
 import { ApiHeadReportsStats } from '@/types/stats.types';
 import {
 	FAULT_CATEGORY_CONFIG,
-	getCategoryConfig,
 	IMPACT_CONFIG,
 	SERVICE_CATEGORY_CONFIG,
 	STATUS_CONFIG,
+	getImpactLabel,
+	getLocalizedCategoryConfig,
+	getLocalizedCategoryLabel,
+	getStatusLabel,
 } from '@/utils/labels';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -52,6 +56,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export default function HeadHome() {
 	const router = useRouter();
 	const user = useAuthStore((state) => state.user);
+	const { t, locale } = useT();
 
 	// ==========================================
 	// styles
@@ -139,7 +144,10 @@ export default function HeadHome() {
 		setPage(1);
 	}
 
-	const selectedCategoryConfig = getCategoryConfig(selectedCategory);
+	const selectedCategoryConfig = getLocalizedCategoryConfig(
+		selectedCategory,
+		locale,
+	);
 	const selectedDepartment = myDepartments.find(
 		(d) => d.id === selectedDepartmentId,
 	);
@@ -153,7 +161,7 @@ export default function HeadHome() {
 			},
 			selectedStatus !== undefined && {
 				key: 'status',
-				label: STATUS_CONFIG[selectedStatus].label,
+				label: getStatusLabel(selectedStatus, locale),
 				color: STATUS_CONFIG[selectedStatus].color,
 				textColor: STATUS_CONFIG[selectedStatus].textColor,
 				onRemove: () => handleStatusFilter(selectedStatus),
@@ -168,7 +176,7 @@ export default function HeadHome() {
 				},
 			selectedImpact !== undefined && {
 				key: 'impact',
-				label: IMPACT_CONFIG[selectedImpact].label,
+				label: getImpactLabel(selectedImpact, locale),
 				color: IMPACT_CONFIG[selectedImpact].color,
 				textColor: IMPACT_CONFIG[selectedImpact].textColor,
 				onRemove: () => handleImpactFilter(selectedImpact),
@@ -242,7 +250,7 @@ export default function HeadHome() {
 							<Pressable
 								onPress={() => router.push('/my-profile')}
 								accessibilityRole="button"
-								accessibilityLabel="Ir a mi perfil"
+								accessibilityLabel={t('homes.goToProfileA11y')}
 								style={({ pressed }) => ({
 									opacity: pressed ? 0.8 : 1,
 								})}
@@ -255,23 +263,31 @@ export default function HeadHome() {
 							</Pressable>
 						</View>
 						<StyledText style={styles.greeting} variant="super">
-							Hola, {user?.name.split(' ')[0] || 'Usuario'}
+							{t('homes.greeting', {
+								name:
+									user?.name.split(' ')[0] ||
+									t('homes.defaultUser'),
+							})}
 						</StyledText>
 						<StyledText
 							style={sharedStyles.subtitle}
 							variant="bodySemiBold"
 							muted
 						>
-							Aquí está tu resumen.
+							{t('homes.summarySubtitle')}
 						</StyledText>
 					</View>
 
 					{/* Department scope chips (multi-department heads) */}
 					{isMultiDepartment && (
 						<View style={sharedStyles.filterSection}>
-							<FilterChipRow label="Área:">
+							<FilterChipRow
+								label={t('homes.departmentFilter')}
+							>
 								<FilterChip
-									label={`Todas (${myDepartments.length})`}
+									label={t('homes.allCount', {
+										count: myDepartments.length,
+									})}
 									isSelected={
 										selectedDepartmentId === undefined
 									}
@@ -305,23 +321,23 @@ export default function HeadHome() {
 					{isDepartmentsError ? (
 						<ErrorState
 							compact
-							title="No se pudieron cargar tus departamentos"
-							description="No pudimos obtener los departamentos de tu jefatura. Intenta nuevamente."
+							title={t('homes.head.departmentsErrorTitle')}
+							description={t('homes.head.departmentsErrorDesc')}
 							onRetry={handleRefresh}
 						/>
 					) : null}
 					{isStatsError ? (
 						<ErrorState
 							compact
-							title="No se pudieron cargar las estadísticas"
-							description="No pudimos obtener los conteos actuales. Intenta nuevamente."
+							title={t('homes.statsErrorTitle')}
+							description={t('homes.statsErrorDescGeneric')}
 							onRetry={handleRefresh}
 						/>
 					) : (
 					<View style={styles.statsGrid}>
 						<View style={styles.statsRow}>
 							<StatCard
-								label="Totales"
+								label={t('homes.stat.total')}
 								value={stats?.total || 0}
 								iconName="bar-chart"
 								boxClassName="bg-primary"
@@ -329,7 +345,7 @@ export default function HeadHome() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="En atención"
+								label={t('homes.stat.inAttention')}
 								value={stats?.inProgress || 0}
 								iconName="play-circle"
 								boxClassName="bg-brutalist-purple"
@@ -339,7 +355,7 @@ export default function HeadHome() {
 						</View>
 						<View style={styles.statsRow}>
 							<StatCard
-								label="Pendientes"
+								label={t('homes.stat.pending')}
 								value={stats?.pending || 0}
 								iconName="hourglass"
 								boxClassName="bg-brutalist-orange"
@@ -347,7 +363,7 @@ export default function HeadHome() {
 								isLoading={isStatsLoading}
 							/>
 							<StatCard
-								label="Resueltos"
+								label={t('homes.stat.resolved')}
 								value={stats?.resolved || 0}
 								iconName="checkmark-done"
 								boxClassName="bg-brutalist-green"
@@ -368,11 +384,11 @@ export default function HeadHome() {
 					>
 						<TabSwitcher.Tab
 							value={ReportType.FAULT}
-							label="Fallas"
+							label={t('tabs.faults')}
 						/>
 						<TabSwitcher.Tab
 							value={ReportType.SERVICE_REQUEST}
-							label="Servicios"
+							label={t('tabs.services')}
 						/>
 					</TabSwitcher>
 
@@ -381,7 +397,7 @@ export default function HeadHome() {
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar..."
+								placeholder={t('homes.searchPlaceholder')}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -394,15 +410,15 @@ export default function HeadHome() {
 						activeFilters={activeFilters}
 						hasActiveFilters={hasActiveFilters}
 						onClearAll={handleClearFilters}
-						sheetTitle="Filtrar reportes"
+						sheetTitle={t('homes.filterReportsTitle')}
 						totalResults={meta?.total}
 					>
-						<FilterChipGroup label="Estado:">
+						<FilterChipGroup label={t('homes.statusFilter')}>
 							{(Object.keys(STATUS_CONFIG) as ReportStatus[]).map(
 								(s) => (
 									<FilterChip
 										key={s}
-										label={STATUS_CONFIG[s].label}
+										label={getStatusLabel(s, locale)}
 										color={STATUS_CONFIG[s].color}
 										textColor={STATUS_CONFIG[s].textColor}
 										isSelected={selectedStatus === s}
@@ -414,7 +430,9 @@ export default function HeadHome() {
 
 						{selectedReportType === ReportType.FAULT ? (
 							<>
-								<FilterChipGroup label="Categoría:">
+								<FilterChipGroup
+									label={t('homes.categoryFilter')}
+								>
 									{(
 										Object.keys(
 											FAULT_CATEGORY_CONFIG,
@@ -422,9 +440,10 @@ export default function HeadHome() {
 									).map((f) => (
 										<FilterChip
 											key={f}
-											label={
-												FAULT_CATEGORY_CONFIG[f].label
-											}
+											label={getLocalizedCategoryLabel(
+												f,
+												locale,
+											)}
 											icon={FAULT_CATEGORY_CONFIG[f].icon}
 											color={
 												FAULT_CATEGORY_CONFIG[f].color
@@ -441,7 +460,9 @@ export default function HeadHome() {
 									))}
 								</FilterChipGroup>
 
-								<FilterChipGroup label="Impacto:">
+								<FilterChipGroup
+									label={t('homes.impactFilter')}
+								>
 									{(
 										Object.keys(
 											IMPACT_CONFIG,
@@ -449,7 +470,7 @@ export default function HeadHome() {
 									).map((i) => (
 										<FilterChip
 											key={i}
-											label={IMPACT_CONFIG[i].label}
+											label={getImpactLabel(i, locale)}
 											color={IMPACT_CONFIG[i].color}
 											textColor={
 												IMPACT_CONFIG[i].textColor
@@ -463,7 +484,7 @@ export default function HeadHome() {
 								</FilterChipGroup>
 							</>
 						) : (
-							<FilterChipGroup label="Servicio:">
+							<FilterChipGroup label={t('homes.serviceFilter')}>
 								{(
 									Object.keys(
 										SERVICE_CATEGORY_CONFIG,
@@ -471,7 +492,10 @@ export default function HeadHome() {
 								).map((s) => (
 									<FilterChip
 										key={s}
-										label={SERVICE_CATEGORY_CONFIG[s].label}
+										label={getLocalizedCategoryLabel(
+											s,
+											locale,
+										)}
 										icon={SERVICE_CATEGORY_CONFIG[s].icon}
 										color={SERVICE_CATEGORY_CONFIG[s].color}
 										textColor={
@@ -490,8 +514,8 @@ export default function HeadHome() {
 						<ReportCardListSkeleton count={4} />
 					) : isReportsError ? (
 						<ErrorState
-							title="No se pudieron cargar los reportes"
-							description="Ocurrió un problema de conexión con el servidor."
+							title={t('homes.reportsLoadErrorTitle')}
+							description={t('homes.connectionErrorDesc')}
 							onRetry={handleRefresh}
 						/>
 					) : reports.length === 0 ? (
@@ -499,13 +523,13 @@ export default function HeadHome() {
 							icon="document-text"
 							title={
 								hasActiveFilters
-									? 'Sin resultados'
-									: 'Sin reportes'
+									? t('homes.noResults')
+									: t('homes.noReports')
 							}
 							description={
 								hasActiveFilters
-									? 'Intenta ajustando los filtros.'
-									: 'Aún no hay reportes registrados.'
+									? t('homes.tryAdjustFilters')
+									: t('homes.emptyHeadReports')
 							}
 						/>
 					) : (

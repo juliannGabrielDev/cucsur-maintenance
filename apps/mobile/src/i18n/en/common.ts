@@ -1,0 +1,43 @@
+import type { common as esCommon } from '../es-MX/common';
+
+export const common: Record<keyof typeof esCommon, string> = {
+	'common.appName': 'CUCSur',
+	'common.appSubtitle': 'Maintenance Reports',
+	'common.error': 'Error',
+	'common.cancel': 'Cancel',
+	'common.save': 'Save',
+	'common.edit': 'Edit',
+	'common.retry': 'Retry',
+	'common.refresh': 'Refresh',
+	'common.back': 'Back',
+	'common.next': 'Next',
+	'common.skip': 'Skip',
+	'common.loading': 'Loading...',
+	'common.delete': 'Delete',
+	'common.confirm': 'Confirm',
+	'common.close': 'Close',
+	'common.ok': 'OK',
+	'common.search': 'Search',
+	'common.all': 'All',
+	'common.none': 'None',
+	'common.yes': 'Yes',
+	'common.no': 'No',
+	'common.unknownDate': 'Unknown date',
+	'common.unexpectedLoadError': 'An error occurred while loading data.',
+	'common.unexpectedSaveError': 'An error occurred while saving changes.',
+	'common.errorStateTitle': 'Something went wrong',
+	'common.errorStateDescription':
+		'A connection problem occurred with the server.',
+	'common.errorBoundaryDescription':
+		'An unexpected error occurred while displaying this screen.',
+	'common.notFoundTitle': 'This page does not exist or is no longer available.',
+	'common.notFoundDescription':
+		'The link may have expired or the address may be misspelled.',
+	'common.goHome': 'Back to home',
+	'common.goHomeShort': 'GO HOME',
+	'common.offlinePrefix': 'No connection.',
+	'common.offlineMessage': 'Your changes may not be saved.',
+	'common.onlineRestored': 'Connection restored',
+	'common.joinedIn': 'Joined {date}',
+	'common.createdIn': 'Created {date}',
+};

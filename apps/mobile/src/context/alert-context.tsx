@@ -1,4 +1,5 @@
 import AlertComponent from '@/components/ui/alert-component';
+import { useT } from '@/hooks/use-t';
 import {
 	AlertQueueItem,
 	dequeueAlert,
@@ -24,6 +25,7 @@ const AlertContext = createContext<AlertContextType | undefined>(undefined);
 
 export function AlertProvider({ children }: { children: React.ReactNode }) {
 	const [queue, setQueue] = useState<AlertQueueItem<AlertOptions>[]>([]);
+	const { t } = useT();
 
 	const current = queue[0];
 	const visible = Boolean(current);
@@ -65,7 +67,7 @@ export function AlertProvider({ children }: { children: React.ReactNode }) {
 				visible={visible}
 				title={current?.title ?? ''}
 				message={current?.options?.message}
-				confirmText={current?.options?.confirmText || 'Aceptar'}
+				confirmText={current?.options?.confirmText || t('ui.alertAccept')}
 				cancelText={current?.options?.cancelText}
 				destructive={current?.options?.destructive}
 				onConfirm={handleConfirm}

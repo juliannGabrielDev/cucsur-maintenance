@@ -11,15 +11,18 @@ import { DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
 import { useCustomAlert } from '@/context/alert-context';
 import { useActiveSessions, useRevokeSession } from '@/hooks/use-sessions';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
+import type { Locale, TranslationKey } from '@/i18n';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { useThemeStore } from '@/stores/use-theme-store';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
-import { ROLE_CONFIG } from '@/utils/labels';
+import { ROLE_CONFIG, getRoleShortLabel } from '@/utils/labels';
 import {
 	THEME_OPTIONS,
 	formatSessionDate,
 	getSessionIconName,
+	type ThemePreference,
 } from '@/utils/settings';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -33,6 +36,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+const THEME_LABEL_KEYS: Record<ThemePreference, TranslationKey> = {
+	light: 'settings.theme.light',
+	dark: 'settings.theme.dark',
+	system: 'settings.theme.system',
+};
+
+const LANGUAGE_OPTIONS: ReadonlyArray<{ value: Locale; labelKey: TranslationKey }> = [
+	{ value: 'es-MX', labelKey: 'language.esMX' },
+	{ value: 'en', labelKey: 'language.en' },
+];
+
 export default function SettingsScreen() {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
@@ -41,6 +55,7 @@ export default function SettingsScreen() {
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const { colors } = useThemeColors();
 	const { showAlert } = useCustomAlert();
+	const { t, locale, setLocale } = useT();
 
 	const user = useAuthStore((state) => state.user);
 	const logout = useAuthStore((state) => state.logout);
@@ -54,6 +69,7 @@ export default function SettingsScreen() {
 	const revokeSessionMutation = useRevokeSession();
 
 	const roleConfig = user ? ROLE_CONFIG[user.role] : null;
+	const roleLabel = user ? getRoleShortLabel(user.role, locale) : '';
 	const sessions = sessionsQuery.data ?? [];
 
 	const handleRevokeSession = (familyId: string) => {
@@ -78,14 +94,16 @@ export default function SettingsScreen() {
 	const confirmLogout = (logoutAll: boolean) => {
 		showAlert(
 			logoutAll
-				? '¿Cerrar en todos los dispositivos?'
-				: '¿Cerrar sesión?',
+				? t('settings.logoutAllAlertTitle')
+				: t('settings.logoutAlertTitle'),
 			{
 				message: logoutAll
-					? 'Se desconectarán todas tus sesiones activas en la web y en otros dispositivos.'
-					: 'Tendrás que iniciar sesión nuevamente en este dispositivo.',
-				cancelText: 'Cancelar',
-				confirmText: logoutAll ? 'Cerrar todas' : 'Cerrar sesión',
+					? t('settings.logoutAllAlertMessage')
+					: t('settings.logoutAlertMessage'),
+				cancelText: t('common.cancel'),
+				confirmText: logoutAll
+					? t('settings.logoutAllAlertConfirm')
+					: t('settings.logoutAlertConfirm'),
 				destructive: true,
 				onConfirm: () => {
 					void executeLogout(logoutAll);
@@ -106,20 +124,20 @@ export default function SettingsScreen() {
 				]}
 				showsVerticalScrollIndicator={false}
 			>
-				<StyledText variant="super">Configuración</StyledText>
+				<StyledText variant="super">{t('settings.title')}</StyledText>
 
 				{/* Account & Profile */}
 				<View style={styles.section}>
 					<SectionTitle
-						title="Cuenta y perfil"
-						subtitle="Consulta y edita tus datos personales"
+						title={t('settings.accountSectionTitle')}
+						subtitle={t('settings.accountSectionSubtitle')}
 						indicatorClassName="bg-brutalist-cyan"
 					/>
 					<Box
 						shadowOffset={0.5}
 						borderRadius={20}
 						contentStyle={styles.profileCard}
-						accessibilityLabel="Ir a mi perfil"
+						accessibilityLabel={t('settings.goToProfileA11y')}
 						onPress={() => router.push('/my-profile')}
 					>
 						<Avatar
@@ -129,7 +147,7 @@ export default function SettingsScreen() {
 						/>
 						<View style={styles.profileMeta}>
 							<StyledText variant="bodyBold" numberOfLines={1}>
-								{user?.name || 'Mi cuenta'}
+								{user?.name || t('settings.defaultAccountName')}
 							</StyledText>
 							<StyledText
 								variant="caption"
@@ -141,7 +159,7 @@ export default function SettingsScreen() {
 							{roleConfig && (
 								<View style={styles.tagWrap}>
 									<Tag
-										label={roleConfig.label}
+										label={roleLabel}
 										icon={roleConfig.icon}
 										backgroundColor={roleConfig.color}
 										textColor={roleConfig.textColor}
@@ -160,16 +178,21 @@ export default function SettingsScreen() {
 				{/* Appearance & Language */}
 				<View style={styles.section}>
 					<SectionTitle
-						title="Preferencias"
-						subtitle="Apariencia e idioma de la aplicación"
+						title={t('settings.preferencesTitle')}
+						subtitle={t('settings.preferencesSubtitle')}
 						indicatorClassName="bg-brutalist-yellow"
 					/>
 					<View style={[sharedStyles.card, styles.cardBody]}>
-						<StyledText variant="labelBold">Tema</StyledText>
+						<StyledText variant="labelBold">
+							{t('settings.themeLabel')}
+						</StyledText>
 						<View style={styles.themeRow}>
 							{THEME_OPTIONS.map((option) => {
 								const selected =
 									themePreference === option.value;
+								const optionLabel = t(
+									THEME_LABEL_KEYS[option.value],
+								);
 								return (
 									<Box
 										key={option.value}
@@ -187,7 +210,10 @@ export default function SettingsScreen() {
 												: 'bg-surface-container-high'
 										}
 										contentStyle={styles.themeOption}
-										accessibilityLabel={`Tema ${option.label}`}
+										accessibilityLabel={t(
+											'settings.themeA11y',
+											{ label: optionLabel },
+										)}
 										accessibilityState={{ selected }}
 										onPress={() => {
 											void setThemePreference(
@@ -212,7 +238,7 @@ export default function SettingsScreen() {
 													: colors.onSurface,
 											}}
 										>
-											{option.label}
+											{optionLabel}
 										</StyledText>
 									</Box>
 								);
@@ -221,39 +247,78 @@ export default function SettingsScreen() {
 
 						<View style={styles.dividerDashed} />
 
-						<StyledText variant="labelBold">Idioma</StyledText>
-						<View style={styles.tagRow}>
-							<Tag
-								label="Español (México)"
-								icon="checkmark"
-								backgroundColor={brand.primary}
-								textColor="#ffffff"
-							/>
-							<Tag
-								label="English · Próximamente"
-								backgroundColor={colors.surfaceContainerHigh}
-								textColor={colors.onSurfaceVariant}
-							/>
-						</View>
-						<StyledText variant="caption" muted>
-							El soporte bilingüe español e inglés estará
-							disponible próximamente.
+						<StyledText variant="labelBold">
+							{t('settings.languageLabel')}
 						</StyledText>
+						<View style={styles.themeRow}>
+							{LANGUAGE_OPTIONS.map((option) => {
+								const selected = locale === option.value;
+								const optionLabel = t(option.labelKey);
+								return (
+									<Box
+										key={option.value}
+										style={styles.themeOptionWrap}
+										borderRadius={14}
+										shadowOffset={selected ? 0.5 : 0}
+										borderColor={
+											selected
+												? 'border-outline'
+												: 'border-divider'
+										}
+										contentClassName={
+											selected
+												? 'bg-primary'
+												: 'bg-surface-container-high'
+										}
+										contentStyle={styles.languageOption}
+										accessibilityLabel={t(
+											'settings.languageA11y',
+											{ label: optionLabel },
+										)}
+										accessibilityState={{ selected }}
+										onPress={() => {
+											if (!selected) {
+												void setLocale(option.value);
+											}
+										}}
+									>
+										{selected && (
+											<Ionicons
+												name="checkmark"
+												size={16}
+												color="#ffffff"
+											/>
+										)}
+										<StyledText
+											variant="captionBold"
+											numberOfLines={1}
+											style={{
+												color: selected
+													? '#ffffff'
+													: colors.onSurface,
+											}}
+										>
+											{optionLabel}
+										</StyledText>
+									</Box>
+								);
+							})}
+						</View>
 					</View>
 				</View>
 
 				{/* Notifications */}
 				<View style={styles.section}>
 					<SectionTitle
-						title="Notificaciones"
-						subtitle="Avisos del sistema y bandeja"
+						title={t('settings.notificationsTitle')}
+						subtitle={t('settings.notificationsSubtitle')}
 						indicatorClassName="bg-brutalist-purple"
 					/>
 					<Box
 						shadowOffset={0.5}
 						borderRadius={20}
 						contentStyle={styles.navRow}
-						accessibilityLabel="Abrir bandeja de notificaciones"
+						accessibilityLabel={t('settings.openNotificationsA11y')}
 						onPress={() => router.push('/notifications')}
 					>
 						<View style={styles.rowIconWrap}>
@@ -265,10 +330,10 @@ export default function SettingsScreen() {
 						</View>
 						<View style={styles.navRowText}>
 							<StyledText variant="bodySemiBold">
-								Bandeja de notificaciones
+								{t('settings.notificationsInboxRowTitle')}
 							</StyledText>
 							<StyledText variant="caption" muted>
-								Consulta tus avisos y márcalos como leídos.
+								{t('settings.notificationsInboxRowSubtitle')}
 							</StyledText>
 						</View>
 						<Ionicons
@@ -282,24 +347,29 @@ export default function SettingsScreen() {
 						muted
 						style={styles.helperCaption}
 					>
-						Las notificaciones push nativas llegarán en una
-						actualización posterior al piloto.
+						{t('settings.notificationsPushNote')}
 					</StyledText>
 				</View>
 
 				{/* Active Sessions */}
 				<View style={styles.section}>
 					<SectionTitle
-						title="Sesiones activas"
-						subtitle="Dispositivos con acceso vigente"
+						title={t('settings.sessionsTitle')}
+						subtitle={t('settings.sessionsSubtitle')}
 						indicatorClassName="bg-primary"
 					/>
 					<View style={[sharedStyles.card, styles.cardBody]}>
 						<View style={styles.sessionsToolbar}>
 							<StyledText variant="caption" muted>
 								{sessionsQuery.isLoading
-									? 'Consultando...'
-									: `${sessions.length} ${sessions.length === 1 ? 'dispositivo activo' : 'dispositivos activos'}`}
+									? t('settings.sessionsLoading')
+									: sessions.length === 1
+										? t('settings.sessionsCountOne', {
+												count: sessions.length,
+											})
+										: t('settings.sessionsCountMany', {
+												count: sessions.length,
+											})}
 							</StyledText>
 							<Button
 								variant="nothing"
@@ -314,7 +384,7 @@ export default function SettingsScreen() {
 									/>
 								</Button.Icon>
 								<Button.Text className="text-xs">
-									Actualizar
+									{t('common.refresh')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -322,8 +392,10 @@ export default function SettingsScreen() {
 						{sessionsQuery.isError ? (
 							<ErrorState
 								compact
-								title="No pudimos cargar tus sesiones"
-								description="Verifica tu conexión e intenta de nuevo."
+								title={t('settings.sessionsErrorTitle')}
+								description={t(
+									'settings.sessionsErrorDescription',
+								)}
 								onRetry={() => void sessionsQuery.refetch()}
 							/>
 						) : sessionsQuery.isLoading ? (
@@ -335,7 +407,7 @@ export default function SettingsScreen() {
 							</View>
 						) : sessions.length === 0 ? (
 							<StyledText variant="caption" muted>
-								No encontramos sesiones activas registradas.
+								{t('settings.sessionsEmpty')}
 							</StyledText>
 						) : (
 							<View style={styles.sessionsList}>
@@ -374,15 +446,22 @@ export default function SettingsScreen() {
 														numberOfLines={1}
 													>
 														{session.deviceLabel ||
-															'Dispositivo'}
+															t(
+																'settings.sessionDefaultDevice',
+															)}
 													</StyledText>
 													<StyledText
 														variant="caption"
 														muted
 													>
-														Iniciada el{' '}
-														{formatSessionDate(
-															session.createdAt,
+														{t(
+															'settings.sessionStartedAt',
+															{
+																date: formatSessionDate(
+																	session.createdAt,
+																	locale,
+																),
+															},
 														)}
 													</StyledText>
 												</View>
@@ -391,7 +470,9 @@ export default function SettingsScreen() {
 											<View style={styles.sessionAction}>
 												{session.isCurrent ? (
 													<Tag
-														label="Sesión actual"
+														label={t(
+															'settings.sessionCurrentTag',
+														)}
 														backgroundColor={
 															brand.brutalistGreen
 														}
@@ -413,8 +494,12 @@ export default function SettingsScreen() {
 														<Button.Text className="text-xs">
 															{revokingId ===
 															session.familyId
-																? 'Revocando...'
-																: 'Revocar'}
+																? t(
+																		'settings.sessionRevoking',
+																	)
+																: t(
+																		'settings.sessionRevoke',
+																	)}
 														</Button.Text>
 													</Button>
 												)}
@@ -430,8 +515,8 @@ export default function SettingsScreen() {
 				{/* Sign Out */}
 				<View style={styles.section}>
 					<SectionTitle
-						title="Sesión"
-						subtitle="Cierra tu sesión en este o todos los dispositivos"
+						title={t('settings.signOutSectionTitle')}
+						subtitle={t('settings.signOutSectionSubtitle')}
 						indicatorClassName="bg-brutalist-red"
 					/>
 					<View style={styles.logoutStack}>
@@ -448,7 +533,7 @@ export default function SettingsScreen() {
 								/>
 							</Button.Icon>
 							<Button.Text className="text-sm uppercase">
-								Cerrar sesión aquí
+								{t('settings.signOutHere')}
 							</Button.Text>
 						</Button>
 
@@ -465,7 +550,7 @@ export default function SettingsScreen() {
 								/>
 							</Button.Icon>
 							<Button.Text className="text-sm uppercase">
-								Cerrar en todos los dispositivos
+								{t('settings.signOutAll')}
 							</Button.Text>
 						</Button>
 					</View>
@@ -513,6 +598,14 @@ const createStyles = (colors: ThemeColors) =>
 			flex: 1,
 		},
 		themeOption: {
+			alignItems: 'center',
+			justifyContent: 'center',
+			gap: 6,
+			paddingVertical: spacing.sp3,
+			paddingHorizontal: spacing.sp2,
+		},
+		languageOption: {
+			flexDirection: 'row',
 			alignItems: 'center',
 			justifyContent: 'center',
 			gap: 6,

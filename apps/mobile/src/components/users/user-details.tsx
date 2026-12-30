@@ -10,6 +10,7 @@ import { Select, SelectOption } from '@/components/forms/select';
 import { DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
 import { useCustomAlert } from '@/context/alert-context';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { useUpdateUserAccount } from '@/hooks/use-users';
 import { formatJoinDate } from '@/lib/utils';
@@ -17,7 +18,13 @@ import { UserAccountFormValues, userAccountSchema } from '@/schemas/users.zod';
 import { createSharedStyles } from '@/styles/common';
 import { Role, TechnicianSpecialty } from '@/types/domain.types';
 import { ApiUpdateAccountRequest, ApiUser } from '@/types/users.types';
-import { ROLE_CONFIG, TECHNICIAN_SPECIALTY_CONFIG } from '@/utils/labels';
+import {
+	ROLE_CONFIG,
+	TECHNICIAN_SPECIALTY_CONFIG,
+	getRoleShortLabel,
+	getSpecialtyLabel,
+	getUserStatusLabel,
+} from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
@@ -28,17 +35,13 @@ interface UserDetailsProps {
 	user: ApiUser;
 }
 
-const STATUS_OPTIONS: SelectOption[] = [
-	{ label: 'Activo', value: 'true' },
-	{ label: 'Inactivo', value: 'false' },
-];
-
 export function UserDetails({ user }: UserDetailsProps) {
 	// ==========================================
 	// styles
 	// ==========================================
 	const { colors } = useThemeColors();
 	const { showAlert } = useCustomAlert();
+	const { t, locale } = useT();
 	const styles = useStyles((c) => createStyles(c));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 
@@ -48,10 +51,17 @@ export function UserDetails({ user }: UserDetailsProps) {
 	const [isEditing, setIsEditing] = useState(false);
 
 	const roleConfig = ROLE_CONFIG[user.role as Role];
-	const specialtyConfigs = (user.specialties ?? []).map(
-		(specialty) =>
-			TECHNICIAN_SPECIALTY_CONFIG[specialty as TechnicianSpecialty],
-	);
+	const specialtyConfigs = (user.specialties ?? []).map((specialty) => {
+		const typed = specialty as TechnicianSpecialty;
+		return {
+			...TECHNICIAN_SPECIALTY_CONFIG[typed],
+			label: getSpecialtyLabel(typed, locale),
+		};
+	});
+	const statusOptions: SelectOption[] = [
+		{ label: getUserStatusLabel(true, locale), value: 'true' },
+		{ label: getUserStatusLabel(false, locale), value: 'false' },
+	];
 
 	// ==========================================
 	// form
@@ -106,11 +116,10 @@ export function UserDetails({ user }: UserDetailsProps) {
 		};
 
 		if (user.isActive && !data.isActive) {
-			showAlert('Desactivar usuario', {
-				message:
-					'¿Estás seguro de que deseas desactivar esta cuenta? El usuario dejará de poder acceder al sistema hasta que sea reactivado.',
-				confirmText: 'Desactivar',
-				cancelText: 'Cancelar',
+			showAlert(t('users.detail.deactivateTitle'), {
+				message: t('users.detail.deactivateMessage'),
+				confirmText: t('users.detail.deactivateConfirm'),
+				cancelText: t('common.cancel'),
 				destructive: true,
 				onConfirm: submitMutation,
 			});
@@ -138,7 +147,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 					{/* ROLE TAG */}
 					{roleConfig && (
 						<Tag
-							label={roleConfig.label}
+							label={getRoleShortLabel(user.role as Role, locale)}
 							icon={roleConfig.icon}
 							backgroundColor={roleConfig.color}
 							textColor={roleConfig.textColor}
@@ -147,7 +156,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 
 					{/* STATUS TAG */}
 					<Tag
-						label={user.isActive ? 'Activo' : 'Inactivo'}
+						label={getUserStatusLabel(user.isActive, locale)}
 						backgroundColor={
 							user.isActive
 								? brand.brutalistGreen
@@ -164,7 +173,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 							variant="labelBold"
 							style={{ alignSelf: 'flex-start' }}
 						>
-							Especialidades:
+							{t('profile.specialtiesLabel')}
 						</StyledText>
 						<View
 							style={{
@@ -198,7 +207,8 @@ export function UserDetails({ user }: UserDetailsProps) {
 							color={colors.onSurfaceVariant}
 						/>
 						<StyledText variant="label">
-							{user.department?.name || 'Sin Departamento'}
+							{user.department?.name ||
+								t('users.detail.noDepartment')}
 						</StyledText>
 					</View>
 					{/* headed departments */}
@@ -214,10 +224,11 @@ export function UserDetails({ user }: UserDetailsProps) {
 									variant="label"
 									style={{ flex: 1 }}
 								>
-									Coordina:{' '}
-									{user.headedDepartments
-										.map((d) => d.name)
-										.join(', ')}
+									{t('users.detail.coordinates', {
+										names: user.headedDepartments
+											.map((d) => d.name)
+											.join(', '),
+									})}
 								</StyledText>
 							</View>
 						)}
@@ -229,7 +240,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 							color={colors.onSurfaceVariant}
 						/>
 						<StyledText variant="label">
-							{formatJoinDate(user.createdAt)}
+							{formatJoinDate(user.createdAt, locale)}
 						</StyledText>
 					</View>
 				</View>
@@ -245,7 +256,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 								color={colors.onSurface}
 							/>
 							<StyledText variant="h3">
-								Información de la Cuenta
+								{t('profile.accountInfoTitle')}
 							</StyledText>
 						</View>
 
@@ -256,7 +267,9 @@ export function UserDetails({ user }: UserDetailsProps) {
 								name="name"
 								render={({ field: { onChange, value } }) => (
 									<Input hasError={!!errors.name}>
-										<Input.Label>Nombre</Input.Label>
+										<Input.Label>
+											{t('profile.nameLabel')}
+										</Input.Label>
 										<Input.Container>
 											<Input.Icon name="person-outline" />
 											<Input.Field
@@ -277,7 +290,9 @@ export function UserDetails({ user }: UserDetailsProps) {
 								name="email"
 								render={({ field: { onChange, value } }) => (
 									<Input hasError={!!errors.email}>
-										<Input.Label>Correo</Input.Label>
+										<Input.Label>
+											{t('profile.emailLabel')}
+										</Input.Label>
 										<Input.Container>
 											<Input.Icon name="mail-outline" />
 											<Input.Field
@@ -300,16 +315,18 @@ export function UserDetails({ user }: UserDetailsProps) {
 								name="isActive"
 								render={({ field: { onChange, value } }) => (
 									<Select
-										label="Estado"
-										placeholder="Seleccionar estado..."
+										label={t('users.detail.statusLabel')}
+										placeholder={t(
+											'users.detail.statusPlaceholder',
+										)}
 										value={
-											STATUS_OPTIONS.find(
+											statusOptions.find(
 												(opt) =>
 													opt.value ===
 													(value ? 'true' : 'false'),
 											) || null
 										}
-										options={STATUS_OPTIONS}
+										options={statusOptions}
 										onChange={(option) =>
 											onChange(option?.value === 'true')
 										}
@@ -324,7 +341,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 						<View style={styles.dividerDashed} />
 
 						<StyledText variant="bodyBold">
-							Actualizar Contraseña
+							{t('profile.updatePasswordTitle')}
 						</StyledText>
 
 						<View style={styles.fieldsGap}>
@@ -334,8 +351,10 @@ export function UserDetails({ user }: UserDetailsProps) {
 								render={({ field: { onChange, value } }) => (
 									<PasswordInput
 										icon="key-outline"
-										label="Nueva Contraseña"
-										placeholder="Opcional (mínimo 6 caracteres)"
+										label={t('profile.newPasswordLabel')}
+										placeholder={t(
+											'users.detail.newPasswordPlaceholder',
+										)}
 										value={value}
 										onChangeText={onChange}
 										error={errors.password?.message}
@@ -348,7 +367,9 @@ export function UserDetails({ user }: UserDetailsProps) {
 								render={({ field: { onChange, value } }) => (
 									<PasswordInput
 										icon="shield-checkmark-outline"
-										label="Confirmar Contraseña"
+										label={t(
+											'profile.confirmPasswordLabel',
+										)}
 										placeholder="••••••••"
 										value={value}
 										onChangeText={onChange}
@@ -364,8 +385,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 								accessibilityRole="alert"
 								style={{ color: brand.danger }}
 							>
-								No se pudo actualizar la información de la
-								cuenta. Inténtalo de nuevo.
+								{t('users.detail.saveError')}
 							</StyledText>
 						)}
 
@@ -380,7 +400,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 								disabled={updateAccountMutation.isPending}
 							>
 								<Button.Text className="uppercase">
-									Cancelar
+									{t('common.cancel')}
 								</Button.Text>
 							</Button>
 							<Button
@@ -402,7 +422,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 									)}
 								</Button.Icon>
 								<Button.Text className="uppercase">
-									Guardar
+									{t('common.save')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -421,7 +441,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 								/>
 							</Button.Icon>
 							<Button.Text className="text-sm uppercase">
-								Editar
+								{t('common.edit')}
 							</Button.Text>
 						</Button>
 
@@ -432,7 +452,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 								color={colors.onSurface}
 							/>
 							<StyledText variant="h3">
-								Información de la Cuenta
+								{t('profile.accountInfoTitle')}
 							</StyledText>
 						</View>
 
@@ -440,7 +460,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 							{/* name */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Nombre
+									{t('profile.nameLabel')}
 								</StyledText>
 								<StyledText variant="bodyMedium">
 									{user.name}
@@ -450,7 +470,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 							{/* email */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Correo
+									{t('profile.emailLabel')}
 								</StyledText>
 								<StyledText variant="bodyMedium">
 									{user.email}
@@ -460,17 +480,17 @@ export function UserDetails({ user }: UserDetailsProps) {
 							{/* status */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Estado
+									{t('users.detail.statusLabel')}
 								</StyledText>
 								<StyledText variant="bodyMedium">
-									{user.isActive ? 'Activo' : 'Inactivo'}
+									{getUserStatusLabel(user.isActive, locale)}
 								</StyledText>
 							</View>
 
 							{/* password */}
 							<View style={styles.infoField}>
 								<StyledText variant="captionBold" muted>
-									Contraseña
+									{t('profile.passwordLabel')}
 								</StyledText>
 								<StyledText variant="bodyMedium">
 									••••••••

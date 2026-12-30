@@ -19,7 +19,9 @@ import { brand, rounded } from '@/constants/theme';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
 import { useServicesStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles, useThemeColors } from '@/hooks/use-theme';
+import type { TranslationKey } from '@/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
 import {
@@ -35,6 +37,10 @@ import {
 	PRIORITY_LABELS,
 	SERVICE_CATEGORY_CONFIG,
 	STATUS_CONFIG,
+	getCampusLabel,
+	getLocalizedCategoryLabel,
+	getPriorityLabel,
+	getStatusLabel,
 } from '@/utils/labels';
 import {
 	IN_ATTENTION_STATUS_PARAM,
@@ -54,6 +60,13 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+const PERIOD_LABEL_KEYS: Record<Exclude<ManagerHomePeriod, ''>, TranslationKey> = {
+	'7d': 'homes.period.7d',
+	'1m': 'homes.period.1m',
+	'6m': 'homes.period.6m',
+	'1y': 'homes.period.1y',
+};
+
 export default function ManagerServices() {
 	// ==========================================
 	// styles
@@ -63,6 +76,7 @@ export default function ManagerServices() {
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
 	const { colors } = useThemeColors();
+	const { t, locale } = useT();
 
 	// ==========================================
 	// fetch set up
@@ -170,7 +184,7 @@ export default function ManagerServices() {
 				(selectedStatus === IN_ATTENTION_STATUS_PARAM
 					? {
 							key: 'status',
-							label: 'En atención',
+							label: t('homes.stat.inAttention'),
 							color: brand.brutalistPurple,
 							textColor: '#ffffff',
 							onRemove: () => {
@@ -180,14 +194,16 @@ export default function ManagerServices() {
 						}
 					: {
 							key: 'status',
-							label: STATUS_CONFIG[selectedStatus].label,
+							label: getStatusLabel(selectedStatus, locale),
 							color: STATUS_CONFIG[selectedStatus].color,
 							textColor: STATUS_CONFIG[selectedStatus].textColor,
 							onRemove: () => handleStatusFilter(selectedStatus),
 						}),
 			selectedPeriod !== undefined && {
 				key: 'period',
-				label: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
+				label: PERIOD_LABEL_KEYS[selectedPeriod]
+					? t(PERIOD_LABEL_KEYS[selectedPeriod])
+					: MANAGER_HOME_PERIOD_LABELS[selectedPeriod],
 				onRemove: () => {
 					setSelectedPeriod(undefined);
 					setPage(1);
@@ -195,19 +211,19 @@ export default function ManagerServices() {
 			},
 			selectedCategory !== undefined && {
 				key: 'category',
-				label: SERVICE_CATEGORY_CONFIG[selectedCategory].label,
+				label: getLocalizedCategoryLabel(selectedCategory, locale),
 				color: SERVICE_CATEGORY_CONFIG[selectedCategory].color,
 				textColor: SERVICE_CATEGORY_CONFIG[selectedCategory].textColor,
 				onRemove: () => handleCategoryFilter(selectedCategory),
 			},
 			selectedSede !== undefined && {
 				key: 'sede',
-				label: CAMPUS_LABELS[selectedSede],
+				label: getCampusLabel(selectedSede, locale),
 				onRemove: () => handleSedeFilter(selectedSede),
 			},
 			selectedPriority !== undefined && {
 				key: 'priority',
-				label: PRIORITY_LABELS[selectedPriority],
+				label: getPriorityLabel(selectedPriority, locale),
 				onRemove: () => handlePriorityFilter(selectedPriority),
 			},
 		] as (ActiveFilterItem | false)[]
@@ -268,14 +284,14 @@ export default function ManagerServices() {
 							variant="superBlack"
 							style={sharedStyles.title}
 						>
-							Servicios
+							{t('tabs.services')}
 						</StyledText>
 						<StyledText
 							variant="labelBold"
 							style={sharedStyles.subtitle}
 							muted
 						>
-							Esto es lo que los usuarios solicitan en el CUCSur.
+							{t('homes.manager.servicesSubtitle')}
 						</StyledText>
 						<View style={{ alignItems: 'center', marginTop: spacing.sp3 }}>
 							<Button
@@ -292,7 +308,7 @@ export default function ManagerServices() {
 									/>
 								</Button.Icon>
 								<Button.Text className="uppercase">
-									Historial
+									{t('tabs.history')}
 								</Button.Text>
 							</Button>
 						</View>
@@ -302,8 +318,8 @@ export default function ManagerServices() {
 					{isStatsError ? (
 						<ErrorState
 							compact
-							title="No se pudieron cargar las estadísticas"
-							description="No pudimos obtener los conteos actuales. Intenta nuevamente."
+							title={t('homes.statsErrorTitle')}
+							description={t('homes.statsErrorDescGeneric')}
 							onRetry={handleRefresh}
 						/>
 					) : (
@@ -316,7 +332,7 @@ export default function ManagerServices() {
 						style={{ borderRadius: rounded.rnd3xl }}
 					>
 						<StatCard
-							label="Totales"
+							label={t('homes.stat.total')}
 							value={stats?.total ?? 0}
 							iconName="document-text"
 							boxClassName="bg-primary"
@@ -324,7 +340,7 @@ export default function ManagerServices() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="En Atención"
+							label={t('homes.stat.inAttention')}
 							value={stats?.inAttention ?? 0}
 							iconName="play-circle"
 							boxClassName="bg-brutalist-purple"
@@ -332,7 +348,7 @@ export default function ManagerServices() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="Resueltos"
+							label={t('homes.stat.resolved')}
 							value={stats?.resolved ?? 0}
 							iconName="checkmark-circle"
 							boxClassName="bg-brutalist-green"
@@ -346,7 +362,7 @@ export default function ManagerServices() {
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar..."
+								placeholder={t('homes.searchPlaceholder')}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -359,15 +375,15 @@ export default function ManagerServices() {
 						activeFilters={activeFilters}
 						hasActiveFilters={hasActiveFilters}
 						onClearAll={handleClearFilters}
-						sheetTitle="Filtrar servicios"
+						sheetTitle={t('homes.filterServicesTitle')}
 						totalResults={meta?.total}
 					>
-						<FilterChipGroup label="Estado:">
+						<FilterChipGroup label={t('homes.statusFilter')}>
 							{ACTIVE_MANAGER_STATUSES.map(
 								(s) => (
 									<FilterChip
 										key={s}
-										label={STATUS_CONFIG[s].label}
+										label={getStatusLabel(s, locale)}
 										color={STATUS_CONFIG[s].color}
 										textColor={STATUS_CONFIG[s].textColor}
 										isSelected={selectedStatus === s}
@@ -377,7 +393,7 @@ export default function ManagerServices() {
 							)}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Categoría:">
+						<FilterChipGroup label={t('homes.categoryFilter')}>
 							{(
 								Object.keys(
 									SERVICE_CATEGORY_CONFIG,
@@ -385,7 +401,7 @@ export default function ManagerServices() {
 							).map((s) => (
 								<FilterChip
 									key={s}
-									label={SERVICE_CATEGORY_CONFIG[s].label}
+									label={getLocalizedCategoryLabel(s, locale)}
 									icon={SERVICE_CATEGORY_CONFIG[s].icon}
 									color={SERVICE_CATEGORY_CONFIG[s].color}
 									textColor={
@@ -397,12 +413,12 @@ export default function ManagerServices() {
 							))}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Sede:">
+						<FilterChipGroup label={t('homes.campusFilter')}>
 							{(Object.keys(CAMPUS_LABELS) as Campus[]).map(
 								(c) => (
 									<FilterChip
 										key={c}
-										label={CAMPUS_LABELS[c]}
+										label={getCampusLabel(c, locale)}
 										isSelected={selectedSede === c}
 										onPress={() => handleSedeFilter(c)}
 									/>
@@ -410,12 +426,12 @@ export default function ManagerServices() {
 							)}
 						</FilterChipGroup>
 
-						<FilterChipGroup label="Prioridad:">
+						<FilterChipGroup label={t('homes.priorityFilter')}>
 							{(Object.keys(PRIORITY_LABELS) as Priority[]).map(
 								(p) => (
 									<FilterChip
 										key={p}
-										label={PRIORITY_LABELS[p]}
+										label={getPriorityLabel(p, locale)}
 										isSelected={selectedPriority === p}
 										onPress={() => handlePriorityFilter(p)}
 									/>
@@ -429,8 +445,8 @@ export default function ManagerServices() {
 						<ReportCardListSkeleton count={4} />
 					) : isReportsError ? (
 						<ErrorState
-							title="No se pudieron cargar los servicios"
-							description="Ocurrió un problema de conexión con el servidor."
+							title={t('homes.servicesLoadErrorTitle')}
+							description={t('homes.connectionErrorDesc')}
 							onRetry={handleRefresh}
 						/>
 					) : reports.length === 0 ? (
@@ -438,13 +454,13 @@ export default function ManagerServices() {
 							icon="document-text"
 							title={
 								hasActiveFilters
-									? 'Sin resultados'
-									: 'Sin servicios'
+									? t('homes.noResults')
+									: t('homes.noServices')
 							}
 							description={
 								hasActiveFilters
-									? 'Intenta ajustando los filtros o el término de búsqueda.'
-									: 'No hay servicios registrados en el sistema.'
+									? t('homes.tryAdjustFiltersOrSearch')
+									: t('homes.emptyServices')
 							}
 						/>
 					) : (

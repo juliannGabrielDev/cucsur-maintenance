@@ -1,5 +1,6 @@
 import StyledText from '@/components/common/styled-text';
 import { brand, spacing } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import NetInfo from '@react-native-community/netinfo';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,6 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 
 export function NetworkStatusBanner() {
 	const insets = useSafeAreaInsets();
+	const { t } = useT();
 	const [isOffline, setIsOffline] = useState(false);
 	const [restored, setRestored] = useState(false);
 	const wasOfflineRef = useRef(false);
@@ -94,13 +96,13 @@ export function NetworkStatusBanner() {
 				{isOffline ? (
 					<StyledText variant="label" style={styles.text}>
 						<StyledText variant="labelBold" style={styles.text}>
-							Sin conexión.
+							{t('common.offlinePrefix')}
 						</StyledText>{' '}
-						Tus cambios podrían no guardarse.
+						{t('common.offlineMessage')}
 					</StyledText>
 				) : (
 					<StyledText variant="labelBold" style={styles.text}>
-						Conexión restablecida
+						{t('common.onlineRestored')}
 					</StyledText>
 				)}
 			</View>

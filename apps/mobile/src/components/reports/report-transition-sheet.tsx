@@ -2,7 +2,9 @@ import { Button } from '@/components/common/button';
 import StyledText from '@/components/common/styled-text';
 import { Input } from '@/components/forms/input';
 import BottomSheet from '@/components/ui/bottom-sheets';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles, type ThemeColors } from '@/hooks/use-theme';
+import type { TranslationKey } from '@/i18n';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,81 +28,74 @@ interface TransitionSheetProps {
 const TRANSITION_CONFIG: Record<
 	ReportTransitionAction,
 	{
-		title: string;
-		description: string;
-		confirmLabel: string;
+		titleKey: TranslationKey;
+		descriptionKey: TranslationKey;
+		confirmLabelKey: TranslationKey;
 		confirmVariant?: 'primary' | 'danger' | 'nothing';
 		commentRequired: boolean;
 		commentMaxLength?: number;
-		commentLabel: string;
-		placeholder: string;
+		commentLabelKey: TranslationKey;
+		placeholderKey: TranslationKey;
 	}
 > = {
 	APPROVED: {
-		title: 'Aprobar Reporte',
-		description:
-			'El reporte pasará a la cola de Servicios Generales para su asignación.',
-		confirmLabel: 'Aprobar',
-		commentLabel: 'Comentario (opcional)',
-		placeholder: 'Escribe un comentario (5 a 500 caracteres)...',
+		titleKey: 'reports.transition.APPROVED.title',
+		descriptionKey: 'reports.transition.APPROVED.desc',
+		confirmLabelKey: 'reports.transition.APPROVED.confirm',
+		commentLabelKey: 'reports.transition.commentOptional',
+		placeholderKey: 'reports.transition.commentPlaceholder',
 		commentRequired: false,
 	},
 	REJECTED: {
-		title: 'Rechazar Reporte',
-		description:
-			'El reporte será marcado como rechazado. Indica el motivo del rechazo.',
-		confirmLabel: 'Rechazar',
+		titleKey: 'reports.transition.REJECTED.title',
+		descriptionKey: 'reports.transition.REJECTED.desc',
+		confirmLabelKey: 'reports.transition.REJECTED.confirm',
 		confirmVariant: 'danger',
-		commentLabel: 'Motivo del rechazo',
-		placeholder: 'Describe el motivo (mínimo 5 caracteres)...',
+		commentLabelKey: 'reports.transition.REJECTED.label',
+		placeholderKey: 'reports.transition.REJECTED.placeholder',
 		commentRequired: true,
 		commentMaxLength: 250,
 	},
 	IN_PROGRESS: {
-		title: 'Iniciar Trabajo',
-		description:
-			'El estado del reporte cambiará a "En Progreso" y comenzará la atención del mantenimiento.',
-		confirmLabel: 'Iniciar',
-		commentLabel: 'Comentario (opcional)',
-		placeholder: 'Escribe un comentario (5 a 500 caracteres)...',
+		titleKey: 'reports.transition.IN_PROGRESS.title',
+		descriptionKey: 'reports.transition.IN_PROGRESS.desc',
+		confirmLabelKey: 'reports.transition.IN_PROGRESS.confirm',
+		commentLabelKey: 'reports.transition.commentOptional',
+		placeholderKey: 'reports.transition.commentPlaceholder',
 		commentRequired: false,
 	},
 	RESOLVED: {
-		title: 'Marcar como Resuelto',
-		description:
-			'Confirma que la falla o servicio ha sido resuelto por el personal técnico.',
-		confirmLabel: 'Resolver',
-		commentLabel: 'Comentario (opcional)',
-		placeholder: 'Escribe un comentario (5 a 500 caracteres)...',
+		titleKey: 'reports.transition.RESOLVED.title',
+		descriptionKey: 'reports.transition.RESOLVED.desc',
+		confirmLabelKey: 'reports.transition.RESOLVED.confirm',
+		commentLabelKey: 'reports.transition.commentOptional',
+		placeholderKey: 'reports.transition.commentPlaceholder',
 		commentRequired: false,
 	},
 	CLOSED: {
-		title: 'Cerrar Reporte',
-		description:
-			'Verificarás y cerrarás el reporte resuelto. Esta acción es definitiva.',
-		confirmLabel: 'Cerrar',
-		commentLabel: 'Comentario (opcional)',
-		placeholder: 'Escribe un comentario (5 a 500 caracteres)...',
+		titleKey: 'reports.transition.CLOSED.title',
+		descriptionKey: 'reports.transition.CLOSED.desc',
+		confirmLabelKey: 'reports.transition.CLOSED.confirm',
+		commentLabelKey: 'reports.transition.commentOptional',
+		placeholderKey: 'reports.transition.commentPlaceholder',
 		commentRequired: false,
 	},
 	REOPENED: {
-		title: 'Reabrir Reporte',
-		description:
-			'El reporte volverá a estado "En Progreso" para que el técnico atienda las observaciones.',
-		confirmLabel: 'Reabrir',
+		titleKey: 'reports.transition.REOPENED.title',
+		descriptionKey: 'reports.transition.REOPENED.desc',
+		confirmLabelKey: 'reports.transition.REOPENED.confirm',
 		confirmVariant: 'danger',
-		commentLabel: 'Motivo de la reapertura',
-		placeholder: 'Describe el motivo (5 a 500 caracteres)...',
+		commentLabelKey: 'reports.transition.REOPENED.label',
+		placeholderKey: 'reports.transition.REOPENED.placeholder',
 		commentRequired: true,
 		commentMaxLength: 500,
 	},
 	CANCELLED: {
-		title: 'Cancelar Reporte',
-		description:
-			'El reporte será marcado como cancelado y ya no podrá ser atendido.',
-		confirmLabel: 'Cancelar',
-		commentLabel: 'Comentario (opcional)',
-		placeholder: 'Escribe un comentario (5 a 500 caracteres)...',
+		titleKey: 'reports.transition.CANCELLED.title',
+		descriptionKey: 'reports.transition.CANCELLED.desc',
+		confirmLabelKey: 'reports.transition.CANCELLED.confirm',
+		commentLabelKey: 'reports.transition.commentOptional',
+		placeholderKey: 'reports.transition.commentPlaceholder',
 		commentRequired: false,
 	},
 };
@@ -117,6 +112,7 @@ function TransitionForm({
 	onConfirm: (comment?: string) => void;
 }) {
 	const styles = useStyles(createStyles);
+	const { t } = useT();
 	const [comment, setComment] = useState('');
 	const [error, setError] = useState<string | undefined>(undefined);
 
@@ -127,7 +123,7 @@ function TransitionForm({
 		const trimmed = comment.trim();
 
 		if (config.commentRequired && !trimmed) {
-			setError('El motivo es obligatorio.');
+			setError(t('reports.transition.requiredError'));
 			return;
 		}
 
@@ -135,8 +131,12 @@ function TransitionForm({
 			if (trimmed.length < 5 || trimmed.length > maxLength) {
 				setError(
 					config.commentRequired
-						? `El motivo debe tener entre 5 y ${maxLength} caracteres.`
-						: `El comentario debe tener entre 5 y ${maxLength} caracteres.`,
+						? t('reports.transition.reasonLengthError', {
+								max: maxLength,
+							})
+						: t('reports.transition.commentLengthError', {
+								max: maxLength,
+							}),
 				);
 				return;
 			}
@@ -148,12 +148,14 @@ function TransitionForm({
 	return (
 		<View style={styles.container}>
 			<StyledText variant="bodyMedium" muted>
-				{config.description}
+				{t(config.descriptionKey)}
 			</StyledText>
 
 			<Input hasError={!!error}>
 				<View style={styles.labelRow}>
-					<Input.Label className="mb-0">{config.commentLabel}</Input.Label>
+					<Input.Label className="mb-0">
+						{t(config.commentLabelKey)}
+					</Input.Label>
 					<StyledText variant="caption" muted>
 						{comment.length}/{maxLength}
 					</StyledText>
@@ -168,7 +170,7 @@ function TransitionForm({
 						}}
 						maxLength={maxLength}
 						multiline
-						placeholder={config.placeholder}
+						placeholder={t(config.placeholderKey)}
 						editable={!isPending}
 					/>
 				</Input.Container>
@@ -181,7 +183,9 @@ function TransitionForm({
 					onPress={onClose}
 					disabled={isPending}
 				>
-					<Button.Text className="uppercase">Volver</Button.Text>
+					<Button.Text className="uppercase">
+						{t('reports.assign.back')}
+					</Button.Text>
 				</Button>
 				<Button
 					variant={config.confirmVariant}
@@ -189,7 +193,7 @@ function TransitionForm({
 					disabled={isPending}
 				>
 					<Button.Text className="uppercase">
-						{config.confirmLabel}
+						{t(config.confirmLabelKey)}
 					</Button.Text>
 				</Button>
 			</View>
@@ -204,11 +208,12 @@ export default function TransitionSheet({
 	onClose,
 	onConfirm,
 }: TransitionSheetProps) {
+	const { t } = useT();
 	return (
 		<BottomSheet
 			isOpen={isOpen}
 			onClose={onClose}
-			title={TRANSITION_CONFIG[action].title}
+			title={t(TRANSITION_CONFIG[action].titleKey)}
 		>
 			<TransitionForm
 				key={`${action}-${isOpen}`}

@@ -5,6 +5,7 @@ import { Input } from '@/components/forms/input';
 import { DotBackground } from '@/components/ui/dot-background';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import { brand } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors, type ThemeColors } from '@/hooks/use-theme';
 import {
 	forgotPasswordSchema,
@@ -60,6 +61,7 @@ export default function ForgotPasswordScreen() {
 	const reduceMotion = useReducedMotion();
 	const { colors } = useThemeColors();
 	const styles = useStyles((c) => createStyles(c));
+	const { t } = useT();
 	const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
 	const [submitted, setSubmitted] = useState(false);
@@ -108,8 +110,7 @@ export default function ForgotPasswordScreen() {
 				message?: string;
 			}>('/auth/forgot-password', { email: data.email });
 			setSuccessMessage(
-				response.data?.message ||
-					'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.',
+				response.data?.message || t('forgot.sentDefaultMessage'),
 			);
 			setCooldownSeconds(60);
 			setSubmitted(true);
@@ -144,10 +145,10 @@ export default function ForgotPasswordScreen() {
 							}}
 						/>
 						<StyledText variant="super" className="text-4xl">
-							CUCSur
+							{t('common.appName')}
 						</StyledText>
 						<StyledText variant="bodyBold" muted>
-							Reportes de Mantenimiento
+							{t('common.appSubtitle')}
 						</StyledText>
 					</View>
 
@@ -175,7 +176,7 @@ export default function ForgotPasswordScreen() {
 									variant="h2"
 									className="text-center"
 								>
-									Revisa tu correo
+									{t('forgot.sentTitle')}
 								</StyledText>
 								<StyledText
 									variant="body"
@@ -189,9 +190,7 @@ export default function ForgotPasswordScreen() {
 									muted
 									className="text-center"
 								>
-									Abre el enlace desde tu correo para elegir
-									tu nueva contraseña en el navegador. El
-									enlace es de un solo uso y vence en 1 hora.
+									{t('forgot.sentHint')}
 								</StyledText>
 
 								<Button
@@ -199,7 +198,7 @@ export default function ForgotPasswordScreen() {
 									onPress={goToLogin}
 								>
 									<Button.Text>
-										Volver a iniciar sesión
+										{t('forgot.backToLogin')}
 									</Button.Text>
 								</Button>
 
@@ -222,11 +221,13 @@ export default function ForgotPasswordScreen() {
 								>
 									{cooldownSeconds > 0 ? (
 										<StyledText variant="labelBold" muted>
-											{`Reenviar disponible en ${cooldownSeconds} s`}
+											{t('forgot.cooldown', {
+												seconds: cooldownSeconds,
+											})}
 										</StyledText>
 									) : (
 										<ActionText>
-											Usar otro correo o reenviar
+											{t('forgot.resendOrChange')}
 										</ActionText>
 									)}
 								</Pressable>
@@ -235,12 +236,10 @@ export default function ForgotPasswordScreen() {
 							<View className="gap-3">
 								<View className="gap-1">
 									<StyledText variant="h2">
-										¿Olvidaste tu contraseña?
+										{t('forgot.title')}
 									</StyledText>
 									<StyledText variant="body" muted>
-										Escribe tu correo institucional y te
-										enviaremos un enlace para crear una
-										nueva contraseña.
+										{t('forgot.description')}
 									</StyledText>
 								</View>
 
@@ -252,14 +251,18 @@ export default function ForgotPasswordScreen() {
 									}) => (
 										<Input hasError={!!errors.email}>
 											<Input.Label required>
-												Correo Electrónico
+												{t('auth.emailLabel')}
 											</Input.Label>
 											<Input.Container>
 												<Input.Icon name="mail-outline" />
 												<Input.Field
 													ref={emailInputRef}
-													placeholder="nombre@cucsur.udg.mx"
-													accessibilityLabel="Correo Electrónico"
+													placeholder={t(
+														'forgot.emailPlaceholder',
+													)}
+													accessibilityLabel={t(
+														'auth.emailLabel',
+													)}
 													autoComplete="email"
 													autoCorrect={false}
 													keyboardType="email-address"
@@ -326,8 +329,8 @@ export default function ForgotPasswordScreen() {
 									</Button.Icon>
 									<Button.Text className="uppercase">
 										{isSubmitting
-											? 'Enviando...'
-											: 'Enviar enlace'}
+											? t('forgot.sending')
+											: t('forgot.sendButton')}
 									</Button.Text>
 								</Button>
 
@@ -340,7 +343,7 @@ export default function ForgotPasswordScreen() {
 									}}
 								>
 									<ActionText>
-										Volver a iniciar sesión
+										{t('forgot.backToLogin')}
 									</ActionText>
 								</Pressable>
 							</View>

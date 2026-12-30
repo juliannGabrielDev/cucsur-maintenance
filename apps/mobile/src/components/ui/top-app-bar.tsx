@@ -1,3 +1,4 @@
+import { useT } from '@/hooks/use-t';
 import { useThemeColors } from '@/hooks/use-theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -15,6 +16,7 @@ export default function TopAppBar() {
 	const pathname = usePathname();
 	const insets = useSafeAreaInsets();
 	const { colors } = useThemeColors();
+	const { t } = useT();
 
 	const isTabScreen = [
 		'/',
@@ -64,6 +66,8 @@ export default function TopAppBar() {
 								);
 								router.back();
 							}}
+							accessibilityRole="button"
+							accessibilityLabel={t('nav.back')}
 							className="size-12 items-center justify-center rounded-full shadow-sm"
 							style={({ pressed }) => [
 								{
@@ -103,6 +107,8 @@ export default function TopAppBar() {
 										);
 										router.push(createRoute);
 									}}
+									accessibilityRole="button"
+									accessibilityLabel={t('nav.createReport')}
 									className="size-12 items-center justify-center rounded-full"
 									style={({ pressed }) => [
 										{
@@ -134,6 +140,8 @@ export default function TopAppBar() {
 										);
 										router.push('/notifications');
 									}}
+									accessibilityRole="button"
+									accessibilityLabel={t('nav.notifications')}
 									className="size-12 items-center justify-center rounded-full"
 									style={({ pressed }) => [
 										{
@@ -166,7 +174,7 @@ export default function TopAppBar() {
 										router.push('/settings');
 									}}
 									accessibilityRole="button"
-									accessibilityLabel="Configuración"
+									accessibilityLabel={t('nav.settings')}
 									className="size-12 items-center justify-center rounded-full"
 									style={({ pressed }) => [
 										{

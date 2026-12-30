@@ -1,5 +1,11 @@
 import { brand, colors } from '@/constants/theme';
 import {
+	DEFAULT_LOCALE,
+	translate,
+	type Locale,
+	type TranslationKey,
+} from '@/i18n';
+import {
 	Campus,
 	FaultCategory,
 	ImpactLevel,
@@ -361,3 +367,106 @@ export const REPORT_TYPE_CONFIG = {
 		color: brand.brutalistBlue,
 	},
 };
+
+// ==========================================
+// Localized label helpers (CUCSUR-WEB-050)
+// ==========================================
+
+export function getRoleLabel(
+	role: Role,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `roles.${role}` as TranslationKey);
+}
+
+export function getRoleShortLabel(
+	role: Role,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `roleTags.${role}` as TranslationKey);
+}
+
+export function getStatusLabel(
+	status: ReportStatus,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `status.${status}` as TranslationKey);
+}
+
+export function getPriorityLabel(
+	priority: Priority,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `priority.${priority}` as TranslationKey);
+}
+
+export function getImpactLabel(
+	impact: ImpactLevel,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `impact.${impact}` as TranslationKey);
+}
+
+export function getCampusLabel(
+	campus: Campus,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `campus.${campus}` as TranslationKey);
+}
+
+export function getSpecialtyLabel(
+	specialty: TechnicianSpecialty,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `specialties.${specialty}` as TranslationKey);
+}
+
+export function getLocalizedCategoryLabel(
+	category?: string | null,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	if (!category) return '—';
+	if (!REPORT_CATEGORY_CONFIG[category as ReportCategory]) {
+		return category;
+	}
+	return translate(locale, `categories.${category}` as TranslationKey);
+}
+
+export function getLocalizedCategoryConfig(
+	category?: string | null,
+	locale: Locale = DEFAULT_LOCALE,
+): CategoryConfigItem | null {
+	const config = getCategoryConfig(category);
+	if (!config) return null;
+	return {
+		...config,
+		label: getLocalizedCategoryLabel(category, locale),
+	};
+}
+
+export function getDepartmentVisibilityLabel(
+	isPublic: boolean,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(
+		locale,
+		(isPublic ? 'visibility.true' : 'visibility.false') as TranslationKey,
+	);
+}
+
+export function getUserStatusLabel(
+	isActive: boolean,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(
+		locale,
+		(isActive ? 'userStatus.true' : 'userStatus.false') as TranslationKey,
+	);
+}
+
+export function getReportTypeLabel(
+	type: ReportType,
+	locale: Locale = DEFAULT_LOCALE,
+): string {
+	return translate(locale, `reportTypes.${type}` as TranslationKey);
+}

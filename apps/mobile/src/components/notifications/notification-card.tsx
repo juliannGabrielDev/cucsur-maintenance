@@ -2,6 +2,7 @@ import Skeleton from '@/components/common/skeleton';
 import StyledText from '@/components/common/styled-text';
 import { Tag } from '@/components/common/tag';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { formatReportDate } from '@/lib/utils';
 import type { NotificationReportSummary } from '@/types/notification.types';
@@ -38,6 +39,7 @@ export default function NotificationCard({
 }: NotificationCardProps) {
 	const styles = useStyles(createStyles);
 	const { colors, isDark } = useThemeColors();
+	const { t, locale } = useT();
 	const router = useRouter();
 
 	const target = getNotificationTarget(
@@ -66,7 +68,7 @@ export default function NotificationCard({
 		>
 			<View style={styles.content}>
 				<StyledText variant="caption" muted style={styles.date}>
-					{formatReportDate(notification.createdAt)}
+					{formatReportDate(notification.createdAt, locale)}
 				</StyledText>
 
 				<StyledText variant="bodyBold" style={styles.message}>
@@ -102,11 +104,11 @@ export default function NotificationCard({
 				<View style={styles.footer}>
 					{target.kind === 'report' ? (
 						<StyledText variant="label" style={styles.detailsLink}>
-							Ver detalles
+							{t('notifications.viewDetails')}
 						</StyledText>
 					) : (
 						<StyledText variant="caption" muted>
-							Aviso del sistema
+							{t('notifications.systemNotice')}
 						</StyledText>
 					)}
 
@@ -114,7 +116,9 @@ export default function NotificationCard({
 						{!notification.read && onMarkAsRead ? (
 							<Pressable
 								accessibilityRole="button"
-								accessibilityLabel="Marcar como leída"
+								accessibilityLabel={t(
+									'notifications.markAsReadA11y',
+								)}
 								disabled={disabled}
 								hitSlop={8}
 								onPress={() => onMarkAsRead(notification.id)}
@@ -129,7 +133,7 @@ export default function NotificationCard({
 									color={colors.onSurfaceVariant}
 								/>
 								<StyledText variant="captionBold" muted>
-									Leída
+									{t('notifications.readShort')}
 								</StyledText>
 							</Pressable>
 						) : null}
@@ -137,7 +141,9 @@ export default function NotificationCard({
 						{onDelete ? (
 							<Pressable
 								accessibilityRole="button"
-								accessibilityLabel="Eliminar notificación"
+								accessibilityLabel={t(
+									'notifications.deleteA11y',
+								)}
 								disabled={disabled}
 								hitSlop={8}
 								onPress={() => onDelete(notification.id)}
@@ -155,7 +161,7 @@ export default function NotificationCard({
 									variant="captionBold"
 									style={styles.deleteText}
 								>
-									Eliminar
+									{t('common.delete')}
 								</StyledText>
 							</Pressable>
 						) : null}
@@ -166,7 +172,9 @@ export default function NotificationCard({
 			<View style={styles.indicatorColumn}>
 				<View
 					accessibilityLabel={
-						notification.read ? 'Leída' : 'Sin leer'
+						notification.read
+							? t('notifications.readShort')
+							: t('notifications.unreadA11y')
 					}
 					style={[
 						styles.unreadDot,

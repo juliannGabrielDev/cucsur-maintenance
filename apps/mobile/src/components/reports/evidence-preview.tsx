@@ -1,6 +1,7 @@
 import { IconButton } from '@/components/common/icon-button';
 import { spacing, ThemeColors } from '@/constants/theme';
 import { useBlurTarget } from '@/context/blur-target-context';
+import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import { BlurView } from 'expo-blur';
 import { Image, type ImageLoadEventData, type ImageSource } from 'expo-image';
@@ -26,6 +27,7 @@ export function EvidencePreviewModal({
 }: EvidencePreviewModalProps) {
 	const styles = useStyles((c) => createStyles(c));
 	const { isDark } = useThemeColors();
+	const { t } = useT();
 	const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 	const blurRef = useBlurTarget();
 	const [aspect, setAspect] = useState<number | null>(null);
@@ -83,7 +85,9 @@ export function EvidencePreviewModal({
 							variant="nothing"
 							size="sm"
 							accessibilityRole="button"
-							accessibilityLabel="Cerrar vista previa"
+							accessibilityLabel={t(
+								'reports.evidence.closePreviewA11y',
+							)}
 							style={styles.closeButton}
 							onPress={onClose}
 						>
@@ -95,7 +99,9 @@ export function EvidencePreviewModal({
 								<Image
 									key={source.uri}
 									source={source}
-									accessibilityLabel="Evidencia ampliada"
+									accessibilityLabel={t(
+										'reports.evidence.enlargedA11y',
+									)}
 									cachePolicy="none"
 									style={[
 										styles.image,

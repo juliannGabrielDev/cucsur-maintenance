@@ -8,6 +8,7 @@ import {
 	UserDetailsSkeleton,
 } from '@/components/users/user-details';
 import { ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles } from '@/hooks/use-theme';
 import { useViewUser } from '@/hooks/use-users';
 import { createScreenStyles } from '@/styles/common';
@@ -22,6 +23,7 @@ export default function UserDetailsScreen() {
 	const insets = useSafeAreaInsets();
 	const styles = useStyles((c) => createStyles(c));
 	const screenStyles = useStyles(() => createScreenStyles(insets));
+	const { t } = useT();
 
 	// ==========================================
 	// fetch
@@ -50,13 +52,13 @@ export default function UserDetailsScreen() {
 						<UserDetailsSkeleton />
 					) : isError ? (
 						<ErrorState
-							title="No se pudo cargar el usuario"
+							title={t('users.detail.loadErrorTitle')}
 							onRetry={refetch}
 						/>
 					) : user ? (
 						<UserDetails user={user} />
 					) : (
-						<EmptyState title="Usuario no encontrado" />
+						<EmptyState title={t('users.detail.notFound')} />
 					)}
 				</ScrollView>
 			</KeyboardAvoidingView>

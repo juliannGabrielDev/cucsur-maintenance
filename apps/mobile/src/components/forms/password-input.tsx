@@ -1,3 +1,4 @@
+import { useT } from '@/hooks/use-t';
 import { useThemeColors } from '@/hooks/use-theme';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -25,6 +26,7 @@ export const PasswordInput = forwardRef<
 	({ label, error, icon, required, ...props }, ref) => {
 		const [isVisible, setIsVisible] = useState(false);
 		const { colors } = useThemeColors();
+		const { t } = useT();
 
 		const toggleVisibility = () => {
 			Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -49,8 +51,8 @@ export const PasswordInput = forwardRef<
 						accessibilityRole="button"
 						accessibilityLabel={
 							isVisible
-								? 'Ocultar contraseña'
-								: 'Mostrar contraseña'
+								? t('ui.hidePassword')
+								: t('ui.showPassword')
 						}
 						accessibilityState={{ selected: isVisible }}
 						hitSlop={8}

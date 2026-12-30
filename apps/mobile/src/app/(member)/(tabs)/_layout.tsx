@@ -1,10 +1,12 @@
 import { DotBackground } from '@/components/ui/dot-background';
 import { CustomTabBar } from '@/components/ui/tabs/custom-tab-bar';
 import TopAppBar from '@/components/ui/top-app-bar';
+import { useT } from '@/hooks/use-t';
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 
 export default function MemberTabsLayout() {
+	const { t } = useT();
 	return (
 		<View className="bg-surface flex-1">
 			<DotBackground />
@@ -19,21 +21,21 @@ export default function MemberTabsLayout() {
 				<Tabs.Screen
 					name="index"
 					options={{
-						title: 'Inicio',
+						title: t('tabs.home'),
 						tabBarIcon: 'home' as any,
 					}}
 				/>
 				<Tabs.Screen
 					name="new-fault"
 					options={{
-						title: 'Falla',
+						title: t('tabs.fault'),
 						tabBarIcon: 'alert-circle' as any,
 					}}
 				/>
 				<Tabs.Screen
 					name="new-service"
 					options={{
-						title: 'Servicio',
+						title: t('tabs.service'),
 						tabBarIcon: 'document-text' as any,
 					}}
 				/>

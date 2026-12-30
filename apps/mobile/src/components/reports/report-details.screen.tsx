@@ -5,6 +5,7 @@ import { DotBackground } from '@/components/ui/dot-background';
 import KeyboardAvoidingView from '@/components/ui/keyboard-avoiding-view';
 import TopAppBar from '@/components/ui/top-app-bar';
 import { useViewReport } from '@/hooks/use-reports';
+import { useT } from '@/hooks/use-t';
 import { ThemeColors, useStyles } from '@/hooks/use-theme';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { createScreenStyles } from '@/styles/common';
@@ -25,6 +26,7 @@ export default function ReportDetailsScreen() {
 	const styles = useStyles((c) => createStyles(c));
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const router = useRouter();
+	const { t } = useT();
 	const role = useAuthStore((state) => state.user?.role);
 
 	// ==========================================
@@ -83,7 +85,7 @@ export default function ReportDetailsScreen() {
 								onRetry={handleRefresh}
 							/>
 						) : (
-							<EmptyState title="Reporte no encontrado" />
+							<EmptyState title={t('reports.detail.notFound')} />
 						)}
 					</ScrollView>
 				</PullToRefresh>

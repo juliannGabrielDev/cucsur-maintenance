@@ -15,10 +15,11 @@ import ReportCard, {
 } from '@/components/reports/report-card';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useListReports } from '@/hooks/use-reports';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { createSharedStyles } from '@/styles/common';
 import { ReportStatus, ReportType } from '@/types/domain.types';
-import { STATUS_CONFIG } from '@/utils/labels';
+import { STATUS_CONFIG, getStatusLabel } from '@/utils/labels';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +38,7 @@ export default function TechnicianHistory() {
 	const insets = useSafeAreaInsets();
 	const styles = useStyles(() => createStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const { t, locale } = useT();
 
 	// ==========================================
 	// fetch set up
@@ -84,7 +86,7 @@ export default function TechnicianHistory() {
 			const config = STATUS_CONFIG[selectedStatus];
 			items.push({
 				key: 'status',
-				label: config.label,
+				label: getStatusLabel(selectedStatus, locale),
 				color: config.color,
 				textColor: config.textColor,
 				onRemove: () => {
@@ -94,7 +96,7 @@ export default function TechnicianHistory() {
 			});
 		}
 		return items;
-	}, [selectedStatus]);
+	}, [selectedStatus, locale]);
 
 	const hasActiveFilters = Boolean(
 		debouncedSearch.trim() || search.trim() || selectedStatus,
@@ -140,7 +142,7 @@ export default function TechnicianHistory() {
 				{/* Header */}
 				<View>
 					<StyledText variant="super" style={sharedStyles.title}>
-						Historial
+						{t('tabs.history')}
 					</StyledText>
 
 					<StyledText
@@ -149,8 +151,8 @@ export default function TechnicianHistory() {
 						muted
 					>
 						{selectedReportType === ReportType.FAULT
-							? 'Reportes de fallas cerrados o cancelados'
-							: 'Solicitudes de servicio cerradas o canceladas'}
+							? t('homes.tech.historyFaultsSubtitle')
+							: t('homes.tech.historyServicesSubtitle')}
 					</StyledText>
 				</View>
 
@@ -164,10 +166,13 @@ export default function TechnicianHistory() {
 						marginInline: 'auto',
 					}}
 				>
-					<TabSwitcher.Tab value={ReportType.FAULT} label="Fallas" />
+					<TabSwitcher.Tab
+						value={ReportType.FAULT}
+						label={t('tabs.faults')}
+					/>
 					<TabSwitcher.Tab
 						value={ReportType.SERVICE_REQUEST}
-						label="Servicios"
+						label={t('tabs.services')}
 					/>
 				</TabSwitcher>
 
@@ -176,7 +181,7 @@ export default function TechnicianHistory() {
 					<Input.Container>
 						<Input.Icon name="search-outline" />
 						<Input.Field
-							placeholder="Buscar..."
+							placeholder={t('homes.searchPlaceholder')}
 							value={search}
 							onChangeText={handleSearch}
 							returnKeyType="search"
@@ -189,16 +194,16 @@ export default function TechnicianHistory() {
 					activeFilters={activeFilters}
 					hasActiveFilters={hasActiveFilters}
 					onClearAll={handleClearFilters}
-					sheetTitle="Filtrar historial"
+					sheetTitle={t('homes.filterHistoryTitle')}
 					totalResults={meta?.total}
 				>
-					<FilterChipGroup label="Estado">
+					<FilterChipGroup label={t('homes.statusFilter')}>
 						{HISTORICAL_STATUSES.map((status) => {
 							const config = STATUS_CONFIG[status];
 							return (
 								<FilterChip
 									key={status}
-									label={config.label}
+									label={getStatusLabel(status, locale)}
 									color={config.color}
 									textColor={config.textColor}
 									isSelected={selectedStatus === status}
@@ -214,8 +219,8 @@ export default function TechnicianHistory() {
 					<ReportCardListSkeleton count={4} />
 				) : isReportsError ? (
 					<ErrorState
-						title="No se pudo cargar el historial"
-						description="Ocurrió un problema de conexión con el servidor."
+						title={t('reports.history.loadErrorTitle')}
+						description={t('homes.connectionErrorDesc')}
 						onRetry={handleRefresh}
 					/>
 				) : reports.length === 0 ? (
@@ -223,13 +228,13 @@ export default function TechnicianHistory() {
 						icon="document-text"
 						title={
 							hasActiveFilters
-								? 'Sin resultados'
-								: 'Sin historial'
+								? t('homes.noResults')
+								: t('homes.noHistory')
 						}
 						description={
 							hasActiveFilters
-								? 'Intenta ajustando la búsqueda o el filtro de estado.'
-								: 'No tienes reportes cerrados o cancelados.'
+								? t('homes.tech.historySearchEmpty')
+								: t('homes.emptyTechHistory')
 						}
 					/>
 				) : (

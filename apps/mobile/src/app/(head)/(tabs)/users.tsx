@@ -12,11 +12,12 @@ import { rounded } from '@/constants/theme';
 import { useMyDepartments } from '@/hooks/use-departments';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useUsersStats } from '@/hooks/use-stats';
+import { useT } from '@/hooks/use-t';
 import { spacing, useStyles } from '@/hooks/use-theme';
 import { useListUsers } from '@/hooks/use-users';
 import { createScreenStyles, createSharedStyles } from '@/styles/common';
 import { ApiHeadUsersStats } from '@/types/stats.types';
-import { USER_STATUS_CONFIG } from '@/utils/labels';
+import { USER_STATUS_CONFIG, getUserStatusLabel } from '@/utils/labels';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -31,6 +32,7 @@ export default function HeadUsers() {
 	const insets = useSafeAreaInsets();
 	const screenStyles = useStyles(() => createScreenStyles(insets));
 	const sharedStyles = useStyles((c) => createSharedStyles(c));
+	const { t, locale } = useT();
 
 	// ==========================================
 	// fetch set up
@@ -124,7 +126,7 @@ export default function HeadUsers() {
 							variant="superBlack"
 							style={sharedStyles.title}
 						>
-							Usuarios
+							{t('tabs.users')}
 						</StyledText>
 						<StyledText
 							variant="labelBold"
@@ -132,8 +134,8 @@ export default function HeadUsers() {
 							muted
 						>
 							{isMultiDepartment
-								? 'Administra los usuarios de tus áreas asignadas.'
-								: 'Administra los usuarios de tu departamento.'}
+								? t('homes.head.usersMultiSubtitle')
+								: t('homes.head.usersSingleSubtitle')}
 						</StyledText>
 					</View>
 
@@ -147,7 +149,7 @@ export default function HeadUsers() {
 						style={{ borderRadius: rounded.rnd3xl }}
 					>
 						<StatCard
-							label="En total"
+							label={t('homes.stat.totalCount')}
 							value={stats?.total ?? 0}
 							iconName="people"
 							boxClassName="bg-brutalist-blue"
@@ -155,7 +157,7 @@ export default function HeadUsers() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="Activos"
+							label={t('homes.stat.actives')}
 							value={stats?.actives ?? 0}
 							iconName="checkmark-circle"
 							boxClassName="bg-brutalist-green"
@@ -163,7 +165,7 @@ export default function HeadUsers() {
 							isLoading={isStatsLoading}
 						/>
 						<StatCard
-							label="Inactivos"
+							label={t('homes.stat.inactives')}
 							value={stats?.inactives ?? 0}
 							iconName="close-circle"
 							boxClassName="bg-brutalist-red"
@@ -176,7 +178,7 @@ export default function HeadUsers() {
 						<Input.Container>
 							<Input.Icon name="search-outline" />
 							<Input.Field
-								placeholder="Buscar por nombre o correo..."
+								placeholder={t('homes.searchUsersPlaceholder')}
 								value={search}
 								onChangeText={handleSearch}
 								returnKeyType="search"
@@ -187,9 +189,13 @@ export default function HeadUsers() {
 					{/* Filter Section */}
 					<View style={sharedStyles.filterSection}>
 						{isMultiDepartment && (
-							<FilterChipRow label="Área:">
+							<FilterChipRow
+								label={t('homes.departmentFilter')}
+							>
 								<FilterChip
-									label={`Todas (${myDepartments.length})`}
+									label={t('homes.allCount', {
+										count: myDepartments.length,
+									})}
 									isSelected={
 										selectedDepartmentId === undefined
 									}
@@ -212,7 +218,7 @@ export default function HeadUsers() {
 							</FilterChipRow>
 						)}
 
-						<FilterChipRow label="Estado:">
+						<FilterChipRow label={t('homes.statusFilter')}>
 							{(
 								Object.keys(USER_STATUS_CONFIG) as (
 									| 'true'
@@ -224,7 +230,10 @@ export default function HeadUsers() {
 								return (
 									<FilterChip
 										key={key}
-										label={config.label}
+										label={getUserStatusLabel(
+											isActiveValue,
+											locale,
+										)}
 										icon={config.icon}
 										color={config.color}
 										textColor={config.textColor}
@@ -255,7 +264,9 @@ export default function HeadUsers() {
 											color="white"
 										/>
 									</Button.Icon>
-									<Button.Text>Limpiar</Button.Text>
+									<Button.Text>
+										{t('ui.clearFilters')}
+									</Button.Text>
 								</Button>
 							</View>
 						)}
@@ -269,13 +280,13 @@ export default function HeadUsers() {
 							icon="people"
 							title={
 								hasActiveFilters
-									? 'Sin resultados'
-									: 'Sin usuarios'
+									? t('homes.noResults')
+									: t('homes.noUsers')
 							}
 							description={
 								hasActiveFilters
-									? 'Intenta ajustando los filtros o el término de búsqueda.'
-									: 'No hay usuarios registrados en el sistema.'
+									? t('homes.tryAdjustFiltersOrSearch')
+									: t('homes.emptyUsers')
 							}
 						/>
 					) : (

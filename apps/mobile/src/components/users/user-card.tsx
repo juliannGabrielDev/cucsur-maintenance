@@ -3,10 +3,16 @@ import Skeleton from '@/components/common/skeleton';
 import { Tag } from '@/components/common/tag';
 import { AvatarConfig } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useT } from '@/hooks/use-t';
 import { useStyles } from '@/hooks/use-theme';
 import { commonStyles, createSharedStyles } from '@/styles/common';
 import { Role, TechnicianSpecialty } from '@/types/domain.types';
-import { ROLE_CONFIG, TECHNICIAN_SPECIALTY_CONFIG } from '@/utils/labels';
+import {
+	ROLE_CONFIG,
+	TECHNICIAN_SPECIALTY_CONFIG,
+	getRoleShortLabel,
+	getUserStatusLabel,
+} from '@/utils/labels';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Avatar from '../common/avatar';
@@ -38,6 +44,7 @@ export default function UserCard({
 }: UserCardProps) {
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles(createSharedStyles);
+	const { t, locale } = useT();
 
 	const router = useRouter();
 
@@ -80,7 +87,7 @@ export default function UserCard({
 						]}
 					></View>
 					<StyledText variant="captionBold">
-						{isActive ? 'Activo' : 'Inactivo'}
+						{getUserStatusLabel(isActive, locale)}
 					</StyledText>
 				</View>
 			</View>
@@ -89,7 +96,7 @@ export default function UserCard({
 
 			<View style={[commonStyles.rowBetween, { gap: spacing.sp3 }]}>
 				<Tag
-					label={ROLE_CONFIG[role].label}
+					label={getRoleShortLabel(role, locale)}
 					icon={ROLE_CONFIG[role].icon}
 					backgroundColor={ROLE_CONFIG[role].color}
 					textColor={ROLE_CONFIG[role].textColor}
@@ -129,7 +136,7 @@ export default function UserCard({
 
 			<View className="flex-row items-center gap-1">
 				<StyledText variant="captionBold" uppercase>
-					Área
+					{t('users.card.areaLabel')}
 				</StyledText>
 				<StyledText
 					variant="caption"
@@ -137,7 +144,7 @@ export default function UserCard({
 					muted
 					className={department?.name ? '' : 'font-sans-italic'}
 				>
-					{department?.name || 'Sin área'}
+					{department?.name || t('users.card.noArea')}
 				</StyledText>
 			</View>
 		</Box>
@@ -147,6 +154,7 @@ export default function UserCard({
 export function UserCardSkeleton() {
 	const styles = useStyles(createStyles);
 	const sharedStyles = useStyles(createSharedStyles);
+	const { t, locale } = useT();
 
 	return (
 		<Box shadowOffset={0.5} borderRadius={12} contentStyle={styles.card}>
