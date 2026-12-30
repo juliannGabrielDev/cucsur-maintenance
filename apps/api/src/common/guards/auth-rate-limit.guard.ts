@@ -20,6 +20,8 @@ const DEFAULT_MAX_REQUESTS = 20;
 const DEFAULT_TEST_MAX_REQUESTS = 1000;
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 
+const MAX_TRACKED_KEYS = 10_000;
+
 export class InMemoryRateLimiter {
 	private readonly hits = new Map<string, RateLimitEntry>();
 	private readonly maxRequests: number;
@@ -73,6 +75,15 @@ export class InMemoryRateLimiter {
 				this.hits.delete(key);
 			}
 		}
+		if (this.hits.size >= MAX_TRACKED_KEYS) {
+			const overflow = this.hits.size - MAX_TRACKED_KEYS + 1;
+			let removed = 0;
+			for (const key of this.hits.keys()) {
+				this.hits.delete(key);
+				removed += 1;
+				if (removed >= overflow) break;
+			}
+		}
 	}
 }
 
@@ -117,8 +128,10 @@ export class AuthRateLimitGuard implements CanActivate {
 			url?: string;
 		}>();
 		const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-		const path = req.path || req.url || 'auth';
-		const key = `${ip}:${req.method || 'POST'}:${path}`;
+		const rawPath = (req.path || req.url || 'auth').split('?')[0] ?? 'auth';
+		const normalizedPath =
+			rawPath.toLowerCase().replace(/\/+$/, '') || '/';
+		const key = `${ip}:${(req.method || 'POST').toUpperCase()}:${normalizedPath}`;
 
 		const result = this.limiter.consume(key);
 		if (!result.allowed) {

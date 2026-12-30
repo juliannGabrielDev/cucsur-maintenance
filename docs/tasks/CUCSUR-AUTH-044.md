@@ -3,7 +3,7 @@
 ## Status and ownership
 
 - Owner and reviewer — API (`cucsur-api`), Database (`cucsur-database`), Web (`cucsur-web`), Mobile (`cucsur-mobile`); security review (`cucsur-security`).
-- Live status — [Pilot queue](README.md) (`Review` — Slice 1 API + DB and Slice 2 Web + Mobile UI complete on `feat/cucsur-auth-044-verified-email-change`, awaiting PR/merge).
+- Live status — [Pilot queue](README.md) (`Review` — PR #78 merged into `main` at `6755fe4`; Android/iOS device QA and live SMTP relay remain open).
 - Priority and reason — Security & account recovery. Previously `PATCH /users/me/edit` replaced `User.email` immediately without domain validation or email-ownership verification, risking account hijacking or accidental lockout.
 
 ## Current behavior
@@ -44,8 +44,8 @@ At `650fa0e` (`main`):
 
 | Slice / target | Revision | Command or steps | Result, gaps and review findings | PR / integrated SHA |
 | --- | --- | --- | --- | --- |
-| Slice 1 · API + DB | `feat/cucsur-auth-044-verified-email-change` (from `650fa0e`) | `prisma generate`; `jest`; `nest build`; `prisma migrate deploy` + `node --test test/pilot.e2e.cjs` | Prisma Client generated (`370ms`); Jest **15/15 suites, 148/148 passed** (5 new `CUCSUR-AUTH-044` tests); `nest build` **exit 0**; disposable PostgreSQL 16 (21/21 migrations) E2E **18/18 passed (15.6s)**. Deployed PostgreSQL migration and live SMTP delivery pending. | Pending PR |
-| Slice 2 · Web + Mobile | `feat/cucsur-auth-044-verified-email-change` | `tsc --noEmit`; `node --test tests/*.test.mjs`; `nuxt build`; `playwright test tests/e2e/email-change.spec.ts --workers=1` | Mobile `tsc --noEmit` **exit 0** (0 diagnostics), `node --test` **60/60 passed**; Web `nuxt build` **exit 0**, Playwright **2/2 passed (4.7s)**. Android/iOS device QA pending. | Pending PR |
+| Slice 1 · API + DB | `feat/cucsur-auth-044-verified-email-change` (from `650fa0e`) | `prisma generate`; `jest`; `nest build`; `prisma migrate deploy` + `node --test test/pilot.e2e.cjs` | Prisma Client generated (`370ms`); Jest **15/15 suites, 148/148 passed** (5 new `CUCSUR-AUTH-044` tests); `nest build` **exit 0**; disposable PostgreSQL 16 (21/21 migrations) E2E **18/18 passed (15.6s)**. Deployed PostgreSQL migration and live SMTP delivery pending. | PR #78 / `6755fe4` |
+| Slice 2 · Web + Mobile | `feat/cucsur-auth-044-verified-email-change` | `tsc --noEmit`; `node --test tests/*.test.mjs`; `nuxt build`; `playwright test tests/e2e/email-change.spec.ts --workers=1` | Mobile `tsc --noEmit` **exit 0** (0 diagnostics), `node --test` **60/60 passed**; Web `nuxt build` **exit 0**, Playwright **2/2 passed (4.7s)**. Android/iOS device QA pending. | PR #78 / `6755fe4` |
 
 ## Follow-up tasks
 

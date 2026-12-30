@@ -29,6 +29,7 @@ interface CurrentSocketAccount {
 	role: Role;
 	isActive: boolean;
 	departmentId: string | null;
+	tokenVersion: number;
 	allowedDeptIds: Set<string>;
 }
 
@@ -97,8 +98,15 @@ export class NotificationsGateway
 				return;
 			}
 
+			const claimTokenVersion =
+				typeof payload.tokenVersion === 'number'
+					? payload.tokenVersion
+					: 0;
 			const account = await this.loadCurrentAccount(payload.id);
-			if (!account?.isActive) {
+			if (
+				!account?.isActive ||
+				claimTokenVersion !== account.tokenVersion
+			) {
 				client.data.authState = 'rejected';
 				client.disconnect(true);
 				return;
@@ -111,6 +119,7 @@ export class NotificationsGateway
 			}
 
 			client.data.expiresAtMs = expiresAtMs;
+			client.data.tokenVersion = claimTokenVersion;
 			await this.syncSocketMembership(client, account);
 			client.data.authState = 'authenticated';
 		} catch {
@@ -169,6 +178,7 @@ export class NotificationsGateway
 		role: Role;
 		isActive: boolean;
 		departmentId: string | null;
+		tokenVersion?: number;
 		headedDepartments: { id: string }[];
 	}): CurrentSocketAccount {
 		const allowedDeptIds = new Set<string>();
@@ -187,6 +197,7 @@ export class NotificationsGateway
 			role: row.role,
 			isActive: row.isActive,
 			departmentId: row.departmentId,
+			tokenVersion: row.tokenVersion ?? 0,
 			allowedDeptIds,
 		};
 	}
@@ -203,6 +214,7 @@ export class NotificationsGateway
 				role: true,
 				isActive: true,
 				departmentId: true,
+				tokenVersion: true,
 				headedDepartments: {
 					select: { id: true },
 				},
@@ -226,6 +238,7 @@ export class NotificationsGateway
 				role: true,
 				isActive: true,
 				departmentId: true,
+				tokenVersion: true,
 				headedDepartments: {
 					select: { id: true },
 				},
@@ -322,6 +335,14 @@ export class NotificationsGateway
 			const account =
 				typeof userId === 'string' ? accounts.get(userId) : undefined;
 			if (!account?.isActive) {
+				socket.disconnect(true);
+				continue;
+			}
+			const socketTokenVersion = socket.data?.tokenVersion;
+			if (
+				typeof socketTokenVersion !== 'number' ||
+				socketTokenVersion !== account.tokenVersion
+			) {
 				socket.disconnect(true);
 				continue;
 			}

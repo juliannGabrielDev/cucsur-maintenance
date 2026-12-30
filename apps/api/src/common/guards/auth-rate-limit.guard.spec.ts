@@ -73,4 +73,27 @@ describe('AuthRateLimitGuard', () => {
 			);
 		}
 	});
+
+	it('normalizes path casing, query strings, and trailing slashes into one bucket', () => {
+		process.env.AUTH_RATE_LIMIT_MAX = '2';
+		process.env.AUTH_RATE_LIMIT_WINDOW_MS = '60000';
+		const guard = new AuthRateLimitGuard();
+
+		expect(
+			guard.canActivate(
+				mockContext('10.0.0.2', '/api/auth/forgot-password'),
+			),
+		).toBe(true);
+		expect(
+			guard.canActivate(
+				mockContext('10.0.0.2', '/api/auth/Forgot-Password/?x=1'),
+			),
+		).toBe(true);
+
+		expect(() =>
+			guard.canActivate(
+				mockContext('10.0.0.2', '/api/auth/FORGOT-PASSWORD///'),
+			),
+		).toThrow(HttpException);
+	});
 });

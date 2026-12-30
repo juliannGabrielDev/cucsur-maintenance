@@ -66,6 +66,7 @@ export class AuthGuard implements CanActivate {
 		}
 
 		let userId: string;
+		let claimTokenVersion = 0;
 		try {
 			// 2. Verificación real con 'jose' usando el secreto
 			const { payload } = await jwtVerify(token, this.jwtSecret);
@@ -73,13 +74,17 @@ export class AuthGuard implements CanActivate {
 				throw new Error('Invalid subject');
 			}
 			userId = payload.id;
+			claimTokenVersion =
+				typeof payload.tokenVersion === 'number'
+					? payload.tokenVersion
+					: 0;
 		} catch {
 			throw new UnauthorizedException(
 				'El token ha expirado o es inválido. Por favor, inicia sesión de nuevo.',
 			);
 		}
 
-		// 3. Revalidar cuenta, rol y departamento actuales en base de datos
+		// 3. Revalidar cuenta, rol, versión de token y departamento actuales en base de datos
 		const account = await this.prisma.user.findUnique({
 			where: { id: userId },
 			select: {
@@ -89,6 +94,7 @@ export class AuthGuard implements CanActivate {
 				role: true,
 				isActive: true,
 				departmentId: true,
+				tokenVersion: true,
 			},
 		});
 
@@ -101,6 +107,12 @@ export class AuthGuard implements CanActivate {
 		if (!account.isActive) {
 			throw new ForbiddenException(
 				'Su cuenta está inactiva. Por favor, contacte al administrador.',
+			);
+		}
+
+		if (claimTokenVersion !== (account.tokenVersion ?? 0)) {
+			throw new UnauthorizedException(
+				'Tu sesión ha expirado. Por favor, inicia sesión de nuevo.',
 			);
 		}
 

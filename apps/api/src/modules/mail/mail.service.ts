@@ -48,12 +48,22 @@ interface BrutalistEmailOptions {
 	bodyHtml: string;
 	webBaseUrl: string;
 	cta?: { label: string; url: string };
+	expiryText?: string;
 	footnoteHtml?: string;
+}
+
+function formatExpiryEs(ttlMinutes: number): string {
+	if (ttlMinutes === 60) return '1 hora';
+	if (ttlMinutes > 60 && ttlMinutes % 60 === 0) {
+		return `${ttlMinutes / 60} horas`;
+	}
+	return `${ttlMinutes} minutos`;
 }
 
 function buildBrutalistEmailHtml(options: BrutalistEmailOptions): string {
 	const logoUrl = escapeHtml(`${options.webBaseUrl}/mail-logo.png`);
 	const avatarUrl = escapeHtml(`${options.webBaseUrl}/default-avatar.png`);
+	const expiryText = options.expiryText ?? '24 horas';
 	const ctaBlock = options.cta
 		? `<table role="presentation" align="center" cellspacing="0" cellpadding="0" style="margin:0 auto">
 <tr><td align="center" bgcolor="#2563eb" style="border:2px solid #09090b;border-radius:12px;box-shadow:2px 2px 0 #3f3f46">
@@ -61,7 +71,7 @@ function buildBrutalistEmailHtml(options: BrutalistEmailOptions): string {
 </td></tr>
 </table>
 <div style="clear:both"></div>
-<p style="margin:18px 0 26px;text-align:center;font-size:14px;line-height:21px">El enlace es de un solo uso y vence en <strong>24 horas</strong>.</p>
+<p style="margin:18px 0 26px;text-align:center;font-size:14px;line-height:21px">El enlace es de un solo uso y vence en <strong>${escapeHtml(expiryText)}</strong>.</p>
 <div style="border-top:2px dashed #d4d4d8;padding-top:20px;font-size:14px;line-height:21px;color:#52525b">
 <p style="margin:0 0 6px">Si el botón no funciona, copia este enlace y pégalo en tu navegador.</p>
 <a href="${escapeHtml(options.cta.url)}" style="color:#1d4ed8;word-break:break-all;overflow-wrap:anywhere;text-decoration:underline">${escapeHtml(options.cta.url)}</a>
@@ -263,6 +273,74 @@ export class MailService {
 <div><strong>Correo anterior:</strong> ${escapeHtml(previousEmail)}</div>
 <div><strong>Nuevo correo activo:</strong> ${escapeHtml(newEmail)}</div>
 </div>`,
+				webBaseUrl,
+				footnoteHtml:
+					'Si no autorizaste este cambio, contacta al administrador de inmediato.',
+			}),
+		});
+	}
+
+	async sendPasswordResetEmail(
+		to: string,
+		token: string,
+		ttlMinutes = 60,
+	): Promise<void> {
+		const webBaseUrl = (
+			process.env.APP_WEB_URL?.trim() || 'http://localhost:3000'
+		).replace(/\/+$/, '');
+		const resetUrl = `${webBaseUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
+		const expiryText = formatExpiryEs(ttlMinutes);
+
+		await this.sendMail({
+			to,
+			subject: 'Restablece tu contraseña - CUCSur',
+			text: [
+				'Hola,',
+				'',
+				'Recibimos una solicitud para restablecer la contraseña de tu cuenta en el sistema de mantenimiento de CUCSur.',
+				'Para elegir una nueva contraseña, abre el siguiente enlace:',
+				resetUrl,
+				'',
+				`Este enlace es de un solo uso y expira en ${expiryText}.`,
+				'Si no solicitaste este cambio, puedes ignorar este mensaje; tu contraseña actual seguirá siendo válida.',
+			].join('\n'),
+			html: buildBrutalistEmailHtml({
+				pageTitle: 'Restablece tu contraseña',
+				preheader: `Crea una nueva contraseña para tu cuenta. El enlace vence en ${expiryText}.`,
+				heading: 'Restablece tu contraseña',
+				bodyHtml:
+					'<p style="margin:0 0 24px">Recibimos una solicitud para restablecer la contraseña de tu cuenta en Reportes de Mantenimiento de CUCSur. Haz clic en el botón para crear una nueva contraseña.</p>',
+				webBaseUrl,
+				cta: { label: 'Restablecer contraseña', url: resetUrl },
+				expiryText,
+				footnoteHtml:
+					'Si no solicitaste restablecer tu contraseña, ignora este mensaje; tu contraseña actual seguirá siendo válida y no se realizará ningún cambio.',
+			}),
+		});
+	}
+
+	async sendPasswordChangedNotice(to: string): Promise<void> {
+		const webBaseUrl = (
+			process.env.APP_WEB_URL?.trim() || 'http://localhost:3000'
+		).replace(/\/+$/, '');
+
+		await this.sendMail({
+			to,
+			subject: 'Tu contraseña fue actualizada - CUCSur',
+			text: [
+				'Hola,',
+				'',
+				'La contraseña de tu cuenta en Reportes de Mantenimiento de CUCSur fue actualizada correctamente.',
+				'Por seguridad, tus sesiones activas en otros dispositivos fueron cerradas.',
+				'Si no autorizaste este cambio, contacta al administrador de inmediato.',
+			].join('\n'),
+			html: buildBrutalistEmailHtml({
+				pageTitle: 'Tu contraseña fue actualizada',
+				preheader:
+					'La contraseña de tu cuenta en Reportes de Mantenimiento fue actualizada.',
+				heading: 'Tu contraseña fue actualizada',
+				bodyHtml:
+					'<p style="margin:0 0 14px">Te confirmamos que la contraseña de tu cuenta en Reportes de Mantenimiento de CUCSur fue restablecida correctamente.</p><p style="margin:0 0 24px">Por tu seguridad, todas las sesiones activas anteriores fueron cerradas y deberás iniciar sesión nuevamente con tu nueva contraseña.</p>',
 				webBaseUrl,
 				footnoteHtml:
 					'Si no autorizaste este cambio, contacta al administrador de inmediato.',

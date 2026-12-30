@@ -141,6 +141,7 @@ describe('NotificationsGateway (CUCSUR-SEC-002 A05 timing regressions)', () => {
 			data: {
 				authState: 'authenticated',
 				expiresAtMs: T0 + 1_000,
+				tokenVersion: 0,
 				user: { id: 'user-expiring' },
 			},
 		});
@@ -148,6 +149,7 @@ describe('NotificationsGateway (CUCSUR-SEC-002 A05 timing regressions)', () => {
 			data: {
 				authState: 'authenticated',
 				expiresAtMs: T0 + 60_000,
+				tokenVersion: 0,
 				user: { id: 'user-control' },
 			},
 		});
@@ -250,5 +252,64 @@ describe('NotificationsGateway (CUCSUR-SEC-002 A05 timing regressions)', () => {
 		expect(malformedSocket.disconnect).toHaveBeenCalledWith(true);
 		expect(malformedSocket.emit).not.toHaveBeenCalled();
 		expect(prisma.user.findMany).not.toHaveBeenCalled();
+	});
+
+	it('CUCSUR-AUTH-045: disconnects authenticated sockets whose tokenVersion was revoked by a password reset', async () => {
+		const staleSocket = createMockSocket('sock-stale-tv', {
+			data: {
+				authState: 'authenticated',
+				expiresAtMs: T0 + 60_000,
+				tokenVersion: 0,
+				user: { id: 'user-reset' },
+			},
+		});
+		const freshSocket = createMockSocket('sock-fresh-tv', {
+			data: {
+				authState: 'authenticated',
+				expiresAtMs: T0 + 60_000,
+				tokenVersion: 1,
+				user: { id: 'user-reset' },
+			},
+		});
+		sockets.push(staleSocket, freshSocket);
+
+		prisma.user.findMany.mockResolvedValueOnce([
+			{
+				...createAccountRow({ id: 'user-reset', role: Role.MEMBER }),
+				tokenVersion: 1,
+			},
+		]);
+
+		await gateway.notifyUser('user-reset', { message: 'after reset' });
+
+		expect(staleSocket.disconnect).toHaveBeenCalledWith(true);
+		expect(staleSocket.emit).not.toHaveBeenCalled();
+		expect(freshSocket.disconnect).not.toHaveBeenCalled();
+		expect(freshSocket.emit).toHaveBeenCalledWith('notification', {
+			message: 'after reset',
+		});
+	});
+
+	it('CUCSUR-AUTH-045 fail-closed: disconnects authenticated socket missing tokenVersion without emitting', async () => {
+		const missingTvSocket = createMockSocket('sock-missing-tv', {
+			data: {
+				authState: 'authenticated',
+				expiresAtMs: T0 + 60_000,
+				user: { id: 'user-missing-tv' },
+			},
+		});
+		sockets.push(missingTvSocket);
+
+		prisma.user.findMany.mockResolvedValueOnce([
+			{
+				...createAccountRow({ id: 'user-missing-tv', role: Role.MEMBER }),
+				tokenVersion: 0,
+			},
+		]);
+
+		await gateway.notifyUser('user-missing-tv', { message: 'secret' });
+
+		expect(missingTvSocket.disconnect).toHaveBeenCalledWith(true);
+		expect(missingTvSocket.emit).not.toHaveBeenCalled();
 	});
 });

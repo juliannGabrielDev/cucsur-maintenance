@@ -117,5 +117,25 @@ describe('runtime-config', () => {
 				}),
 			).not.toThrow();
 		});
+
+		it('rejects non-HTTPS APP_WEB_URL in production', () => {
+			expect(() =>
+				validateRuntimeConfig({
+					NODE_ENV: 'production',
+					JWT_SECRET: 'a-strong-production-secret',
+					DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+					APP_WEB_URL: 'http://mantenimiento.cucsur.udg.mx',
+				}),
+			).toThrow(/https:\/\//);
+
+			expect(() =>
+				validateRuntimeConfig({
+					NODE_ENV: 'production',
+					JWT_SECRET: 'a-strong-production-secret',
+					DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+					APP_WEB_URL: 'https://mantenimiento.cucsur.udg.mx',
+				}),
+			).not.toThrow();
+		});
 	});
 });

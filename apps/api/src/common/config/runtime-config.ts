@@ -81,4 +81,21 @@ export function validateRuntimeConfig(
 			'Error de configuración: DATABASE_URL debe estar definido en producción.',
 		);
 	}
+
+	const appWebUrl = env.APP_WEB_URL?.trim();
+	if (appWebUrl) {
+		let parsed: URL;
+		try {
+			parsed = new URL(appWebUrl);
+		} catch {
+			throw new Error(
+				'Error de configuración: APP_WEB_URL debe ser una URL válida en producción.',
+			);
+		}
+		if (parsed.protocol !== 'https:') {
+			throw new Error(
+				'Error de configuración: APP_WEB_URL debe usar https:// en producción.',
+			);
+		}
+	}
 }
