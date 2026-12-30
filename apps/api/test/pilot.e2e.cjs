@@ -2338,6 +2338,67 @@ test('campus pilot', async (t) => {
 				.set('Cookie', rotatedCookiePair)
 				.send({})
 				.expect(401);
+
+			// 10. CUCSUR-WEB-049: GET /auth/sessions and DELETE /auth/sessions/:familyId enforce ownership
+			const webSess = await api
+				.post('/api/auth/login')
+				.send({
+					email,
+					password: updatedPassword,
+					deviceLabel: 'Web · Chrome en Linux',
+				})
+				.expect(201);
+			const mobSess = await api
+				.post('/api/auth/login')
+				.send({
+					email,
+					password: updatedPassword,
+					deviceLabel: 'Mobile App',
+				})
+				.expect(201);
+			const webCookiePair = (webSess.headers['set-cookie'] || [])
+				.find((c) => c.startsWith('refreshToken='))
+				.split(';')[0];
+
+			const listRes = await api
+				.get('/api/auth/sessions')
+				.auth(webSess.body.token, { type: 'bearer' })
+				.set('Cookie', webCookiePair)
+				.expect(200);
+			assert.equal(listRes.body.sessions.length, 2);
+			assert.equal(listRes.body.sessions[0].isCurrent, true);
+			assert.equal(
+				listRes.body.sessions[0].deviceLabel,
+				'Web · Chrome en Linux',
+			);
+			assert.equal(listRes.body.sessions[0].tokenHash, undefined);
+			const mobileSession = listRes.body.sessions.find((s) => !s.isCurrent);
+			assert.ok(mobileSession);
+
+			// Another user cannot revoke this user's session
+			await api
+				.delete(`/api/auth/sessions/${mobileSession.familyId}`)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			const mobStillAlive = await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: mobSess.body.refreshToken })
+				.expect(201);
+
+			// Owner revokes mobile session cleanly while keeping web session active
+			await api
+				.delete(`/api/auth/sessions/${mobileSession.familyId}`)
+				.auth(webSess.body.token, { type: 'bearer' })
+				.expect(200);
+			await api
+				.post('/api/auth/refresh')
+				.send({ refreshToken: mobStillAlive.body.refreshToken })
+				.expect(401);
+			await api
+				.post('/api/auth/refresh')
+				.set('Cookie', webCookiePair)
+				.send({})
+				.expect(201);
 		},
 	);
 });

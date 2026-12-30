@@ -1,6 +1,9 @@
 import {
 	Controller,
+	Get,
 	Post,
+	Delete,
+	Param,
 	Body,
 	UseGuards,
 	Req,
@@ -9,6 +12,9 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { AuthGuard } from '@/common/guards/auth.guard';
+import { GetUser } from '@/common/decorators/get-user.decorator';
+import type { ActiveUser } from '@/interface/active-user.interface';
 import {
 	REFRESH_TOKEN_COOKIE_NAME,
 	getClearRefreshTokenCookieOptions,
@@ -35,6 +41,7 @@ import {
 	AuthResponse,
 	RefreshResponse,
 	ApiSuccessResponse,
+	ActiveSessionsResponse,
 } from './entities/auth.entity';
 
 @Controller('auth')
@@ -115,6 +122,25 @@ export class AuthController {
 			return { success: true };
 		}
 		return this.authService.logout(rawToken, dto?.logoutAll);
+	}
+
+	@Get('sessions')
+	@UseGuards(AuthGuard)
+	async listSessions(
+		@GetUser() user: ActiveUser,
+		@Req() req: Request,
+	): Promise<ActiveSessionsResponse> {
+		const rawToken = resolveRefreshToken(undefined, req.headers?.cookie);
+		return this.authService.listSessions(user.id, rawToken);
+	}
+
+	@Delete('sessions/:familyId')
+	@UseGuards(AuthGuard)
+	async revokeSession(
+		@GetUser() user: ActiveUser,
+		@Param('familyId') familyId: string,
+	): Promise<ApiSuccessResponse> {
+		return this.authService.revokeSession(user.id, familyId);
 	}
 
 	@Post('register')

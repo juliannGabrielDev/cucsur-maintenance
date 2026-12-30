@@ -17,6 +17,8 @@ import {
 	AuthResponse,
 	RefreshResponse,
 	ApiSuccessResponse,
+	ActiveSessionItem,
+	ActiveSessionsResponse,
 } from './entities/auth.entity';
 import { ApiUser } from '../users/entities/user.entity';
 import { downgradeHeadIfNoRemainingDepartments } from '@/common/utils/department-scope.util';
@@ -415,6 +417,82 @@ export class AuthService {
 				data: { revokedAt: now },
 			});
 		}
+
+		return { success: true };
+	}
+
+	async listSessions(
+		userId: string,
+		rawRefreshToken?: string,
+	): Promise<ActiveSessionsResponse> {
+		const now = new Date();
+		let currentFamilyId: string | null = null;
+
+		const trimmed = rawRefreshToken?.trim();
+		if (trimmed) {
+			const currentRecord = await this.prisma.refreshToken.findUnique({
+				where: { tokenHash: hashToken(trimmed) },
+				select: { userId: true, familyId: true },
+			});
+			if (currentRecord && currentRecord.userId === userId) {
+				currentFamilyId = currentRecord.familyId;
+			}
+		}
+
+		const rows = await this.prisma.refreshToken.findMany({
+			where: {
+				userId,
+				revokedAt: null,
+				expiresAt: { gt: now },
+			},
+			select: {
+				familyId: true,
+				deviceLabel: true,
+				createdAt: true,
+				expiresAt: true,
+			},
+			orderBy: { createdAt: 'desc' },
+		});
+
+		const seenFamilies = new Set<string>();
+		const sessions: ActiveSessionItem[] = [];
+		for (const row of rows) {
+			if (seenFamilies.has(row.familyId)) continue;
+			seenFamilies.add(row.familyId);
+			sessions.push({
+				familyId: row.familyId,
+				deviceLabel: row.deviceLabel,
+				createdAt: row.createdAt,
+				expiresAt: row.expiresAt,
+				isCurrent: row.familyId === currentFamilyId,
+			});
+		}
+
+		sessions.sort((a, b) => {
+			if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+			return b.createdAt.getTime() - a.createdAt.getTime();
+		});
+
+		return { sessions };
+	}
+
+	async revokeSession(
+		userId: string,
+		familyId: string,
+	): Promise<ApiSuccessResponse> {
+		const trimmed = familyId.trim();
+		if (!trimmed) {
+			throw new BadRequestException('La sesión especificada no es válida.');
+		}
+
+		await this.prisma.refreshToken.updateMany({
+			where: {
+				userId,
+				familyId: trimmed,
+				revokedAt: null,
+			},
+			data: { revokedAt: new Date() },
+		});
 
 		return { success: true };
 	}

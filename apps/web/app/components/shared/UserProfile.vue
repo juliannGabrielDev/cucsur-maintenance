@@ -582,9 +582,6 @@
 				</div>
 			</div>
 
-			<!-- Section 2: Push Notifications -->
-			<PushNotificationToggle />
-
 			<!-- Avatar Selector Modal -->
 			<AvatarEditorModal
 				v-model="isAvatarModalOpen"

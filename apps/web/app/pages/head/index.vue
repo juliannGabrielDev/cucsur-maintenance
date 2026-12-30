@@ -288,7 +288,13 @@
 <template>
 	<div class="page">
 		<header class="page__header">
-			<UserAvatar :avatar="authStore.user?.avatar" size="lg" class="mx-auto" />
+			<NuxtLink
+				to="/head/profile"
+				aria-label="Ir a mi perfil"
+				class="mx-auto block w-fit rounded-full transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+			>
+				<UserAvatar :avatar="authStore.user?.avatar" size="lg" />
+			</NuxtLink>
 			<h1 class="page__title">Hola, {{ authStore.user?.name.split(' ')[0] || 'Usuario' }}</h1>
 			<p class="page__subtitle text-label-bold">Aquí está tu resumen.</p>
 		</header>

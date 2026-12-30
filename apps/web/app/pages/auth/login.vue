@@ -7,6 +7,7 @@
 	import type { ApiUser } from '~/types/users.types';
 	import { getLoginErrorMessage } from '~/utils/auth-error';
 	import { getSafeRedirectTarget } from '~/utils/auth-redirect';
+	import { getWebDeviceLabel } from '~/utils/device-label';
 
 	definePageMeta({ layout: 'auth' });
 	useHead({ title: 'Inicia sesión' });
@@ -76,6 +77,7 @@
 					body: {
 						email: values.email,
 						password: values.password,
+						deviceLabel: getWebDeviceLabel(),
 					},
 				});
 

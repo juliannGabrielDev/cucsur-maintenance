@@ -1,6 +1,15 @@
 <script setup lang="ts">
 	import { Icon } from '@iconify/vue';
 
+	const props = withDefaults(
+		defineProps<{
+			embedded?: boolean;
+		}>(),
+		{
+			embedded: false,
+		},
+	);
+
 	const {
 		isSupported,
 		isSubscribed,
@@ -76,9 +85,24 @@
 </script>
 
 <template>
-	<section class="brutalist-section border-b-brutalist-purple">
-		<div class="mb-6 flex items-center gap-2">
-			<Icon icon="ion:notifications-outline" class="text-lg text-on-surface" />
+	<section
+		:class="
+			props.embedded
+				? 'rounded-2xl bg-surface-container p-5 shadow-sm'
+				: 'brutalist-section border-b-brutalist-purple'
+		"
+	>
+		<div v-if="props.embedded" class="mb-4">
+			<h4 class="font-display text-base font-bold text-on-surface">
+				Notificaciones Push
+			</h4>
+		</div>
+		<div v-else class="mb-4 flex items-center gap-2.5">
+			<Icon
+				icon="ion:notifications-outline"
+				class="text-lg text-on-surface"
+				aria-hidden="true"
+			/>
 			<h2 class="text-xl font-bold">Notificaciones Push</h2>
 		</div>
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 	import { Icon } from '@iconify/vue';
-	import { onClickOutside } from '@vueuse/core';
 
 	const { homeHref, notificationsHref, profileHref } = defineProps<{
 		homeHref: string;
@@ -8,9 +7,7 @@
 		profileHref: string;
 	}>();
 
-	const colorMode = useColorMode();
 	const route = useRoute();
-	const { $api } = useNuxtApp();
 
 	const mobileMenuOpen = ref(false);
 	const mobileMenuButtonRef = ref<HTMLButtonElement | null>(null);
@@ -90,11 +87,6 @@
 	);
 
 	const settingsOpen = ref(false);
-	const settingsRef = ref<HTMLElement | null>(null);
-	onClickOutside(settingsRef, () => {
-		settingsOpen.value = false;
-		confirmingLogout.value = false;
-	});
 
 	const authStore = useAuthStore();
 	const { isOffline } = useNetworkStatus();
@@ -143,30 +135,8 @@
 		}
 	});
 
-	const confirmingLogout = ref(false);
-
-	function toggleSettings() {
-		settingsOpen.value = !settingsOpen.value;
-		if (!settingsOpen.value) confirmingLogout.value = false;
-	}
-
-	async function handleLogoutClick() {
-		if (confirmingLogout.value) {
-			confirmingLogout.value = false;
-			try {
-				await $api('/auth/logout', {
-					method: 'POST',
-					credentials: 'include',
-					body: {},
-				});
-			} catch {
-				// Best-effort revocation; always clear local session.
-			}
-			authStore.clearSession();
-			await navigateTo('/auth/login');
-		} else {
-			confirmingLogout.value = true;
-		}
+	function openSettings() {
+		settingsOpen.value = true;
 	}
 </script>
 
@@ -265,55 +235,26 @@
 						}}
 					</span>
 				</a>
-				<div ref="settingsRef" class="relative">
-					<button class="btn btn--square" @click="toggleSettings">
-						<Icon icon="ion:settings-sharp" />
-						<span class="sr-only">Configuración</span>
-					</button>
-					<Transition
-						enter-active-class="transition-all duration-150 ease-out"
-						enter-from-class="opacity-0 translate-y-1"
-						leave-active-class="transition-all duration-100 ease-in"
-						leave-to-class="opacity-0 translate-y-1"
-					>
-						<div v-if="settingsOpen" class="settings-menu shadow-low">
-							<a :href="profileHref" class="settings-menu__item">
-								<Icon icon="ion:person-circle-outline" :width="18" :height="18" />
-								Mi perfil
-							</a>
-							<div class="settings-menu__divider" />
-							<div class="settings-menu__item settings-menu__item--no-hover">
-								<Icon icon="ion:contrast-outline" :width="18" :height="18" />
-								<select v-model="colorMode.preference" class="select flex-1">
-									<option value="light">Claro</option>
-									<option value="dark">Oscuro</option>
-									<option value="system">Sistema</option>
-								</select>
-							</div>
-							<div class="mt-6 w-full py-2 pr-4 pl-3">
-								<button
-									class="btn w-full text-sm uppercase"
-									:class="
-										confirmingLogout
-											? 'bg-brutalist-green text-zinc-900'
-											: 'btn--danger'
-									"
-									:title="
-										confirmingLogout
-											? 'Confirmar cierre de sesión'
-											: 'Cerrar sesión'
-									"
-									@click="handleLogoutClick"
-								>
-									{{ confirmingLogout ? '¿Seguro?' : 'Cerrar Sesión' }}
-								</button>
-							</div>
-						</div>
-					</Transition>
-				</div>
+				<button
+					type="button"
+					class="btn btn--square"
+					aria-haspopup="dialog"
+					:aria-expanded="settingsOpen"
+					@click="openSettings"
+				>
+					<Icon icon="ion:settings-sharp" />
+					<span class="sr-only">Configuración</span>
+				</button>
 			</div>
 		</div>
 	</header>
+
+	<SettingsModal
+		v-model="settingsOpen"
+		:profile-href="profileHref"
+		:notifications-href="notificationsHref"
+		:unread-count="unreadCount"
+	/>
 
 	<!-- Menú móvil -->
 	<Transition
@@ -386,19 +327,6 @@
 	}
 	.network-status {
 		@apply mt-2 flex h-fit items-center gap-2 rounded-2xl max-[28rem]:min-h-14 px-4 py-2 text-sm font-medium text-zinc-950 motion-safe:transition-colors;
-	}
-
-	.settings-menu {
-		@apply absolute top-[130%] -right-3 mt-2 flex w-52 flex-col overflow-hidden rounded-[20px] bg-surface-container py-1;
-	}
-	.settings-menu__item {
-		@apply flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium text-on-surface transition-colors duration-100 hover:bg-sc-hover;
-	}
-	.settings-menu__item--no-hover {
-		@apply cursor-default hover:bg-transparent;
-	}
-	.settings-menu__divider {
-		@apply my-1 border-t border-outline-variant;
 	}
 
 	.mobile-menu {
