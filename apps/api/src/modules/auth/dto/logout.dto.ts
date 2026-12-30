@@ -1,9 +1,9 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
 
 export class LogoutDto {
+	@IsOptional()
 	@IsString()
-	@IsNotEmpty({ message: 'El token de actualización es obligatorio.' })
-	refreshToken!: string;
+	refreshToken?: string;
 
 	@IsOptional()
 	@IsBoolean()

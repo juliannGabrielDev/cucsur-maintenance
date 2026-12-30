@@ -1,5 +1,20 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import {
+	Controller,
+	Post,
+	Body,
+	UseGuards,
+	Req,
+	Res,
+	UnauthorizedException,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import {
+	REFRESH_TOKEN_COOKIE_NAME,
+	getClearRefreshTokenCookieOptions,
+	getRefreshTokenCookieOptions,
+	resolveRefreshToken,
+} from './refresh-cookie.util';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ValidateCodeDto } from './dto/validate-code.dto';
@@ -31,20 +46,75 @@ export class AuthController {
 
 	@Post('login')
 	@UseGuards(AuthRateLimitGuard)
-	async login(@Body() dto: LoginDto): Promise<AuthResponse> {
-		return this.authService.login(dto);
+	async login(
+		@Body() dto: LoginDto,
+		@Res({ passthrough: true }) res: Response,
+	): Promise<AuthResponse> {
+		const result = await this.authService.login(dto);
+		res.cookie(
+			REFRESH_TOKEN_COOKIE_NAME,
+			result.refreshToken,
+			getRefreshTokenCookieOptions(),
+		);
+		return result;
 	}
 
 	@Post('refresh')
 	@UseGuards(RefreshRateLimitGuard)
-	async refresh(@Body() dto: RefreshTokenDto): Promise<RefreshResponse> {
-		return this.authService.refresh(dto.refreshToken);
+	async refresh(
+		@Body() dto: RefreshTokenDto,
+		@Req() req: Request,
+		@Res({ passthrough: true }) res: Response,
+	): Promise<RefreshResponse> {
+		const rawToken = resolveRefreshToken(
+			dto?.refreshToken,
+			req.headers?.cookie,
+		);
+		if (!rawToken) {
+			res.clearCookie(
+				REFRESH_TOKEN_COOKIE_NAME,
+				getClearRefreshTokenCookieOptions(),
+			);
+			throw new UnauthorizedException(
+				'La sesión no es válida o ha expirado. Inicia sesión de nuevo.',
+			);
+		}
+		try {
+			const result = await this.authService.refresh(rawToken);
+			res.cookie(
+				REFRESH_TOKEN_COOKIE_NAME,
+				result.refreshToken,
+				getRefreshTokenCookieOptions(),
+			);
+			return result;
+		} catch (error) {
+			res.clearCookie(
+				REFRESH_TOKEN_COOKIE_NAME,
+				getClearRefreshTokenCookieOptions(),
+			);
+			throw error;
+		}
 	}
 
 	@Post('logout')
 	@UseGuards(RefreshRateLimitGuard)
-	async logout(@Body() dto: LogoutDto): Promise<ApiSuccessResponse> {
-		return this.authService.logout(dto.refreshToken, dto.logoutAll);
+	async logout(
+		@Body() dto: LogoutDto,
+		@Req() req: Request,
+		@Res({ passthrough: true }) res: Response,
+	): Promise<ApiSuccessResponse> {
+		const rawToken = resolveRefreshToken(
+			dto?.refreshToken,
+			req.headers?.cookie,
+		);
+		res.clearCookie(
+			REFRESH_TOKEN_COOKIE_NAME,
+			getClearRefreshTokenCookieOptions(),
+		);
+		if (!rawToken) {
+			return { success: true };
+		}
+		return this.authService.logout(rawToken, dto?.logoutAll);
 	}
 
 	@Post('register')

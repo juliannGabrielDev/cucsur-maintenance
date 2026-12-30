@@ -10,6 +10,7 @@
 
 	const colorMode = useColorMode();
 	const route = useRoute();
+	const { $api } = useNuxtApp();
 
 	const mobileMenuOpen = ref(false);
 	const mobileMenuButtonRef = ref<HTMLButtonElement | null>(null);
@@ -149,11 +150,20 @@
 		if (!settingsOpen.value) confirmingLogout.value = false;
 	}
 
-	function handleLogoutClick() {
+	async function handleLogoutClick() {
 		if (confirmingLogout.value) {
 			confirmingLogout.value = false;
+			try {
+				await $api('/auth/logout', {
+					method: 'POST',
+					credentials: 'include',
+					body: {},
+				});
+			} catch {
+				// Best-effort revocation; always clear local session.
+			}
 			authStore.clearSession();
-			navigateTo('/auth/login');
+			await navigateTo('/auth/login');
 		} else {
 			confirmingLogout.value = true;
 		}
