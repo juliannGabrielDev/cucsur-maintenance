@@ -15,3 +15,15 @@ export type ApiSuccessResponse = {
 	success: boolean;
 	message?: string;
 };
+
+export type ActiveSessionItem = {
+	familyId: string;
+	deviceLabel: string | null;
+	createdAt: Date;
+	expiresAt: Date;
+	isCurrent: boolean;
+};
+
+export type ActiveSessionsResponse = {
+	sessions: ActiveSessionItem[];
+};

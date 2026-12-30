@@ -586,6 +586,7 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 			},
 			refreshToken: {
 				findUnique: jest.fn(),
+				findMany: jest.fn().mockResolvedValue([]),
 				create: jest.fn(),
 				updateMany: jest.fn().mockResolvedValue({ count: 1 }),
 				deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -935,6 +936,85 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 		expect(count).toBe(7);
 		expect(prisma.refreshToken.deleteMany).toHaveBeenCalledWith({
 			where: { expiresAt: { lte: now } },
+		});
+	});
+
+	it('lists active sessions with current device first and ignores other users cookie tokens', async () => {
+		const { service, prisma } = createHarness();
+		const older = new Date('2026-12-28T10:00:00.000Z');
+		const newer = new Date('2026-12-29T10:00:00.000Z');
+		const exp = new Date('2027-01-28T10:00:00.000Z');
+
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValueOnce({
+			userId: 'u1',
+			familyId: 'fam-old',
+		});
+		(prisma.refreshToken.findMany as jest.Mock).mockResolvedValueOnce([
+			{
+				familyId: 'fam-new',
+				deviceLabel: 'Mobile App',
+				createdAt: newer,
+				expiresAt: exp,
+			},
+			{
+				familyId: 'fam-old',
+				deviceLabel: 'Web · Chrome en Linux',
+				createdAt: older,
+				expiresAt: exp,
+			},
+		]);
+
+		const res = await service.listSessions('u1', 'current-raw-token');
+		expect(res.sessions).toEqual([
+			{
+				familyId: 'fam-old',
+				deviceLabel: 'Web · Chrome en Linux',
+				createdAt: older,
+				expiresAt: exp,
+				isCurrent: true,
+			},
+			{
+				familyId: 'fam-new',
+				deviceLabel: 'Mobile App',
+				createdAt: newer,
+				expiresAt: exp,
+				isCurrent: false,
+			},
+		]);
+
+		// Token belonging to another user is never marked current
+		(prisma.refreshToken.findUnique as jest.Mock).mockResolvedValueOnce({
+			userId: 'u-other',
+			familyId: 'fam-old',
+		});
+		(prisma.refreshToken.findMany as jest.Mock).mockResolvedValueOnce([
+			{
+				familyId: 'fam-old',
+				deviceLabel: 'Web',
+				createdAt: older,
+				expiresAt: exp,
+			},
+		]);
+		const cross = await service.listSessions('u1', 'other-user-token');
+		expect(cross.sessions[0]?.isCurrent).toBe(false);
+	});
+
+	it('revokes a session strictly scoped to the authenticated userId', async () => {
+		const { service, prisma } = createHarness();
+
+		await expect(service.revokeSession('u1', '   ')).rejects.toBeInstanceOf(
+			BadRequestException,
+		);
+
+		const res = await service.revokeSession('u1', 'fam-target');
+		expect(res).toEqual({ success: true });
+		expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: {
+				userId: 'u1',
+				familyId: 'fam-target',
+				revokedAt: null,
+			},
+			data: { revokedAt: expect.any(Date) },
 		});
 	});
 });

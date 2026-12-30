@@ -33,10 +33,16 @@
 		defineProps<{
 			title?: string;
 			size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+			extended?: boolean;
+			flush?: boolean;
+			fullscreenOnMobile?: boolean;
 			closeOnBackdrop?: boolean;
 		}>(),
 		{
 			size: 'sm',
+			extended: false,
+			flush: false,
+			fullscreenOnMobile: false,
 			closeOnBackdrop: true,
 		},
 	);
@@ -134,6 +140,27 @@
 	});
 
 	const sizeClasses = computed(() => {
+		if (props.fullscreenOnMobile) {
+			switch (props.size) {
+				case 'md':
+					return 'sm:max-w-md';
+				case 'lg':
+					return 'sm:max-w-lg';
+				case 'xl':
+					return 'sm:max-w-xl';
+				case '2xl':
+					return 'sm:max-w-2xl';
+				case '3xl':
+					return 'sm:max-w-3xl';
+				case '4xl':
+					return 'sm:max-w-4xl';
+				case '5xl':
+					return 'sm:max-w-5xl';
+				case 'sm':
+				default:
+					return 'sm:max-w-sm';
+			}
+		}
 		switch (props.size) {
 			case 'md':
 				return 'max-w-md';
@@ -162,11 +189,17 @@
 			<div
 				v-if="isOpen"
 				ref="overlayRef"
-				class="fixed inset-0 z-300 flex items-center justify-center bg-surface-bright/30 px-4 py-8 backdrop-blur-sm"
+				class="fixed inset-0 z-300 flex items-center justify-center bg-surface-bright/30 backdrop-blur-sm"
+				:class="
+					fullscreenOnMobile
+						? 'p-0 sm:px-4 sm:py-8'
+						: 'px-4 pt-16 pb-6 sm:py-8'
+				"
 				@click="closeOnBackdrop ? close() : null"
 			>
 				<button
-					class="btn btn--nothing btn--square absolute top-4 right-4 text-on-surface"
+					class="btn btn--nothing btn--square absolute top-3 right-4 z-10 text-on-surface sm:top-4"
+					:class="{ 'hidden sm:flex': fullscreenOnMobile }"
 					type="button"
 					aria-label="Cerrar"
 					@click="close"
@@ -177,8 +210,18 @@
 				<div
 					ref="dialogRef"
 					tabindex="-1"
-					class="modal-content relative flex max-h-full w-full flex-col overflow-hidden rounded-3xl bg-surface-dim shadow-2xl focus:outline-none"
-					:class="sizeClasses"
+					class="modal-content relative flex w-full flex-col overflow-hidden bg-surface-dim shadow-2xl focus:outline-none"
+					:class="[
+						fullscreenOnMobile
+							? 'h-dvh max-h-dvh max-w-none rounded-none sm:max-h-full sm:rounded-3xl'
+							: 'max-h-full rounded-3xl',
+						sizeClasses,
+						extended
+							? fullscreenOnMobile
+								? 'sm:h-[min(640px,85vh)]'
+								: 'h-[min(680px,88vh)] sm:h-[min(640px,85vh)]'
+							: '',
+					]"
 					role="dialog"
 					aria-modal="true"
 					:aria-labelledby="title ? titleId : undefined"
@@ -187,7 +230,7 @@
 					<!-- Header/Title (Fixed on top) -->
 					<div
 						v-if="title || $slots.header"
-						class="relative z-10 flex shrink-0 items-start justify-between gap-4 p-6 pb-3 transition-shadow duration-200"
+						class="relative z-10 flex shrink-0 items-start justify-between gap-4 p-5 pb-3 transition-shadow duration-200 sm:p-6 sm:pb-3"
 						:class="{ 'shadow-[0_4px_12px_-2px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.5)]': hasTopShadow }"
 					>
 						<slot name="header">
@@ -195,17 +238,33 @@
 								{{ title }}
 							</h3>
 						</slot>
+						<button
+							v-if="fullscreenOnMobile"
+							class="btn btn--nothing btn--square shrink-0 text-on-surface sm:hidden"
+							type="button"
+							aria-label="Cerrar"
+							@click="close"
+						>
+							<Icon icon="ion:close" width="20px" height="20px" aria-hidden="true" />
+						</button>
 					</div>
 
 					<!-- Body Content (Scrollable) -->
 					<div
 						ref="bodyRef"
-						class="modal-body flex-1 overflow-y-auto px-6"
-						:class="{
-							'pt-6': !title && !$slots.header,
-							'pb-6': !$slots.footer,
-							'py-2': (title || $slots.header) && $slots.footer,
-						}"
+						class="modal-body flex-1"
+						:class="
+							flush
+								? 'flex min-h-0 flex-col overflow-hidden p-0'
+								: [
+										'overflow-y-auto px-6',
+										{
+											'pt-6': !title && !$slots.header,
+											'pb-6': !$slots.footer,
+											'py-2': (title || $slots.header) && $slots.footer,
+										},
+									]
+						"
 					>
 						<slot />
 					</div>
