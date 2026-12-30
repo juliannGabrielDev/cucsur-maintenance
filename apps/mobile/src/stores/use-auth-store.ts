@@ -1,5 +1,11 @@
-import { api, setUnauthorizedHandler } from '@/services/api';
+import {
+	api,
+	refreshAccessToken,
+	setTokenUpdatedHandler,
+	setUnauthorizedHandler,
+} from '@/services/api';
 import { User } from '@/types/auth.types';
+import { REFRESH_TOKEN_STORAGE_KEY } from '@/utils/token-refresh';
 import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
 import { create } from 'zustand';
@@ -11,6 +17,7 @@ interface AuthState {
 	isAuthenticated: boolean;
 	login: (credentials: { email: string; password: string }) => Promise<void>;
 	logout: () => Promise<void>;
+	clearLocalSession: () => Promise<void>;
 	restoreSession: () => Promise<void>;
 }
 
@@ -23,13 +30,21 @@ export const useAuthStore = create<AuthState>((set) => ({
 	restoreSession: async () => {
 		try {
 			const storedToken = await SecureStore.getItemAsync('token');
+			const storedRefreshToken = await SecureStore.getItemAsync(
+				REFRESH_TOKEN_STORAGE_KEY,
+			);
 			const storedUser = await SecureStore.getItemAsync('user');
 
 			if (storedToken && storedUser) {
-				const decoded: { exp: number } = jwtDecode(storedToken);
-				const currentTime = Date.now() / 1000;
+				let isAccessValid = false;
+				try {
+					const decoded: { exp: number } = jwtDecode(storedToken);
+					isAccessValid = decoded.exp > Date.now() / 1000;
+				} catch {
+					isAccessValid = false;
+				}
 
-				if (decoded.exp > currentTime) {
+				if (isAccessValid) {
 					set({
 						token: storedToken,
 						user: JSON.parse(storedUser),
@@ -38,12 +53,26 @@ export const useAuthStore = create<AuthState>((set) => ({
 					});
 					return;
 				}
+
+				if (storedRefreshToken) {
+					const freshToken = await refreshAccessToken();
+					if (freshToken) {
+						set({
+							token: freshToken,
+							user: JSON.parse(storedUser),
+							isAuthenticated: true,
+							isLoading: false,
+						});
+						return;
+					}
+				}
 			}
 		} catch (error) {
 			console.error('Error restaurando sesión:', error);
 		}
 
 		await SecureStore.deleteItemAsync('token');
+		await SecureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY);
 		await SecureStore.deleteItemAsync('user');
 
 		set({
@@ -55,9 +84,18 @@ export const useAuthStore = create<AuthState>((set) => ({
 	},
 
 	login: async (credentials) => {
-		const { data } = await api.post('/auth/login', credentials);
+		const { data } = await api.post('/auth/login', {
+			...credentials,
+			deviceLabel: 'Mobile App',
+		});
 
 		await SecureStore.setItemAsync('token', data.token);
+		if (data.refreshToken) {
+			await SecureStore.setItemAsync(
+				REFRESH_TOKEN_STORAGE_KEY,
+				data.refreshToken,
+			);
+		}
 		await SecureStore.setItemAsync('user', JSON.stringify(data.user));
 
 		set({
@@ -67,9 +105,10 @@ export const useAuthStore = create<AuthState>((set) => ({
 		});
 	},
 
-	logout: async () => {
+	clearLocalSession: async () => {
 		try {
 			await SecureStore.deleteItemAsync('token');
+			await SecureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY);
 			await SecureStore.deleteItemAsync('user');
 		} catch (error) {
 			console.error('Error al limpiar credenciales locales:', error);
@@ -81,6 +120,24 @@ export const useAuthStore = create<AuthState>((set) => ({
 			});
 		}
 	},
+
+	logout: async () => {
+		try {
+			const refreshToken = await SecureStore.getItemAsync(
+				REFRESH_TOKEN_STORAGE_KEY,
+			);
+			if (refreshToken) {
+				await api.post('/auth/logout', { refreshToken });
+			}
+		} catch {
+			// Best-effort revocation; always clear local credentials.
+		} finally {
+			await useAuthStore.getState().clearLocalSession();
+		}
+	},
 }));
 
-setUnauthorizedHandler(() => useAuthStore.getState().logout());
+setTokenUpdatedHandler((token) => {
+	useAuthStore.setState({ token });
+});
+setUnauthorizedHandler(() => useAuthStore.getState().clearLocalSession());
