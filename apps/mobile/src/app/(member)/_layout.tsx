@@ -12,6 +12,7 @@ export default function MemberLayout() {
 				<Stack.Screen name="(tabs)" />
 				<Stack.Screen name="my-profile" />
 				<Stack.Screen name="notifications" />
+				<Stack.Screen name="settings" />
 			</Stack>
 		</View>
 	);

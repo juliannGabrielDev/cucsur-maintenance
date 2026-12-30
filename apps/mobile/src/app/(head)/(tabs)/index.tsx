@@ -44,11 +44,13 @@ import {
 	SERVICE_CATEGORY_CONFIG,
 	STATUS_CONFIG,
 } from '@/utils/labels';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function HeadHome() {
+	const router = useRouter();
 	const user = useAuthStore((state) => state.user);
 
 	// ==========================================
@@ -237,11 +239,20 @@ export default function HeadHome() {
 					{/* header */}
 					<View>
 						<View style={styles.avatarContainer}>
-							<Avatar
-								config={user?.avatar}
-								size={100}
-								shadowOffset={2}
-							/>
+							<Pressable
+								onPress={() => router.push('/my-profile')}
+								accessibilityRole="button"
+								accessibilityLabel="Ir a mi perfil"
+								style={({ pressed }) => ({
+									opacity: pressed ? 0.8 : 1,
+								})}
+							>
+								<Avatar
+									config={user?.avatar}
+									size={100}
+									shadowOffset={2}
+								/>
+							</Pressable>
 						</View>
 						<StyledText style={styles.greeting} variant="super">
 							Hola, {user?.name.split(' ')[0] || 'Usuario'}

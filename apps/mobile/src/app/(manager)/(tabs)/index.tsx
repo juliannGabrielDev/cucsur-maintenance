@@ -197,11 +197,20 @@ export default function ManagerHome() {
 				{/* Header */}
 				<View style={styles.header}>
 					<View style={styles.avatarContainer}>
-						<Avatar
-							config={user?.avatar}
-							size={96}
-							shadowOffset={2}
-						/>
+						<Pressable
+							onPress={() => router.push('/my-profile')}
+							accessibilityRole="button"
+							accessibilityLabel="Ir a mi perfil"
+							style={({ pressed }) => ({
+								opacity: pressed ? 0.8 : 1,
+							})}
+						>
+							<Avatar
+								config={user?.avatar}
+								size={96}
+								shadowOffset={2}
+							/>
+						</Pressable>
 					</View>
 					<StyledText variant="h1" style={styles.greeting}>
 						Hola, {firstName}
