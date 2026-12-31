@@ -36,6 +36,7 @@
 	--color-surface-container-low: var(--color-white);
 	--color-inverse-surface-container-low: var(--color-zinc-950);
 	--color-surface-container: var(--color-white);
+	--color-inverse-surface-container: #101013;
 	--color-sc-hover: var(--color-zinc-100); /* surface container hover */
 	--color-surface-container-high: var(--color-zinc-50);
 	--color-sch-hover: var(--color-zinc-100); /* surface container high hover */
@@ -106,6 +107,7 @@
 		--color-surface-container-low: var(--color-zinc-950);
 		--color-inverse-surface-container-low: var(--color-white);
 		--color-surface-container: #101013;
+		--color-inverse-surface-container: var(--color-white);
 		--color-sc-hover: var(--color-zinc-900);
 		--color-surface-container-high: var(--color-zinc-900);
 		--color-sch-hover: var(--color-zinc-800);
@@ -128,7 +130,7 @@
 	}
 
 	h1 {
-		@apply font-super text-3xl leading-snug font-black text-on-surface md:text-4xl lg:text-5xl;
+		@apply font-super text-3xl leading-tight font-black text-on-surface md:text-4xl lg:text-5xl;
 	}
 	h2 {
 		@apply font-display text-xl leading-snug font-bold text-on-surface md:text-2xl;
@@ -174,10 +176,10 @@
 	}
 
 	.text-h1 {
-		@apply font-super text-3xl leading-snug font-extrabold text-on-surface md:text-4xl md:font-black lg:text-5xl;
+		@apply font-super text-3xl leading-tight font-extrabold text-on-surface md:text-4xl md:font-black lg:text-5xl;
 	}
 	.text-h1--super {
-		@apply text-center text-6xl font-black sm:text-7xl;
+		@apply text-center text-6xl leading-[1.08] font-black sm:text-7xl;
 	}
 	.text-h2 {
 		@apply font-display text-xl leading-snug font-bold md:text-2xl;

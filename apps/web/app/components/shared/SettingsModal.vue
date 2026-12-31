@@ -1,5 +1,6 @@
 <script setup lang="ts">
 	import { Icon } from '@iconify/vue';
+	import { useMediaQuery } from '@vueuse/core';
 	import { Role } from '~/types/domain.types';
 	import { ROLE_CONFIG } from '~/utils/labels';
 
@@ -26,6 +27,7 @@
 	const { $api } = useNuxtApp();
 	const { showToast } = useToast();
 
+	const isDesktop = useMediaQuery('(min-width: 768px)');
 	const activeTab = ref<SettingsTab>('general');
 	const sessions = ref<ActiveSessionItem[]>([]);
 	const sessionsLoading = ref(false);
@@ -183,12 +185,18 @@
 		if (open) {
 			confirmingLogout.value = false;
 			confirmingLogoutAll.value = false;
-			if (activeTab.value === 'session') {
+			if (!isDesktop.value || activeTab.value === 'session') {
 				void loadSessions();
 			}
 		} else {
 			confirmingLogout.value = false;
 			confirmingLogoutAll.value = false;
+		}
+	});
+
+	watch(isDesktop, (desktop) => {
+		if (!desktop && isOpen.value && sessions.value.length === 0 && !sessionsLoading.value) {
+			void loadSessions();
 		}
 	});
 
@@ -212,7 +220,7 @@
 	>
 		<template #header>
 			<div class="space-y-0.5">
-				<h3 class="font-super text-2xl font-extrabold text-on-surface">
+				<h3 class="font-super text-2xl leading-tight font-extrabold text-on-surface">
 					Configuración
 				</h3>
 				<p class="text-label text-on-surface-variant">
@@ -222,14 +230,15 @@
 		</template>
 
 		<div class="flex min-h-0 flex-1 flex-col border-t border-on-surface/10 md:flex-row">
-			<!-- Left Navigation Rail / Mobile Horizontal Tabs -->
+			<!-- Desktop Left Navigation Rail (mobile uses a single vertical scroll layout matching the mobile app) -->
 			<aside
-				class="flex shrink-0 flex-col justify-between border-b border-on-surface/10 bg-surface-container-low/60 p-3 md:w-60 md:border-r md:border-b-0 md:p-4"
+				v-if="isDesktop"
+				class="flex w-60 shrink-0 flex-col justify-between border-r border-on-surface/10 bg-surface-container-low/60 p-4"
 			>
 				<div
 					role="tablist"
 					aria-label="Secciones de configuración"
-					class="grid grid-cols-3 gap-1.5 md:flex md:flex-col md:gap-2"
+					class="flex flex-col gap-2"
 				>
 					<button
 						v-for="tab in tabs"
@@ -239,7 +248,7 @@
 						role="tab"
 						:aria-selected="activeTab === tab.id"
 						:aria-controls="`settings-panel-${tab.id}`"
-						class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-[11px] font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex-row md:justify-start md:gap-2.5 md:px-3.5 md:py-2.5 md:text-left md:text-sm"
+						class="flex cursor-pointer items-center justify-start gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 						:class="
 							activeTab === tab.id
 								? 'border-2 border-outline bg-primary text-white shadow-[2px_2px_0px_0px_var(--color-shadow)]'
@@ -253,7 +262,7 @@
 				</div>
 
 				<!-- Desktop Quick Sign-Out -->
-				<div class="mt-4 hidden border-t border-on-surface/10 pt-4 md:block">
+				<div class="mt-4 border-t border-on-surface/10 pt-4">
 					<button
 						type="button"
 						class="btn btn--compact w-full justify-center text-xs uppercase"
@@ -288,19 +297,20 @@
 				</div>
 			</aside>
 
-			<!-- Right Scrollable Settings Pane -->
-			<div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+			<!-- Right Scrollable Settings Pane (unified vertical scroll on mobile) -->
+			<div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6 md:space-y-0">
 				<!-- TAB 1: GENERAL -->
 				<div
-					v-if="activeTab === 'general'"
-					id="settings-panel-general"
-					role="tabpanel"
-					aria-labelledby="settings-tab-general"
+					v-if="!isDesktop || activeTab === 'general'"
+					:id="isDesktop ? 'settings-panel-general' : undefined"
+					:role="isDesktop ? 'tabpanel' : undefined"
+					:aria-labelledby="isDesktop ? 'settings-tab-general' : undefined"
 					class="space-y-5"
 				>
 					<!-- Account & Profile Shortcut -->
-					<section class="rounded-2xl bg-surface-container p-5 shadow-sm">
-						<div class="mb-4 space-y-0.5">
+					<section class="rounded-2xl bg-surface-container p-4 shadow-sm sm:p-5">
+						<div class="mb-4 flex items-center gap-2.5">
+							<span class="h-5 w-1.5 shrink-0 rounded-full bg-brutalist-cyan md:hidden" aria-hidden="true" />
 							<h4 class="font-display text-base font-bold text-on-surface">
 								Cuenta y perfil
 							</h4>
@@ -344,23 +354,26 @@
 					</section>
 
 					<!-- Theme Selector -->
-					<section class="rounded-2xl bg-surface-container p-5 shadow-sm">
-						<div class="mb-4 space-y-0.5">
-							<h4 class="font-display text-base font-bold text-on-surface">
-								Apariencia
-							</h4>
-							<p class="text-caption text-on-surface-variant">
-								Elige cómo se muestra el panel en este navegador.
-							</p>
+					<section class="rounded-2xl bg-surface-container p-4 shadow-sm sm:p-5">
+						<div class="mb-4 flex items-start gap-2.5">
+							<span class="mt-0.5 h-5 w-1.5 shrink-0 rounded-full bg-brutalist-yellow md:hidden" aria-hidden="true" />
+							<div class="space-y-0.5">
+								<h4 class="font-display text-base font-bold text-on-surface">
+									Apariencia
+								</h4>
+								<p class="text-caption text-on-surface-variant">
+									Elige cómo se muestra el panel en este navegador.
+								</p>
+							</div>
 						</div>
 
-						<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+						<div class="grid grid-cols-3 gap-2 sm:gap-3">
 							<button
 								v-for="option in themeOptions"
 								:key="option.value"
 								type="button"
 								:aria-pressed="colorMode.preference === option.value"
-								class="flex cursor-pointer flex-col items-start gap-1 rounded-xl border-2 p-3.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+								class="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 p-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:items-start sm:p-3.5 sm:text-left"
 								:class="
 									colorMode.preference === option.value
 										? 'border-outline bg-primary text-white shadow-[2px_2px_0px_0px_var(--color-shadow)]'
@@ -368,21 +381,22 @@
 								"
 								@click="colorMode.preference = option.value"
 							>
-								<div class="flex w-full items-center justify-between">
+								<div class="flex w-full items-center justify-center sm:justify-between">
 									<Icon :icon="option.icon" :width="20" :height="20" aria-hidden="true" />
 									<Icon
 										v-if="colorMode.preference === option.value"
 										icon="ion:checkmark-circle"
+										class="hidden sm:block"
 										:width="18"
 										:height="18"
 										aria-hidden="true"
 									/>
 								</div>
-								<span class="mt-1 font-display text-sm font-bold">
+								<span class="mt-0.5 font-display text-xs font-bold sm:mt-1 sm:text-sm">
 									{{ option.label }}
 								</span>
 								<span
-									class="text-caption"
+									class="text-caption hidden sm:block"
 									:class="
 										colorMode.preference === option.value
 											? 'text-white/90'
@@ -396,14 +410,17 @@
 					</section>
 
 					<!-- Language (Future i18n Task: CUCSUR-WEB-050) -->
-					<section class="rounded-2xl bg-surface-container p-5 shadow-sm">
-						<div class="mb-4 space-y-0.5">
-							<h4 class="font-display text-base font-bold text-on-surface">
-								Idioma
-							</h4>
-							<p class="text-caption text-on-surface-variant">
-								El soporte bilingüe español e inglés estará disponible próximamente.
-							</p>
+					<section class="rounded-2xl bg-surface-container p-4 shadow-sm sm:p-5">
+						<div class="mb-4 flex items-start gap-2.5">
+							<span class="mt-0.5 h-5 w-1.5 shrink-0 rounded-full bg-brutalist-yellow md:hidden" aria-hidden="true" />
+							<div class="space-y-0.5">
+								<h4 class="font-display text-base font-bold text-on-surface">
+									Idioma
+								</h4>
+								<p class="text-caption text-on-surface-variant">
+									El soporte bilingüe español e inglés estará disponible próximamente.
+								</p>
+							</div>
 						</div>
 
 						<div class="flex flex-wrap items-center gap-3">
@@ -433,29 +450,32 @@
 
 				<!-- TAB 2: NOTIFICATIONS -->
 				<div
-					v-else-if="activeTab === 'notifications'"
-					id="settings-panel-notifications"
-					role="tabpanel"
-					aria-labelledby="settings-tab-notifications"
+					v-if="!isDesktop || activeTab === 'notifications'"
+					:id="isDesktop ? 'settings-panel-notifications' : undefined"
+					:role="isDesktop ? 'tabpanel' : undefined"
+					:aria-labelledby="isDesktop ? 'settings-tab-notifications' : undefined"
 					class="space-y-5"
 				>
 					<PushNotificationToggle embedded />
 
-					<section class="rounded-2xl bg-surface-container p-5 shadow-sm">
+					<section class="rounded-2xl bg-surface-container p-4 shadow-sm sm:p-5">
 						<div
 							class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
 						>
-							<div class="space-y-1">
-								<h4 class="font-display text-base font-bold text-on-surface">
-									Bandeja de notificaciones
-								</h4>
-								<p class="text-label text-on-surface-variant">
-									Consulta el historial completo de avisos y marca tus mensajes como leídos.
-								</p>
+							<div class="flex items-start gap-2.5">
+								<span class="mt-0.5 h-5 w-1.5 shrink-0 rounded-full bg-brutalist-purple md:hidden" aria-hidden="true" />
+								<div class="space-y-1">
+									<h4 class="font-display text-base font-bold text-on-surface">
+										Bandeja de notificaciones
+									</h4>
+									<p class="text-label text-on-surface-variant">
+										Consulta el historial completo de avisos y marca tus mensajes como leídos.
+									</p>
+								</div>
 							</div>
 							<button
 								type="button"
-								class="btn btn--nothing btn--compact mr-1 shrink-0"
+								class="btn btn--nothing btn--compact w-full justify-center shrink-0 sm:mr-1 sm:w-auto"
 								@click="goToRoute(props.notificationsHref)"
 							>
 								<Icon icon="ion:mail-unread-outline" :width="16" :height="16" aria-hidden="true" />
@@ -473,22 +493,25 @@
 
 				<!-- TAB 3: SESSION & SECURITY -->
 				<div
-					v-else
-					id="settings-panel-session"
-					role="tabpanel"
-					aria-labelledby="settings-tab-session"
+					v-if="!isDesktop || activeTab === 'session'"
+					:id="isDesktop ? 'settings-panel-session' : undefined"
+					:role="isDesktop ? 'tabpanel' : undefined"
+					:aria-labelledby="isDesktop ? 'settings-tab-session' : undefined"
 					class="space-y-5"
 				>
 					<!-- Active Sessions -->
-					<section class="rounded-2xl bg-surface-container p-5 shadow-sm">
+					<section class="rounded-2xl bg-surface-container p-4 shadow-sm sm:p-5">
 						<div class="mb-4 flex items-start justify-between gap-3">
-							<div class="space-y-0.5">
-								<h4 class="font-display text-base font-bold text-on-surface">
-									Sesiones activas
-								</h4>
-								<p class="text-caption text-on-surface-variant">
-									Dispositivos con acceso vigente a tu cuenta.
-								</p>
+							<div class="flex items-start gap-2.5">
+								<span class="mt-0.5 h-5 w-1.5 shrink-0 rounded-full bg-primary md:hidden" aria-hidden="true" />
+								<div class="space-y-0.5">
+									<h4 class="font-display text-base font-bold text-on-surface">
+										Sesiones activas
+									</h4>
+									<p class="text-caption text-on-surface-variant">
+										Dispositivos con acceso vigente a tu cuenta.
+									</p>
+								</div>
 							</div>
 
 							<button
@@ -597,20 +620,23 @@
 					</section>
 
 					<!-- Sign out controls -->
-					<section class="rounded-2xl bg-surface-container p-5 shadow-sm">
-						<div class="mb-4 space-y-0.5">
-							<h4 class="font-display text-base font-bold text-on-surface">
-								Cerrar sesión
-							</h4>
-							<p class="text-caption text-on-surface-variant">
-								Termina tu sesión actual o desconecta todos tus dispositivos a la vez.
-							</p>
+					<section class="rounded-2xl bg-surface-container p-4 shadow-sm sm:p-5">
+						<div class="mb-4 flex items-start gap-2.5">
+							<span class="mt-0.5 h-5 w-1.5 shrink-0 rounded-full bg-danger md:hidden" aria-hidden="true" />
+							<div class="space-y-0.5">
+								<h4 class="font-display text-base font-bold text-on-surface">
+									Cerrar sesión
+								</h4>
+								<p class="text-caption text-on-surface-variant">
+									Termina tu sesión actual o desconecta todos tus dispositivos a la vez.
+								</p>
+							</div>
 						</div>
 
 						<div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
 							<button
 								type="button"
-								class="btn btn--compact"
+								class="btn btn--compact w-full justify-center sm:w-auto"
 								:class="
 									confirmingLogout
 										? 'bg-brutalist-green text-zinc-950'
@@ -631,7 +657,7 @@
 
 							<button
 								type="button"
-								class="btn btn--compact"
+								class="btn btn--compact w-full justify-center sm:w-auto"
 								:class="
 									confirmingLogoutAll
 										? 'bg-brutalist-green text-zinc-950'

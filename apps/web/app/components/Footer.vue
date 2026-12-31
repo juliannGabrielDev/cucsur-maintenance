@@ -41,9 +41,11 @@
 								aria-disabled="true"
 								title="Próximamente"
 							>
-								<Icon icon="ion:document-text-outline" />
-								<span>Documentación</span>
-								<span class="footer__soon">Próximamente</span>
+								<Icon icon="ion:document-text-outline" class="footer__link-icon" />
+								<span class="footer__link-content">
+									<span>Documentación</span>
+									<span class="footer__soon">Próximamente</span>
+								</span>
 							</span>
 						</li>
 						<li>
@@ -52,9 +54,11 @@
 								aria-disabled="true"
 								title="Próximamente"
 							>
-								<Icon icon="ion:code-slash-outline" />
-								<span>Código Fuente</span>
-								<span class="footer__soon">Próximamente</span>
+								<Icon icon="ion:code-slash-outline" class="footer__link-icon" />
+								<span class="footer__link-content">
+									<span>Código Fuente</span>
+									<span class="footer__soon">Próximamente</span>
+								</span>
 							</span>
 						</li>
 					</ul>
@@ -69,9 +73,11 @@
 								aria-disabled="true"
 								title="Próximamente"
 							>
-								<Icon icon="ion:globe-outline" />
-								<span>Aplicación Web</span>
-								<span class="footer__soon">Próximamente</span>
+								<Icon icon="ion:globe-outline" class="footer__link-icon" />
+								<span class="footer__link-content">
+									<span>Aplicación Web</span>
+									<span class="footer__soon">Próximamente</span>
+								</span>
 							</span>
 						</li>
 						<li>
@@ -80,9 +86,11 @@
 								aria-disabled="true"
 								title="Próximamente"
 							>
-								<Icon icon="ion:logo-android" />
-								<span>Android</span>
-								<span class="footer__soon">Próximamente</span>
+								<Icon icon="ion:logo-android" class="footer__link-icon" />
+								<span class="footer__link-content">
+									<span>Android</span>
+									<span class="footer__soon">Próximamente</span>
+								</span>
 							</span>
 						</li>
 						<li>
@@ -91,9 +99,11 @@
 								aria-disabled="true"
 								title="Próximamente"
 							>
-								<Icon icon="ion:logo-apple" />
-								<span>iOS</span>
-								<span class="footer__soon">Próximamente</span>
+								<Icon icon="ion:logo-apple" class="footer__link-icon" />
+								<span class="footer__link-content">
+									<span>iOS</span>
+									<span class="footer__soon">Próximamente</span>
+								</span>
 							</span>
 						</li>
 					</ul>
@@ -104,7 +114,7 @@
 					<ul class="footer__column-list">
 						<li>
 							<a href="tel:+523173825010" class="footer__link">
-								<Icon icon="ion:call-outline" />
+								<Icon icon="ion:call-outline" class="footer__link-icon" />
 								<span>Teléfono</span>
 							</a>
 						</li>
@@ -113,7 +123,7 @@
 								href="mailto:soporte.mantenimiento@cucsur.udg.mx"
 								class="footer__link"
 							>
-								<Icon icon="ion:mail-outline" />
+								<Icon icon="ion:mail-outline" class="footer__link-icon" />
 								<span>Correo electrónico</span>
 							</a>
 						</li>
@@ -124,7 +134,7 @@
 								rel="noopener noreferrer"
 								class="footer__link"
 							>
-								<Icon icon="ion:map-outline" />
+								<Icon icon="ion:map-outline" class="footer__link-icon" />
 								<span>Dirección</span>
 							</a>
 						</li>
@@ -140,9 +150,11 @@
 								aria-disabled="true"
 								title="Próximamente"
 							>
-								<Icon icon="ion:book-outline" />
-								<span>Guía del Usuario</span>
-								<span class="footer__soon">Próximamente</span>
+								<Icon icon="ion:book-outline" class="footer__link-icon" />
+								<span class="footer__link-content">
+									<span>Guía del Usuario</span>
+									<span class="footer__soon">Próximamente</span>
+								</span>
 							</span>
 						</li>
 					</ul>
@@ -182,22 +194,31 @@
 		@apply mt-10 mb-12;
 	}
 	.footer__nav-grid {
-		@apply grid grid-cols-2 gap-8 sm:grid-cols-4;
+		@apply grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4 md:gap-8;
 	}
 	.footer__column-title {
 		@apply mb-4 font-display text-sm font-bold tracking-wider text-on-surface uppercase;
 	}
 	.footer__column-list {
-		@apply flex flex-col gap-2;
+		@apply flex flex-col gap-2.5;
 	}
 	.footer__link {
-		@apply flex items-center gap-2 text-sm font-medium text-on-surface-variant decoration-2 underline-offset-2 transition-colors duration-150 hover:text-on-surface hover:underline;
+		@apply flex min-w-0 items-center gap-2 text-sm font-medium text-on-surface-variant decoration-2 underline-offset-2 transition-colors duration-150 hover:text-on-surface hover:underline;
+	}
+	.footer__link-icon {
+		@apply shrink-0;
+	}
+	.footer__link-content {
+		@apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 leading-tight;
 	}
 	.footer__link--disabled {
-		@apply cursor-not-allowed opacity-60 hover:text-on-surface-variant hover:no-underline;
+		@apply cursor-not-allowed items-start opacity-60 hover:text-on-surface-variant hover:no-underline;
+	}
+	.footer__link--disabled .footer__link-icon {
+		@apply mt-0.5;
 	}
 	.footer__soon {
-		@apply rounded-md border border-outline/20 bg-surface-container-high px-1.5 py-0.5 text-[10px] font-bold uppercase;
+		@apply inline-flex shrink-0 items-center rounded-md border border-outline/20 bg-surface-container-high px-1.5 py-0.5 text-[10px] leading-none font-bold tracking-wide whitespace-nowrap uppercase;
 	}
 	.footer__bottom {
 		@apply mt-8 flex items-center justify-between border-t-2 border-on-surface/10 pt-6;

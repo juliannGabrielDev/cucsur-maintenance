@@ -223,7 +223,7 @@
 						v-if="unreadCount > 0"
 						aria-hidden="true"
 						data-testid="unread-notifications-badge"
-						class="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full border-2 border-outline bg-danger px-1 text-[10px] leading-4 font-extrabold text-zinc-950"
+						class="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full border-2 border-outline bg-inverse-surface-container-high px-1 text-[10px] leading-4 font-extrabold text-inverse-on-surface"
 					>
 						{{ unreadBadgeLabel }}
 					</span>

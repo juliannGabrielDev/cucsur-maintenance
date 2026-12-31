@@ -92,7 +92,11 @@
 				: 'brutalist-section border-b-brutalist-purple'
 		"
 	>
-		<div v-if="props.embedded" class="mb-4">
+		<div v-if="props.embedded" class="mb-4 flex items-center gap-2.5">
+			<span
+				class="h-5 w-1.5 shrink-0 rounded-full bg-brutalist-purple md:hidden"
+				aria-hidden="true"
+			/>
 			<h4 class="font-display text-base font-bold text-on-surface">
 				Notificaciones Push
 			</h4>

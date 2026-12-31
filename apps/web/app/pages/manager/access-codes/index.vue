@@ -230,7 +230,7 @@
 			<div class="w-full md:w-auto">
 				<h1 class="text-h1--super text-center leading-none md:text-left">Claves</h1>
 				<p
-					class="text-label mt-2 text-center font-bold text-on-surface-variant md:text-left"
+					class="text-label mt-1 text-center font-bold text-on-surface-variant md:text-left"
 				>
 					Gestiona las claves de registro de nuevos
 					<span class="italic">Jefes de Área</span> y

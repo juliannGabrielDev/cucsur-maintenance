@@ -205,11 +205,13 @@
 				<div class="box mx-auto w-fit bg-brutalist-purple text-white">
 					<Icon icon="ion:key" width="42" height="42" />
 				</div>
-				<h1>Claves de Registro</h1>
-				<p class="text-label text-center font-bold text-on-surface-variant">
-					Genera claves de registro para los <span class="italic">Jefes de Área</span> y
-					<span class="italic">Personal de Mantenimiento</span>.
-				</p>
+				<div class="space-y-0.5">
+					<h1>Claves de Registro</h1>
+					<p class="text-label text-center font-bold text-on-surface-variant">
+						Genera claves de registro para los <span class="italic">Jefes de Área</span> y
+						<span class="italic">Personal de Mantenimiento</span>.
+					</p>
+				</div>
 			</header>
 			<Transition name="form-switch" mode="out-in">
 				<form

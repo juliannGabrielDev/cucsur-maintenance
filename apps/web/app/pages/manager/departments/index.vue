@@ -130,7 +130,7 @@
 					class="pointer-events-none mx-auto w-52 select-none md:m-0 dark:invert"
 				/>
 				<p
-					class="text-label mt-2 text-center font-bold text-on-surface-variant md:text-left"
+					class="text-label mt-1 text-center font-bold text-on-surface-variant md:text-left"
 				>
 					Administra los lugares del CUCSur.
 				</p>
