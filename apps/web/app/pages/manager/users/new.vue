@@ -146,10 +146,12 @@
 			<div class="box mx-auto w-fit bg-brutalist-purple text-white">
 				<Icon icon="ion:person-add" width="42" height="42" />
 			</div>
-			<h1>Crear Usuario</h1>
-			<p class="text-label text-center font-bold text-on-surface-variant">
-				Agrega un nuevo usuario del CUCSur.
-			</p>
+			<div class="space-y-0.5">
+				<h1>Crear Usuario</h1>
+				<p class="text-label text-center font-bold text-on-surface-variant">
+					Agrega un nuevo usuario del CUCSur.
+				</p>
+			</div>
 		</header>
 
 		<form @submit.prevent="handleCreate" class="space-y-4">

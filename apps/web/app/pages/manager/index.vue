@@ -448,10 +448,10 @@
 	}
 
 	.page__header {
-		@apply flex flex-col items-center gap-2 text-center;
+		@apply flex flex-col items-center gap-0.5 text-center;
 	}
 	.page__title {
-		@apply mt-2 text-center text-4xl sm:text-6xl sm:font-black;
+		@apply mt-1.5 text-center text-4xl leading-[1.08] sm:text-6xl sm:font-black;
 	}
 	.page__subtitle {
 		@apply text-on-surface-variant;

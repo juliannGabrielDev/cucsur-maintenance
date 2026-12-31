@@ -1068,10 +1068,10 @@
 		@apply flex flex-col gap-8;
 	}
 	.page__header {
-		@apply flex flex-col gap-1;
+		@apply flex flex-col gap-0.5;
 	}
 	.page__title {
-		@apply text-center text-4xl sm:text-7xl sm:font-black;
+		@apply text-center text-4xl leading-[1.08] sm:text-7xl sm:font-black;
 	}
 	.page__subtitle {
 		@apply text-center text-on-surface-variant;

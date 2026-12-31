@@ -138,10 +138,12 @@
 			<div class="box mx-auto w-fit bg-brutalist-purple text-white">
 				<Icon icon="ion:business" width="42" height="42" />
 			</div>
-			<h1>Crear Área</h1>
-			<p class="text-label text-center font-bold text-on-surface-variant">
-				Agrega una nueva área del CUCSur.
-			</p>
+			<div class="space-y-0.5">
+				<h1>Crear Área</h1>
+				<p class="text-label text-center font-bold text-on-surface-variant">
+					Agrega una nueva área del CUCSur.
+				</p>
+			</div>
 		</header>
 
 		<form @submit.prevent="handleCreate" class="space-y-4">
