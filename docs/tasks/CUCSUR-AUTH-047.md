@@ -68,3 +68,9 @@ At `63adb3d` (`main`):
 ## Follow-up tasks
 
 - **`CUCSUR-MOB-046`** (biometric unlock) builds directly on top of the rotated `refreshToken` stored in `expo-secure-store`.
+
+## Active session limits decision
+
+- **Decision (confirmed with maintainer):** Cap concurrent active session families at **5 per user** (`DEFAULT_MAX_ACTIVE_SESSIONS = 5`, configurable via `MAX_ACTIVE_SESSIONS`).
+- **Eviction policy:** Automatic **FIFO** inside the login transaction — revokes the oldest (least recently refreshed/created) active session family/families before allowing the new login.
+- **Notification:** **Silent** (server log only; no email or in-app notification).

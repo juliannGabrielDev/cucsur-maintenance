@@ -30,6 +30,7 @@ const DEFAULT_PASSWORD_RESET_TTL_MINUTES = 60;
 const DEFAULT_PASSWORD_RESET_COOLDOWN_SECONDS = 60;
 const DEFAULT_ACCESS_TOKEN_TTL = '15m';
 const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 30;
+const DEFAULT_MAX_ACTIVE_SESSIONS = 5;
 const FORGOT_PASSWORD_GENERIC_MESSAGE =
 	'Si el correo está registrado y activo, recibirás un enlace para restablecer tu contraseña.';
 
@@ -66,6 +67,15 @@ function getRefreshTokenExpiry(now = new Date()): Date {
 			? rawDays
 			: DEFAULT_REFRESH_TOKEN_TTL_DAYS;
 	return new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+function getMaxActiveSessions(): number {
+	const raw = Number(
+		process.env.MAX_ACTIVE_SESSIONS || DEFAULT_MAX_ACTIVE_SESSIONS,
+	);
+	return Number.isFinite(raw) && raw > 0
+		? Math.floor(raw)
+		: DEFAULT_MAX_ACTIVE_SESSIONS;
 }
 
 function getVerificationExpiry(now = new Date()): Date {
@@ -193,16 +203,61 @@ export class AuthService {
 		const familyId = randomUUID();
 		const expiresAt = getRefreshTokenExpiry();
 		const deviceLabel = dto.deviceLabel?.trim() || null;
+		const maxActiveSessions = getMaxActiveSessions();
 
-		await this.prisma.refreshToken.create({
-			data: {
-				userId: user.id,
-				tokenHash,
-				familyId,
-				deviceLabel,
-				expiresAt,
-			},
+		const evictedFamilyIds = await this.prisma.$transaction(async (tx) => {
+			const txNow = new Date();
+			const activeRows = await tx.refreshToken.findMany({
+				where: {
+					userId: user.id,
+					revokedAt: null,
+					expiresAt: { gt: txNow },
+				},
+				select: { familyId: true, createdAt: true },
+				orderBy: { createdAt: 'desc' },
+			});
+
+			const seenFamilies = new Set<string>();
+			const evicted: string[] = [];
+			const keepCount = Math.max(0, maxActiveSessions - 1);
+
+			for (const row of activeRows) {
+				if (seenFamilies.has(row.familyId)) continue;
+				seenFamilies.add(row.familyId);
+				if (seenFamilies.size > keepCount) {
+					evicted.push(row.familyId);
+				}
+			}
+
+			if (evicted.length > 0) {
+				await tx.refreshToken.updateMany({
+					where: {
+						userId: user.id,
+						familyId: { in: evicted },
+						revokedAt: null,
+					},
+					data: { revokedAt: txNow },
+				});
+			}
+
+			await tx.refreshToken.create({
+				data: {
+					userId: user.id,
+					tokenHash,
+					familyId,
+					deviceLabel,
+					expiresAt,
+				},
+			});
+
+			return evicted;
 		});
+
+		if (evictedFamilyIds.length > 0) {
+			this.logger.log(
+				`Evicted ${evictedFamilyIds.length} oldest active session(s) for user ${user.id} (limit=${maxActiveSessions}): ${evictedFamilyIds.join(', ')}`,
+			);
+		}
 
 		return {
 			token,
