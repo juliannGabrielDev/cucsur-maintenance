@@ -93,6 +93,13 @@ function startDatabase() {
     process.exit(res.status ?? 1);
   }
 
+  console.log('\n[start:dev] Generando cliente de Prisma...');
+  const gen = run('pnpm', ['--filter', 'reportes-backend', 'exec', 'prisma', 'generate']);
+  if (gen.status !== 0) {
+    console.error('\n[start:dev] No se pudo generar el cliente de Prisma.');
+    process.exit(gen.status ?? 1);
+  }
+
   console.log('\n[start:dev] Aplicando migraciones de Prisma...');
   const mig = run('pnpm', ['--filter', 'reportes-backend', 'exec', 'prisma', 'migrate', 'deploy']);
   if (mig.status !== 0) {
