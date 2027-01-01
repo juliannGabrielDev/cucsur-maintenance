@@ -9,6 +9,7 @@ export type ApiUser = {
 	role: Role;
 	isActive: boolean;
 	avatar?: JsonValue | null;
+	avatarPhotoUrl?: string | null;
 	specialties: TechnicianSpecialty[];
 	department: {
 		id: string;

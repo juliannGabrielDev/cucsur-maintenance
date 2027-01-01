@@ -23,6 +23,7 @@ import { getMatchingCategories } from '@/common/constants/domain.constants';
 import { ReportFiltersDto } from './dto/report-filters.dto';
 import { ReportStatsFiltersDto } from './dto/report-stats-filters.dto';
 import { ActiveUser } from '@/interface/active-user.interface';
+import { withAvatarPhotoUrl } from '@/modules/users/avatar-photo-limits';
 import { CreateWorkLogDto } from './dto/create-work-log.dto';
 import { AssignReportDto } from './dto/assign-report.dto';
 import { StatusCommentDto } from './dto/status-comment.dto';
@@ -807,6 +808,7 @@ export class ReportsService {
 						email: true,
 						role: true,
 						avatar: true,
+						avatarPhoto: { select: { version: true } },
 					},
 				},
 				department: {
@@ -818,6 +820,7 @@ export class ReportsService {
 						name: true,
 						email: true,
 						avatar: true,
+						avatarPhoto: { select: { version: true } },
 					},
 				},
 				statusHistory: {
@@ -829,6 +832,7 @@ export class ReportsService {
 								email: true,
 								role: true,
 								avatar: true,
+								avatarPhoto: { select: { version: true } },
 							},
 						},
 					},
@@ -847,6 +851,9 @@ export class ReportsService {
 											id: true,
 											name: true,
 											avatar: true,
+											avatarPhoto: {
+												select: { version: true },
+											},
 										},
 									},
 								},
@@ -865,6 +872,34 @@ export class ReportsService {
 		const { evidence, ...detail } = report;
 		return {
 			...detail,
+			createdBy: detail.createdBy
+				? withAvatarPhotoUrl(detail.createdBy)
+				: detail.createdBy,
+			assignedTo: detail.assignedTo
+				? withAvatarPhotoUrl(detail.assignedTo)
+				: detail.assignedTo,
+			statusHistory: detail.statusHistory.map((entry) => ({
+				...entry,
+				changedBy: entry.changedBy
+					? withAvatarPhotoUrl(entry.changedBy)
+					: entry.changedBy,
+			})),
+			workLogs: detail.workLogs?.map((entry) => {
+				const withTech = entry as typeof entry & {
+					technician?: {
+						id: string;
+						name: string;
+						avatar: Prisma.JsonValue | null;
+						avatarPhoto?: { version: string } | null;
+					} | null;
+				};
+				return {
+					...withTech,
+					technician: withTech.technician
+						? withAvatarPhotoUrl(withTech.technician)
+						: withTech.technician,
+				};
+			}),
 			evidenceUrls: evidence.map(
 				({ id: evidenceId }) => `/upload/evidence/${id}/${evidenceId}`,
 			),

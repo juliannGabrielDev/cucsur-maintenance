@@ -9,6 +9,7 @@ import {
 	ForbiddenException,
 	NotFoundException,
 } from '@nestjs/common';
+import sharp from 'sharp';
 
 describe('UsersService - changeRole', () => {
 	let service: UsersService;
@@ -35,6 +36,11 @@ describe('UsersService - changeRole', () => {
 			},
 			refreshToken: {
 				updateMany: jest.fn(),
+			},
+			userAvatarPhoto: {
+				upsert: jest.fn(),
+				deleteMany: jest.fn(),
+				findUnique: jest.fn(),
 			},
 			department: {
 				findUnique: jest.fn(),
@@ -371,6 +377,7 @@ describe('UsersService - changeRole', () => {
 						name: true,
 						email: true,
 						avatar: true,
+						avatarPhoto: { select: { version: true } },
 						specialties: true,
 						isActive: true,
 					},
@@ -626,6 +633,140 @@ describe('UsersService - changeRole', () => {
 						tokenVersion: { increment: 1 },
 					},
 				}),
+			);
+		});
+	});
+
+	describe('avatar photo upload (CUCSUR-AUTH-051)', () => {
+		const createPngBuffer = (width = 800, height = 600) =>
+			sharp({
+				create: {
+					width,
+					height,
+					channels: 4,
+					background: { r: 30, g: 120, b: 200, alpha: 1 },
+				},
+			})
+				.png()
+				.toBuffer();
+
+		it('normalizes valid image uploads to 512x512 WebP and returns versioned avatarPhotoUrl', async () => {
+			const input = await createPngBuffer(900, 600);
+			prisma.user.findUnique
+				.mockResolvedValueOnce({ id: 'u1' })
+				.mockImplementationOnce(async () => ({
+					id: 'u1',
+					name: 'Demo',
+					email: 'demo@cucsur.udg.mx',
+					pendingEmail: null,
+					role: Role.MEMBER,
+					isActive: true,
+					avatar: null,
+					avatarPhoto: {
+						version:
+							prisma.userAvatarPhoto.upsert.mock.calls[0][0]
+								.create.version,
+					},
+					departmentId: null,
+					specialties: [],
+					department: null,
+					headedDepartments: [],
+					createdAt: new Date(),
+				}));
+			prisma.userAvatarPhoto.upsert.mockResolvedValue({});
+
+			const result = await service.uploadAvatarPhoto('u1', {
+				buffer: input,
+			} as Express.Multer.File);
+
+			expect(prisma.userAvatarPhoto.upsert).toHaveBeenCalledTimes(1);
+			const savedBytes =
+				prisma.userAvatarPhoto.upsert.mock.calls[0][0].create.bytes;
+			const meta = await sharp(Buffer.from(savedBytes)).metadata();
+			expect(meta.format).toBe('webp');
+			expect(meta.width).toBe(512);
+			expect(meta.height).toBe(512);
+			const savedVersion =
+				prisma.userAvatarPhoto.upsert.mock.calls[0][0].create.version;
+			expect(result.avatarPhotoUrl).toBe(
+				`/users/u1/avatar-photo?v=${savedVersion}`,
+			);
+			expect('avatarPhoto' in result).toBe(false);
+		});
+
+		it('rejects missing or empty files', async () => {
+			prisma.user.findUnique.mockResolvedValue({ id: 'u1' });
+			await expect(
+				service.uploadAvatarPhoto('u1', undefined),
+			).rejects.toThrow(BadRequestException);
+			await expect(
+				service.uploadAvatarPhoto('u1', {
+					buffer: Buffer.alloc(0),
+				} as Express.Multer.File),
+			).rejects.toThrow(BadRequestException);
+		});
+
+		it('rejects SVG payloads', async () => {
+			prisma.user.findUnique.mockResolvedValue({ id: 'u1' });
+			const svg = Buffer.from(
+				'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+			);
+			await expect(
+				service.uploadAvatarPhoto('u1', {
+					buffer: svg,
+				} as Express.Multer.File),
+			).rejects.toThrow(BadRequestException);
+			expect(prisma.userAvatarPhoto.upsert).not.toHaveBeenCalled();
+		});
+
+		it('rejects GIF payloads', async () => {
+			prisma.user.findUnique.mockResolvedValue({ id: 'u1' });
+			const gif = await sharp({
+				create: {
+					width: 10,
+					height: 10,
+					channels: 4,
+					background: { r: 255, g: 0, b: 0, alpha: 1 },
+				},
+			})
+				.gif()
+				.toBuffer();
+			await expect(
+				service.uploadAvatarPhoto('u1', {
+					buffer: gif,
+				} as Express.Multer.File),
+			).rejects.toThrow(BadRequestException);
+			expect(prisma.userAvatarPhoto.upsert).not.toHaveBeenCalled();
+		});
+
+		it('deletes avatar photo idempotently and returns null URL', async () => {
+			prisma.user.findUnique.mockResolvedValue({ id: 'u1' });
+			prisma.userAvatarPhoto.deleteMany.mockResolvedValue({ count: 0 });
+			const res = await service.deleteAvatarPhoto('u1');
+			expect(res).toEqual({ avatarPhotoUrl: null });
+			expect(prisma.userAvatarPhoto.deleteMany).toHaveBeenCalledWith({
+				where: { userId: 'u1' },
+			});
+		});
+
+		it('sets cache headers based on matching version and throws 404 when absent', async () => {
+			prisma.userAvatarPhoto.findUnique.mockResolvedValueOnce({
+				bytes: Uint8Array.from([1, 2, 3]),
+				version: 'ver-1',
+			});
+			const hit = await service.getAvatarPhoto('u1', 'ver-1');
+			expect(hit.cacheControl).toBe('private, max-age=86400');
+
+			prisma.userAvatarPhoto.findUnique.mockResolvedValueOnce({
+				bytes: Uint8Array.from([1, 2, 3]),
+				version: 'ver-2',
+			});
+			const stale = await service.getAvatarPhoto('u1', 'ver-1');
+			expect(stale.cacheControl).toBe('private, no-store');
+
+			prisma.userAvatarPhoto.findUnique.mockResolvedValueOnce(null);
+			await expect(service.getAvatarPhoto('u1')).rejects.toThrow(
+				NotFoundException,
 			);
 		});
 	});

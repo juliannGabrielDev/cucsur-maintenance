@@ -2401,4 +2401,130 @@ test('campus pilot', async (t) => {
 				.expect(201);
 		},
 	);
+
+	await t.test(
+		'CUCSUR-AUTH-051: uploads, serves with cache headers, rejects invalid, and deletes avatar photos',
+		async () => {
+			const sharp = require('sharp');
+			const png = await sharp({
+				create: {
+					width: 800,
+					height: 600,
+					channels: 4,
+					background: { r: 20, g: 110, b: 190, alpha: 1 },
+				},
+			})
+				.png()
+				.toBuffer();
+
+			const me = await api
+				.get('/api/users/me')
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			const userId = me.body.id;
+
+			// Unauthenticated access denied
+			await api
+				.put('/api/users/me/avatar-photo')
+				.attach('file', png, {
+					filename: 'avatar.png',
+					contentType: 'image/png',
+				})
+				.expect(401);
+			await api
+				.get(`/api/users/${userId}/avatar-photo`)
+				.expect(401);
+			await api
+				.delete('/api/users/me/avatar-photo')
+				.expect(401);
+
+			// Invalid SVG rejected
+			await api
+				.put('/api/users/me/avatar-photo')
+				.auth(manager.token, { type: 'bearer' })
+				.attach(
+					'file',
+					Buffer.from(
+						'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+					),
+					{ filename: 'bad.svg', contentType: 'image/svg+xml' },
+				)
+				.expect(400);
+
+			// Upload valid PNG -> normalized 512x512 WebP with rotated version URL
+			const uploadRes = await api
+				.put('/api/users/me/avatar-photo')
+				.auth(manager.token, { type: 'bearer' })
+				.attach('file', png, {
+					filename: 'avatar.png',
+					contentType: 'image/png',
+				})
+				.expect(200);
+			assert.match(
+				uploadRes.body.avatarPhotoUrl,
+				new RegExp(`^/users/${userId}/avatar-photo\\?v=[a-f0-9-]+$`),
+			);
+			assert.equal(uploadRes.body.avatarPhoto, undefined);
+
+			// Matching version returns private, max-age=86400; stale version returns private, no-store
+			const hitRes = await api
+				.get(`/api${uploadRes.body.avatarPhotoUrl}`)
+				.auth(manager.token, { type: 'bearer' })
+				.buffer(true)
+				.parse((res, cb) => {
+					const chunks = [];
+					res.on('data', (chunk) => chunks.push(chunk));
+					res.on('end', () => cb(null, Buffer.concat(chunks)));
+				})
+				.expect(200);
+			assert.equal(hitRes.headers['content-type'], 'image/webp');
+			assert.equal(hitRes.headers['x-content-type-options'], 'nosniff');
+			assert.equal(hitRes.headers['cache-control'], 'private, max-age=86400');
+			const meta = await sharp(hitRes.body).metadata();
+			assert.equal(meta.format, 'webp');
+			assert.equal(meta.width, 512);
+			assert.equal(meta.height, 512);
+
+			const staleRes = await api
+				.get(`/api/users/${userId}/avatar-photo?v=stale`)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			assert.equal(staleRes.headers['cache-control'], 'private, no-store');
+
+			// List endpoints expose avatarPhotoUrl without raw bytes
+			const listRes = await api
+				.get(`/api/users/list?search=${encodeURIComponent(me.body.email)}`)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			const listed = listRes.body.data.find((u) => u.id === userId);
+			assert.ok(listed);
+			assert.equal(listed.avatarPhotoUrl, uploadRes.body.avatarPhotoUrl);
+			assert.equal(listed.avatarPhoto, undefined);
+
+			// Replacing photo rotates version
+			const replaceRes = await api
+				.put('/api/users/me/avatar-photo')
+				.auth(manager.token, { type: 'bearer' })
+				.attach('file', png, {
+					filename: 'avatar2.png',
+					contentType: 'image/png',
+				})
+				.expect(200);
+			assert.notEqual(
+				replaceRes.body.avatarPhotoUrl,
+				uploadRes.body.avatarPhotoUrl,
+			);
+
+			// Delete removes photo and falls back to Humation avatar
+			const delRes = await api
+				.delete('/api/users/me/avatar-photo')
+				.auth(manager.token, { type: 'bearer' })
+				.expect(200);
+			assert.deepEqual(delRes.body, { avatarPhotoUrl: null });
+			await api
+				.get(`/api/users/${userId}/avatar-photo`)
+				.auth(manager.token, { type: 'bearer' })
+				.expect(404);
+		},
+	);
 });
