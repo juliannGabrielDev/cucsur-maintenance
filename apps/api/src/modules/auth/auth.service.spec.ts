@@ -575,8 +575,9 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 				update: jest.fn(),
 			},
 			refreshToken: {
+				findMany: jest.fn().mockResolvedValue([]),
 				create: jest.fn(),
-				updateMany: jest.fn(),
+				updateMany: jest.fn().mockResolvedValue({ count: 0 }),
 			},
 		};
 
@@ -609,12 +610,13 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 	beforeEach(() => {
 		delete process.env.ACCESS_TOKEN_TTL;
 		delete process.env.REFRESH_TOKEN_TTL_DAYS;
+		delete process.env.MAX_ACTIVE_SESSIONS;
 		jest.clearAllMocks();
 	});
 
 	it('issues a 15m access token and stores a 30d SHA-256 hashed refresh token on login', async () => {
 		const jwtMock = mockSignJwt();
-		const { service, prisma } = createHarness();
+		const { service, prisma, tx } = createHarness();
 		const hashedPassword = await bcrypt.hash('secret123', 10);
 		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
 			id: 'u1',
@@ -628,7 +630,7 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 			department: { id: 'd1', name: 'Dept 1' },
 			headedDepartments: [],
 		});
-		(prisma.refreshToken.create as jest.Mock).mockResolvedValue({
+		tx.refreshToken.create.mockResolvedValue({
 			id: 'rt-1',
 		});
 
@@ -644,8 +646,7 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 		expect(typeof result.refreshToken).toBe('string');
 		expect(result.refreshToken.length).toBeGreaterThanOrEqual(40);
 
-		const createArgs = (prisma.refreshToken.create as jest.Mock).mock
-			.calls[0][0] as {
+		const createArgs = tx.refreshToken.create.mock.calls[0][0] as {
 			data: {
 				userId: string;
 				tokenHash: string;
@@ -1016,5 +1017,127 @@ describe('AuthService (CUCSUR-AUTH-047 refresh token rotation)', () => {
 			},
 			data: { revokedAt: expect.any(Date) },
 		});
+	});
+
+	it('evicts the oldest active session family (FIFO) when exceeding the 5-session limit on login', async () => {
+		mockSignJwt();
+		const { service, prisma, tx } = createHarness();
+		const hashedPassword = await bcrypt.hash('secret123', 10);
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u1',
+			email: 'member@cucsur.udg.mx',
+			name: 'Member One',
+			role: Role.MEMBER,
+			isActive: true,
+			emailVerifiedAt: new Date(),
+			password: hashedPassword,
+			tokenVersion: 0,
+			department: null,
+			headedDepartments: [],
+		});
+
+		const base = Date.parse('2026-12-30T10:00:00.000Z');
+		tx.refreshToken.findMany.mockResolvedValueOnce([
+			{ familyId: 'fam-5', createdAt: new Date(base + 5000) },
+			{ familyId: 'fam-5', createdAt: new Date(base + 4500) }, // duplicate row same family
+			{ familyId: 'fam-4', createdAt: new Date(base + 4000) },
+			{ familyId: 'fam-3', createdAt: new Date(base + 3000) },
+			{ familyId: 'fam-2', createdAt: new Date(base + 2000) },
+			{ familyId: 'fam-1', createdAt: new Date(base + 1000) },
+		]);
+		tx.refreshToken.create.mockResolvedValueOnce({ id: 'rt-6' });
+
+		await service.login({
+			email: 'member@cucsur.udg.mx',
+			password: 'secret123',
+			deviceLabel: 'Device 6',
+		});
+
+		expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: {
+				userId: 'u1',
+				familyId: { in: ['fam-1'] },
+				revokedAt: null,
+			},
+			data: { revokedAt: expect.any(Date) },
+		});
+		expect(tx.refreshToken.create).toHaveBeenCalledTimes(1);
+	});
+
+	it('evicts multiple oldest families when pre-existing active sessions exceed MAX_ACTIVE_SESSIONS', async () => {
+		process.env.MAX_ACTIVE_SESSIONS = '3';
+		mockSignJwt();
+		const { service, prisma, tx } = createHarness();
+		const hashedPassword = await bcrypt.hash('secret123', 10);
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u1',
+			email: 'member@cucsur.udg.mx',
+			name: 'Member One',
+			role: Role.MEMBER,
+			isActive: true,
+			emailVerifiedAt: new Date(),
+			password: hashedPassword,
+			tokenVersion: 0,
+			department: null,
+			headedDepartments: [],
+		});
+
+		const base = Date.parse('2026-12-30T10:00:00.000Z');
+		tx.refreshToken.findMany.mockResolvedValueOnce([
+			{ familyId: 'fam-4', createdAt: new Date(base + 4000) },
+			{ familyId: 'fam-3', createdAt: new Date(base + 3000) },
+			{ familyId: 'fam-2', createdAt: new Date(base + 2000) },
+			{ familyId: 'fam-1', createdAt: new Date(base + 1000) },
+		]);
+		tx.refreshToken.create.mockResolvedValueOnce({ id: 'rt-5' });
+
+		await service.login({
+			email: 'member@cucsur.udg.mx',
+			password: 'secret123',
+		});
+
+		expect(tx.refreshToken.updateMany).toHaveBeenCalledWith({
+			where: {
+				userId: 'u1',
+				familyId: { in: ['fam-2', 'fam-1'] },
+				revokedAt: null,
+			},
+			data: { revokedAt: expect.any(Date) },
+		});
+	});
+
+	it('does not evict any session when active sessions are below the limit', async () => {
+		mockSignJwt();
+		const { service, prisma, tx } = createHarness();
+		const hashedPassword = await bcrypt.hash('secret123', 10);
+		(prisma.user.findUnique as jest.Mock).mockResolvedValue({
+			id: 'u1',
+			email: 'member@cucsur.udg.mx',
+			name: 'Member One',
+			role: Role.MEMBER,
+			isActive: true,
+			emailVerifiedAt: new Date(),
+			password: hashedPassword,
+			tokenVersion: 0,
+			department: null,
+			headedDepartments: [],
+		});
+
+		const base = Date.parse('2026-12-30T10:00:00.000Z');
+		tx.refreshToken.findMany.mockResolvedValueOnce([
+			{ familyId: 'fam-4', createdAt: new Date(base + 4000) },
+			{ familyId: 'fam-3', createdAt: new Date(base + 3000) },
+			{ familyId: 'fam-2', createdAt: new Date(base + 2000) },
+			{ familyId: 'fam-1', createdAt: new Date(base + 1000) },
+		]);
+		tx.refreshToken.create.mockResolvedValueOnce({ id: 'rt-5' });
+
+		await service.login({
+			email: 'member@cucsur.udg.mx',
+			password: 'secret123',
+		});
+
+		expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
+		expect(tx.refreshToken.create).toHaveBeenCalledTimes(1);
 	});
 });
