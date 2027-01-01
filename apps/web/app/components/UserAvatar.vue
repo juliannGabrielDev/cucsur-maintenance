@@ -1,9 +1,12 @@
 <script setup lang="ts">
 	import { computed } from 'vue';
 	import HumationAvatar from '~/components/avatar/HumationAvatar.vue';
+	import { useAvatarPhoto } from '~/composables/useAvatarPhoto';
 
 	const props = defineProps<{
 		avatar?: any;
+		photoUrl?: string | null;
+		alt?: string;
 		size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 	}>();
 
@@ -19,6 +22,8 @@
 		return sizePixels[props.size || 'md'];
 	});
 
+	const { src: photoSrc, hasError: photoError, markError } = useAvatarPhoto(() => props.photoUrl);
+
 	// ponytail: parse configuration object if it is a JSON string
 	const parsedConfig = computed(() => {
 		if (typeof props.avatar === 'string') {
@@ -31,5 +36,17 @@
 </script>
 
 <template>
-	<HumationAvatar :config="parsedConfig" :size="humationSize" />
+	<div
+		v-if="photoSrc && !photoError"
+		class="relative shrink-0 overflow-hidden rounded-full border-4 border-outline bg-surface-container-high shadow-[4px_4px_0px_0px_var(--color-shadow)]"
+		:style="{ width: `${humationSize}px`, height: `${humationSize}px` }"
+	>
+		<img
+			:src="photoSrc"
+			:alt="alt || 'Foto de perfil'"
+			class="size-full object-cover"
+			@error="markError"
+		/>
+	</div>
+	<HumationAvatar v-else :config="parsedConfig" :size="humationSize" />
 </template>

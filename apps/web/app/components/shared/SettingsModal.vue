@@ -321,7 +321,7 @@
 						>
 							<div class="flex min-w-0 items-center gap-4">
 								<div class="shrink-0 overflow-hidden rounded-full border-2 border-outline bg-surface-container-high">
-									<UserAvatar :avatar="authStore.user?.avatar" size="md" />
+									<UserAvatar :avatar="authStore.user?.avatar" :photo-url="authStore.user?.avatarPhotoUrl" size="md" />
 								</div>
 								<div class="min-w-0 space-y-1">
 									<p class="truncate font-display text-base font-bold leading-tight text-on-surface">

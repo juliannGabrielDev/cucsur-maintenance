@@ -3,6 +3,7 @@
 	import { toTypedSchema } from '@vee-validate/zod';
 	import { useForm } from 'vee-validate';
 	import AvatarEditorModal from '~/components/avatar/AvatarEditorModal.vue';
+	import { revokeAvatarPhotoUrl } from '~/composables/useAvatarPhoto';
 	import type { AvatarConfig } from '~/constants/avatarConfig';
 	import { myProfileSchema } from '~/schemas/users.zod';
 	import { useAuthStore } from '~/stores/auth';
@@ -63,6 +64,8 @@
 	const profileError = ref('');
 	const profileNotice = ref('');
 	const avatarError = ref('');
+	const isPhotoSaving = ref(false);
+	const photoError = ref('');
 
 	const { errors, handleSubmit, defineField, setValues } = useForm({
 		validationSchema: toTypedSchema(myProfileSchema),
@@ -111,6 +114,65 @@
 			console.error(err);
 			avatarError.value =
 				err?.data?.message || 'No se pudo actualizar tu avatar. Intenta nuevamente.';
+		}
+	};
+
+	const handleAvatarPhotoUpload = async (file: File) => {
+		if (isPhotoSaving.value) return;
+		photoError.value = '';
+		avatarError.value = '';
+		isPhotoSaving.value = true;
+		const previousUrl = authStore.user?.avatarPhotoUrl ?? null;
+		try {
+			const formData = new FormData();
+			formData.append('file', file);
+			const updatedUser = await $api<ApiUser>('/users/me/avatar-photo', {
+				method: 'PUT',
+				body: formData,
+			});
+
+			if (authStore.user) {
+				authStore.user.avatarPhotoUrl = updatedUser.avatarPhotoUrl ?? null;
+				const userCookie = useCookie<any>('authUser');
+				userCookie.value = authStore.user;
+			}
+			revokeAvatarPhotoUrl(previousUrl);
+			showToast('Tu foto de perfil fue actualizada.');
+			isAvatarModalOpen.value = false;
+		} catch (err: any) {
+			console.error(err);
+			photoError.value =
+				err?.data?.message || 'No se pudo subir tu foto de perfil. Intenta nuevamente.';
+		} finally {
+			isPhotoSaving.value = false;
+		}
+	};
+
+	const handleAvatarPhotoDelete = async () => {
+		if (isPhotoSaving.value) return;
+		photoError.value = '';
+		avatarError.value = '';
+		isPhotoSaving.value = true;
+		const previousUrl = authStore.user?.avatarPhotoUrl ?? null;
+		try {
+			await $api<{ avatarPhotoUrl: null }>('/users/me/avatar-photo', {
+				method: 'DELETE',
+			});
+
+			if (authStore.user) {
+				authStore.user.avatarPhotoUrl = null;
+				const userCookie = useCookie<any>('authUser');
+				userCookie.value = authStore.user;
+			}
+			revokeAvatarPhotoUrl(previousUrl);
+			showToast('Foto de perfil eliminada. Se restauró tu avatar ilustrado.');
+			isAvatarModalOpen.value = false;
+		} catch (err: any) {
+			console.error(err);
+			photoError.value =
+				err?.data?.message || 'No se pudo eliminar tu foto de perfil. Intenta nuevamente.';
+		} finally {
+			isPhotoSaving.value = false;
 		}
 	};
 
@@ -223,7 +285,12 @@
 				<div class="flex flex-col gap-6 sm:flex-row sm:items-center">
 					<!-- Avatar Display -->
 					<div class="relative shrink-0 self-center sm:self-start">
-						<UserAvatar :avatar="user?.avatar" size="2xl" />
+						<UserAvatar
+							:avatar="user?.avatar"
+							:photo-url="user?.avatarPhotoUrl"
+							:alt="user?.name ? `Foto de perfil de ${user.name}` : 'Foto de perfil'"
+							size="2xl"
+						/>
 						<button
 							type="button"
 							class="btn btn--nothing btn--square absolute right-0 bottom-0 transition-transform hover:scale-105"
@@ -466,7 +533,12 @@
 						<div class="input-group mb-0">
 							<label class="input-label">Avatar</label>
 							<div class="flex items-center gap-4">
-								<UserAvatar :avatar="user?.avatar" size="lg" />
+								<UserAvatar
+									:avatar="user?.avatar"
+									:photo-url="user?.avatarPhotoUrl"
+									:alt="user?.name ? `Foto de perfil de ${user.name}` : 'Foto de perfil'"
+									size="lg"
+								/>
 								<button
 									type="button"
 									class="btn btn--secondary btn--compact uppercase"
@@ -586,7 +658,12 @@
 			<AvatarEditorModal
 				v-model="isAvatarModalOpen"
 				:initial-config="parsedAvatarConfig"
+				:current-photo-url="user?.avatarPhotoUrl"
+				:is-photo-saving="isPhotoSaving"
+				:photo-error="photoError"
 				@save="handleAvatarSave"
+				@upload-photo="handleAvatarPhotoUpload"
+				@delete-photo="handleAvatarPhotoDelete"
 			/>
 		</template>
 	</div>

@@ -1329,6 +1329,7 @@
 								>
 									<UserAvatar
 										:avatar="report.createdBy.avatar"
+										:photo-url="report.createdBy.avatarPhotoUrl"
 										size="lg"
 										class="rounded-none border-none shadow-none"
 									/>
@@ -1372,6 +1373,7 @@
 								>
 									<UserAvatar
 										:avatar="report.assignedTo.avatar"
+										:photo-url="report.assignedTo.avatarPhotoUrl"
 										size="lg"
 										class="rounded-none border-none shadow-none"
 									/>
@@ -1551,6 +1553,7 @@
 										<template v-if="history.changedBy">
 											<UserAvatar
 												:avatar="history.changedBy.avatar"
+												:photo-url="history.changedBy.avatarPhotoUrl"
 												size="sm"
 												class="border-none shadow-none"
 											/>
@@ -1662,6 +1665,7 @@
 										<span>Comentario de</span>
 										<UserAvatar
 											:avatar="log.technician.avatar"
+											:photo-url="log.technician.avatarPhotoUrl"
 											size="sm"
 											class="border-none shadow-none"
 										/>
@@ -1958,7 +1962,7 @@
 					@click="selectTechnician(tech)"
 				>
 					<div class="flex min-w-0 items-center gap-3">
-						<UserAvatar :avatar="tech.avatar" size="md" class="shrink-0 shadow-none" />
+						<UserAvatar :avatar="tech.avatar" :photo-url="tech.avatarPhotoUrl" size="md" class="shrink-0 shadow-none" />
 						<div class="min-w-0">
 							<p class="truncate font-sans text-sm font-bold text-on-surface">
 								{{ tech.name }}

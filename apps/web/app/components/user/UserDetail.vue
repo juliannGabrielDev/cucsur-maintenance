@@ -506,7 +506,7 @@
 			<div class="flex flex-col gap-6 sm:flex-row sm:items-center">
 				<!-- Avatar Display -->
 				<div class="relative shrink-0 self-center sm:self-start">
-					<UserAvatar :avatar="user?.avatar" size="2xl" />
+					<UserAvatar :avatar="user?.avatar" :photo-url="user?.avatarPhotoUrl" size="2xl" />
 				</div>
 
 				<!-- User Info -->
