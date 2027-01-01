@@ -18,7 +18,15 @@ import { UpdateAvatarDto } from './dto/update-avatar-dto';
 import { TechnicianFiltersDto } from './dto/technician-filters.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ActiveUser } from '@/interface/active-user.interface';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomUUID } from 'crypto';
+import sharp from 'sharp';
+import {
+	AVATAR_PHOTO_QUALITY,
+	AVATAR_PHOTO_SIZE,
+	MAX_AVATAR_INPUT_PIXELS,
+	MAX_AVATAR_OUTPUT_BYTES,
+	withAvatarPhotoUrl,
+} from './avatar-photo-limits';
 import {
 	downgradeHeadIfNoRemainingDepartments,
 	getHeadedDepartmentIds,
@@ -250,6 +258,7 @@ export class UsersService {
 					role: true,
 					isActive: true,
 					avatar: true,
+					avatarPhoto: { select: { version: true } },
 					specialties: true,
 					department: {
 						select: { id: true, name: true },
@@ -265,7 +274,7 @@ export class UsersService {
 		]);
 
 		return {
-			data,
+			data: data.map(withAvatarPhotoUrl),
 			meta: {
 				total,
 				page,
@@ -287,6 +296,7 @@ export class UsersService {
 				role: true,
 				isActive: true,
 				avatar: true,
+				avatarPhoto: { select: { version: true } },
 				departmentId: true,
 				specialties: true,
 				department: {
@@ -322,7 +332,7 @@ export class UsersService {
 			}
 		}
 
-		return user;
+		return withAvatarPhotoUrl(user);
 	}
 
 	async updateProfile(userId: string, dto: UpdateMyProfileDto) {
@@ -401,6 +411,7 @@ export class UsersService {
 					role: true,
 					isActive: true,
 					avatar: true,
+					avatarPhoto: { select: { version: true } },
 					departmentId: true,
 					specialties: true,
 					department: {
@@ -432,7 +443,7 @@ export class UsersService {
 			}
 		}
 
-		return updatedUser;
+		return withAvatarPhotoUrl(updatedUser);
 	}
 
 	async confirmEmailChange(rawToken: string) {
@@ -559,7 +570,7 @@ export class UsersService {
 		await this.ensureUserExists(userId);
 
 		// ponytail: storing the avatar configuration directly as a JSON value
-		return await this.prisma.user.update({
+		const updated = await this.prisma.user.update({
 			where: { id: userId },
 			data: { avatar: dto as any },
 			select: {
@@ -570,6 +581,7 @@ export class UsersService {
 				role: true,
 				isActive: true,
 				avatar: true,
+				avatarPhoto: { select: { version: true } },
 				departmentId: true,
 				specialties: true,
 				department: {
@@ -582,6 +594,122 @@ export class UsersService {
 				createdAt: true,
 			},
 		});
+		return withAvatarPhotoUrl(updated);
+	}
+
+	async uploadAvatarPhoto(userId: string, file?: Express.Multer.File) {
+		await this.ensureUserExists(userId);
+		if (!file?.buffer?.length) {
+			throw new BadRequestException(
+				'No se ha enviado una imagen de perfil.',
+			);
+		}
+
+		const bytes = await this.normalizeAvatarPhoto(file.buffer);
+		const version = randomUUID();
+
+		const updated = await this.prisma.$transaction(async (tx) => {
+			await tx.userAvatarPhoto.upsert({
+				where: { userId },
+				create: { userId, bytes, version },
+				update: { bytes, version },
+			});
+			return tx.user.findUnique({
+				where: { id: userId },
+				select: {
+					id: true,
+					name: true,
+					email: true,
+					pendingEmail: true,
+					role: true,
+					isActive: true,
+					avatar: true,
+					avatarPhoto: { select: { version: true } },
+					departmentId: true,
+					specialties: true,
+					department: {
+						select: { id: true, name: true },
+					},
+					headedDepartments: {
+						select: { id: true, name: true },
+						orderBy: { name: 'asc' },
+					},
+					createdAt: true,
+				},
+			});
+		});
+
+		if (!updated) {
+			throw new NotFoundException(
+				`Usuario con ID ${userId} no encontrado`,
+			);
+		}
+		return withAvatarPhotoUrl(updated);
+	}
+
+	async deleteAvatarPhoto(userId: string) {
+		await this.ensureUserExists(userId);
+		await this.prisma.userAvatarPhoto.deleteMany({
+			where: { userId },
+		});
+		return { avatarPhotoUrl: null };
+	}
+
+	async getAvatarPhoto(userId: string, requestedVersion?: string) {
+		const photo = await this.prisma.userAvatarPhoto.findUnique({
+			where: { userId },
+			select: { bytes: true, version: true },
+		});
+		if (!photo) {
+			throw new NotFoundException('Foto de perfil no encontrada.');
+		}
+		const cacheControl =
+			requestedVersion && requestedVersion === photo.version
+				? 'private, max-age=86400'
+				: 'private, no-store';
+		return {
+			bytes: Buffer.from(photo.bytes),
+			version: photo.version,
+			cacheControl,
+		};
+	}
+
+	private async normalizeAvatarPhoto(input: Buffer) {
+		try {
+			const image = sharp(input, {
+				limitInputPixels: MAX_AVATAR_INPUT_PIXELS,
+				failOn: 'warning',
+			});
+			const { format, pages } = await image.metadata();
+			if (
+				(format !== 'jpeg' && format !== 'png' && format !== 'webp') ||
+				(pages ?? 1) > 1
+			) {
+				throw new Error('Unsupported avatar image');
+			}
+
+			const bytes = await image
+				.rotate()
+				.resize({
+					width: AVATAR_PHOTO_SIZE,
+					height: AVATAR_PHOTO_SIZE,
+					fit: 'cover',
+					position: 'centre',
+				})
+				.webp({ quality: AVATAR_PHOTO_QUALITY })
+				.toBuffer();
+
+			if (bytes.length > MAX_AVATAR_OUTPUT_BYTES) {
+				throw new Error(
+					'Normalized avatar exceeds the byte limit',
+				);
+			}
+			return Uint8Array.from(bytes);
+		} catch {
+			throw new BadRequestException(
+				'La foto de perfil debe ser una imagen JPG, PNG o WEBP válida.',
+			);
+		}
 	}
 
 	async update(
@@ -917,6 +1045,7 @@ export class UsersService {
 					name: true,
 					email: true,
 					avatar: true,
+					avatarPhoto: { select: { version: true } },
 					specialties: true,
 					isActive: true,
 				},
@@ -931,7 +1060,7 @@ export class UsersService {
 		]);
 
 		return {
-			data,
+			data: data.map(withAvatarPhotoUrl),
 			meta: {
 				total,
 				page,

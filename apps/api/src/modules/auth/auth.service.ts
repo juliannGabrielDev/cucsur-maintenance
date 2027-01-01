@@ -135,6 +135,7 @@ export class AuthService {
 				isActive: true,
 				emailVerifiedAt: true,
 				avatar: true,
+				avatarPhoto: { select: { version: true } },
 				specialties: true,
 				department: {
 					select: {
@@ -187,8 +188,15 @@ export class AuthService {
 		const {
 			password,
 			tokenVersion,
-			...userWithoutPassword
+			avatarPhoto,
+			...userBase
 		} = user;
+		const userWithoutPassword = {
+			...userBase,
+			avatarPhotoUrl: avatarPhoto?.version
+				? `/users/${user.id}/avatar-photo?v=${avatarPhoto.version}`
+				: null,
+		};
 
 		const token = await this.signAccessToken({
 			id: user.id,

@@ -1,12 +1,23 @@
 import {
 	Controller,
+	Delete,
 	Get,
 	Body,
+	Header,
 	Patch,
 	Param,
+	Put,
+	Res,
+	StreamableFile,
+	UploadedFile,
 	UseGuards,
+	UseInterceptors,
 	Post,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { MAX_AVATAR_INPUT_BYTES } from './avatar-photo-limits';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -50,6 +61,41 @@ export class UsersController {
 	@Patch('me/avatar')
 	updateAvatar(@GetUser() user: ActiveUser, @Body() dto: UpdateAvatarDto) {
 		return this.usersService.updateAvatar(user.id, dto);
+	}
+
+	@Put('me/avatar-photo')
+	@UseInterceptors(
+		FileInterceptor('file', {
+			storage: memoryStorage(),
+			limits: {
+				fileSize: MAX_AVATAR_INPUT_BYTES,
+				files: 1,
+				fields: 0,
+			},
+		}),
+	)
+	uploadAvatarPhoto(
+		@GetUser() user: ActiveUser,
+		@UploadedFile() file: Express.Multer.File,
+	) {
+		return this.usersService.uploadAvatarPhoto(user.id, file);
+	}
+
+	@Delete('me/avatar-photo')
+	deleteAvatarPhoto(@GetUser() user: ActiveUser) {
+		return this.usersService.deleteAvatarPhoto(user.id);
+	}
+
+	@Get(':id/avatar-photo')
+	@Header('X-Content-Type-Options', 'nosniff')
+	async getAvatarPhoto(
+		@Param('id') id: string,
+		@Query('v') version: string | undefined,
+		@Res({ passthrough: true }) res: Response,
+	) {
+		const photo = await this.usersService.getAvatarPhoto(id, version);
+		res.setHeader('Cache-Control', photo.cacheControl);
+		return new StreamableFile(photo.bytes, { type: 'image/webp' });
 	}
 
 	@UseGuards(RolesGuard)

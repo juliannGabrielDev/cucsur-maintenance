@@ -19,6 +19,7 @@ import {
 	ApiDepartment,
 	ApiDepartmentsListResponse,
 } from './entities/department.entity';
+import { buildAvatarPhotoUrl } from '@/modules/users/avatar-photo-limits';
 import { randomBytes } from 'crypto';
 import * as ExcelJS from 'exceljs';
 
@@ -274,6 +275,7 @@ export class DepartmentsService {
 							email: true,
 							role: true,
 							avatar: true,
+							avatarPhoto: { select: { version: true } },
 						},
 					},
 					_count: {
@@ -301,6 +303,10 @@ export class DepartmentsService {
 							email: department.head.email,
 							role: department.head.role,
 							avatar: department.head.avatar,
+							avatarPhotoUrl: buildAvatarPhotoUrl(
+								department.head.id,
+								department.head.avatarPhoto,
+							),
 						}
 					: null,
 				_count: department._count,
@@ -339,6 +345,7 @@ export class DepartmentsService {
 						email: true,
 						role: true,
 						avatar: true,
+						avatarPhoto: { select: { version: true } },
 					},
 				},
 				_count: {
@@ -380,6 +387,10 @@ export class DepartmentsService {
 						email: department.head.email,
 						role: department.head.role,
 						avatar: department.head.avatar,
+						avatarPhotoUrl: buildAvatarPhotoUrl(
+							department.head.id,
+							department.head.avatarPhoto,
+						),
 					}
 				: null,
 			_count: {
@@ -420,6 +431,7 @@ export class DepartmentsService {
 						email: true,
 						role: true,
 						avatar: true,
+						avatarPhoto: { select: { version: true } },
 					},
 				},
 				_count: {
@@ -446,6 +458,10 @@ export class DepartmentsService {
 						email: department.head.email,
 						role: department.head.role,
 						avatar: department.head.avatar,
+						avatarPhotoUrl: buildAvatarPhotoUrl(
+							department.head.id,
+							department.head.avatarPhoto,
+						),
 					}
 				: null,
 			_count: department._count,

@@ -70,6 +70,7 @@ model User {
   pendingEmail    String?
   tokenVersion    Int       @default(0)
   avatar          Json?
+  avatarPhoto     UserAvatarPhoto?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -105,6 +106,16 @@ model User {
   workLogs     WorkLog[]
 
   @@map("users")
+}
+
+model UserAvatarPhoto {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bytes     Bytes
+  version   String
+  updatedAt DateTime @updatedAt
+
+  @@map("user_avatar_photos")
 }
 
 model EmailVerificationToken {
