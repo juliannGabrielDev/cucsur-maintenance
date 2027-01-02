@@ -382,27 +382,41 @@
 
 <template>
 	<Modal v-model="isOpen" title="¡Personaliza tu Avatar!" size="5xl">
-		<div class="mb-4 flex flex-wrap gap-2">
+		<div class="mb-4 flex w-fit flex-wrap gap-2 rounded-3xl border border-outline/10 bg-surface-container p-2">
 			<button
 				type="button"
-				class="pill flex items-center gap-1.5"
-				:class="activeTab === 'humation' ? 'bg-primary text-white' : ''"
+				class="pill mb-0.5 px-4 py-1.5 text-xs font-bold uppercase"
+				:class="
+					activeTab === 'humation'
+						? 'bg-primary text-white'
+						: 'text-on-surface-variant hover:text-on-surface'
+				"
 				:aria-pressed="activeTab === 'humation'"
 				:disabled="isBusy"
 				@click="switchTab('humation')"
 			>
-				<Icon icon="ion:sparkles-outline" />
+				<Icon
+					icon="ion:sparkles-outline"
+					class="mr-1 inline animate-none align-text-bottom text-base"
+				/>
 				Avatar ilustrado
 			</button>
 			<button
 				type="button"
-				class="pill flex items-center gap-1.5"
-				:class="activeTab === 'photo' ? 'bg-primary text-white' : ''"
+				class="pill mr-0.5 mb-0.5 px-4 py-1.5 text-xs font-bold uppercase"
+				:class="
+					activeTab === 'photo'
+						? 'bg-primary text-white'
+						: 'text-on-surface-variant hover:text-on-surface'
+				"
 				:aria-pressed="activeTab === 'photo'"
 				:disabled="isBusy"
 				@click="switchTab('photo')"
 			>
-				<Icon icon="ion:camera-outline" />
+				<Icon
+					icon="ion:camera-outline"
+					class="mr-1 inline animate-none align-text-bottom text-base"
+				/>
 				Foto de perfil
 			</button>
 		</div>
@@ -588,32 +602,32 @@
 			</div>
 		</div>
 
-		<div v-else class="space-y-4 py-4">
-			<div
-				v-if="currentPhotoUrl"
-				class="flex items-center gap-2 rounded-xl border-2 border-brutalist-yellow bg-brutalist-yellow/15 p-3 text-sm font-medium text-on-surface"
-			>
-				<Icon icon="ion:information-circle-outline" class="shrink-0 text-lg" />
-				<span>
-					Tu foto de perfil tiene prioridad. Los cambios aquí se guardarán como respaldo, o
-					elimina tu foto en la pestaña <strong>Foto de perfil</strong> para mostrar tu
-					avatar ilustrado.
-				</span>
+		<div v-else class="grid grid-cols-1 gap-8 py-4 md:grid-cols-12">
+			<!-- Columna Izquierda: Vista Previa, Botón Aleatorio y aviso -->
+			<div class="flex flex-col items-center justify-start gap-4 md:col-span-4">
+				<HumationAvatar :config="localConfig" size="220" />
+
+				<button type="button" class="btn mt-2 uppercase" @click="randomize">
+					<Icon icon="ion:shuffle-outline" class="text-xl" />
+					Aleatorio
+				</button>
+
+				<div v-if="currentPhotoUrl" class="w-full border-t border-outline/15 pt-4">
+					<div
+						class="flex items-start gap-2 rounded-xl border-2 border-brutalist-yellow bg-brutalist-yellow/15 p-3 text-left text-xs font-medium text-on-surface"
+					>
+						<Icon icon="ion:information-circle-outline" class="mt-0.5 shrink-0 text-base" />
+						<span>
+							Tu foto de perfil tiene prioridad. Los cambios aquí se guardarán como
+							respaldo, o elimina tu foto en la pestaña
+							<strong>Foto de perfil</strong> para mostrar tu avatar ilustrado.
+						</span>
+					</div>
+				</div>
 			</div>
 
-			<div class="grid grid-cols-1 gap-8 md:grid-cols-12">
-				<!-- Columna Izquierda: Vista Previa y Botón Aleatorio -->
-				<div class="flex flex-col items-center justify-start gap-4 md:col-span-4">
-					<HumationAvatar :config="localConfig" size="220" />
-
-					<button type="button" class="btn mt-2 uppercase" @click="randomize">
-						<Icon icon="ion:shuffle-outline" class="text-xl" />
-						Aleatorio
-					</button>
-				</div>
-
-				<!-- Columna Derecha: Controles de personalización -->
-				<div class="flex flex-col gap-4 md:col-span-8">
+			<!-- Columna Derecha: Controles de personalización -->
+			<div class="flex flex-col gap-4 md:col-span-8">
 					<!-- Pestañas de Slots (Cabeza, Cuerpo, Lentes, Mascota, Accesorio) -->
 					<div class="flex flex-wrap gap-2">
 						<button
@@ -698,7 +712,6 @@
 								</div>
 							</div>
 						</div>
-					</div>
 				</div>
 			</div>
 		</div>
