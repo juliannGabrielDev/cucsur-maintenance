@@ -257,6 +257,7 @@ export default function HeadHome() {
 							>
 								<Avatar
 									config={user?.avatar}
+									photoUrl={user?.avatarPhotoUrl}
 									size={100}
 									shadowOffset={2}
 								/>

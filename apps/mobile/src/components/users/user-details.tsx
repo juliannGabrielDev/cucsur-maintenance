@@ -135,7 +135,7 @@ export function UserDetails({ user }: UserDetailsProps) {
 	return (
 		<View style={styles.container}>
 			<View style={[sharedStyles.card, styles.header]}>
-				<Avatar config={user.avatar || DEFAULT_AVATAR} size={80} />
+				<Avatar config={user.avatar || DEFAULT_AVATAR} photoUrl={user.avatarPhotoUrl} size={80} />
 				<View style={styles.nameContainer}>
 					<StyledText variant="h3">{user.name}</StyledText>
 					<StyledText variant="caption" muted>

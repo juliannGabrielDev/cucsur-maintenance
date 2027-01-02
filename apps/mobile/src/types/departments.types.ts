@@ -23,6 +23,7 @@ export type ApiDepartment = {
 		email: string;
 		role: string;
 		avatar?: AvatarConfig | null;
+		avatarPhotoUrl?: string | null;
 	} | null;
 	_count: {
 		members: number;

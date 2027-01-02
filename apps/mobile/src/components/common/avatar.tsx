@@ -1,8 +1,10 @@
 import { AvatarConfig, DEFAULT_AVATAR } from '@/constants/avatar-config';
 import { AVATAR_SVGS } from '@/constants/avatar-svgs';
 import { useStyles, type ThemeColors } from '@/hooks/use-theme';
-import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { avatarPhotoSource } from '@/services/api';
+import { useAuthStore } from '@/stores/use-auth-store';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 export type AvatarShape = 'circle' | 'square' | 'rounded';
@@ -61,6 +63,7 @@ const createStyles = (colors: ThemeColors) =>
 
 export interface AvatarProps {
 	config?: Partial<AvatarConfig> | null;
+	photoUrl?: string | null;
 	size?: AvatarSize | number;
 	className?: string;
 	showShadow?: boolean;
@@ -171,6 +174,7 @@ function getProcessedSvg(
 
 export default function Avatar({
 	config,
+	photoUrl,
 	size = 'md',
 	className = '',
 	showShadow = true,
@@ -178,6 +182,18 @@ export default function Avatar({
 	shadowOffset = 1,
 	borderWidth,
 }: AvatarProps) {
+	const token = useAuthStore((state) => state.token);
+	const [photoLoadFailed, setPhotoLoadFailed] = useState(false);
+
+	useEffect(() => {
+		setPhotoLoadFailed(false);
+	}, [photoUrl, token]);
+
+	const photoSource = useMemo(
+		() => (photoLoadFailed ? undefined : avatarPhotoSource(photoUrl, token)),
+		[photoUrl, token, photoLoadFailed],
+	);
+
 	// Hydrate with default avatar if config is incomplete
 	const avatar = useMemo<AvatarConfig>(
 		() => ({
@@ -275,7 +291,14 @@ export default function Avatar({
 		[catId, avatar.skin, avatar.clothes, avatar.hair],
 	);
 
-	const avatarLayers = (
+	const avatarLayers = photoSource ? (
+		<Image
+			source={photoSource}
+			style={styles.avatarLayer}
+			resizeMode="cover"
+			onError={() => setPhotoLoadFailed(true)}
+		/>
+	) : (
 		<>
 			{bodyXml && (
 				<View

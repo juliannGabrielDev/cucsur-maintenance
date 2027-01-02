@@ -131,6 +131,7 @@ export function DepartmentDetails({ department }: DepartmentDetailsProps) {
 						>
 							<Avatar
 								config={department.head.avatar}
+								photoUrl={department.head.avatarPhotoUrl}
 								size="sm"
 								showShadow={false}
 							/>

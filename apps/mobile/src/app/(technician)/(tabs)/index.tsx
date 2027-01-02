@@ -227,6 +227,7 @@ export default function TechnicianHome() {
 							>
 								<Avatar
 									config={user?.avatar}
+									photoUrl={user?.avatarPhotoUrl}
 									size={100}
 									shadowOffset={2}
 								/>

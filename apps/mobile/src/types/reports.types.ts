@@ -51,6 +51,7 @@ export type ApiWorkLogItem = {
 		id: string;
 		name: string;
 		avatar: AvatarConfig | string | null;
+		avatarPhotoUrl?: string | null;
 	};
 };
 
@@ -93,6 +94,7 @@ export type ApiReport = {
 		name: string;
 		email: string;
 		avatar?: AvatarConfig | null;
+		avatarPhotoUrl?: string | null;
 	} | null;
 	statusHistory?: ApiStatusHistoryItem[];
 	workLogs?: ApiWorkLogItem[];

@@ -29,6 +29,7 @@ interface UserCardProps {
 	} | null;
 	isActive: boolean;
 	avatarConfig: Partial<AvatarConfig> | null;
+	avatarPhotoUrl?: string | null;
 	specialties: TechnicianSpecialty[];
 }
 
@@ -40,6 +41,7 @@ export default function UserCard({
 	department,
 	isActive,
 	avatarConfig,
+	avatarPhotoUrl,
 	specialties,
 }: UserCardProps) {
 	const styles = useStyles(createStyles);
@@ -63,6 +65,7 @@ export default function UserCard({
 				<View style={styles.personalInfo}>
 					<Avatar
 						config={avatarConfig}
+						photoUrl={avatarPhotoUrl}
 						size="md"
 						showShadow={false}
 					/>

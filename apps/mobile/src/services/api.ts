@@ -26,6 +26,20 @@ export function evidenceImageSource(path?: string | null, token?: string | null)
 	};
 }
 
+export function avatarPhotoSource(path?: string | null, token?: string | null) {
+	if (
+		!path ||
+		!token ||
+		!/^\/users\/[a-z0-9-]+\/avatar-photo(\?v=[a-f0-9-]+)?$/i.test(path)
+	) {
+		return undefined;
+	}
+	return {
+		uri: API_URL.replace(/\/+$/, '') + path,
+		headers: { Authorization: `Bearer ${token}` },
+	};
+}
+
 export const api = create({
 	baseURL: API_URL,
 	headers: {
