@@ -11,6 +11,7 @@ export type ApiUserSummary = {
 	email: string;
 	role: Role;
 	avatar?: AvatarConfig | null;
+	avatarPhotoUrl?: string | null;
 };
 
 export type ApiUser = {
@@ -21,6 +22,7 @@ export type ApiUser = {
 	role: Role;
 	isActive: boolean;
 	avatar?: AvatarConfig | null;
+	avatarPhotoUrl?: string | null;
 	specialties: TechnicianSpecialty[];
 	department: {
 		id: string;

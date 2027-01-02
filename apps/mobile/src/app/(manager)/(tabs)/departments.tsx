@@ -287,6 +287,9 @@ export default function ManagerDepartments() {
 													avatarConfig:
 														dept.head.avatar ??
 														null,
+													avatarPhotoUrl:
+														dept.head
+															.avatarPhotoUrl,
 												}
 											: undefined
 									}

@@ -21,6 +21,7 @@ interface DepartmentCardProps {
 		name: string;
 		email: string;
 		avatarConfig: Partial<AvatarConfig> | null;
+		avatarPhotoUrl?: string | null;
 	};
 	count: {
 		members: number;
@@ -83,6 +84,7 @@ export default function DepartmentCard({
 				<View style={styles.headRow}>
 					<Avatar
 						config={head?.avatarConfig}
+						photoUrl={head?.avatarPhotoUrl}
 						size="md"
 						showShadow={false}
 					/>

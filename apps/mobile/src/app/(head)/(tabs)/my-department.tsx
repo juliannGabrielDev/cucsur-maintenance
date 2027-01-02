@@ -87,6 +87,8 @@ export default function HeadMyDepartment() {
 												email: dept.head.email,
 												avatarConfig:
 													dept.head.avatar ?? null,
+												avatarPhotoUrl:
+													dept.head.avatarPhotoUrl,
 											}
 										: undefined
 								}

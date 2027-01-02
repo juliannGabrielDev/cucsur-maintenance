@@ -380,6 +380,7 @@ export default function ManagerUsers() {
 									isActive={user.isActive}
 									specialties={user.specialties ?? []}
 									avatarConfig={user.avatar ?? null}
+									avatarPhotoUrl={user.avatarPhotoUrl}
 									department={user.department ?? null}
 								/>
 							))}

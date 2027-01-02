@@ -127,6 +127,59 @@ export const useUpdateMyAvatar = () => {
 	});
 };
 
+export const useUploadMyAvatarPhoto = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async (uri: string) => {
+			const formData = new FormData();
+			formData.append('file', {
+				uri,
+				name: 'avatar.jpg',
+				type: 'image/jpeg',
+			} as any);
+
+			const { data } = await api.put<ApiUser>(
+				'/users/me/avatar-photo',
+				formData,
+				{
+					headers: {
+						'Content-Type': 'multipart/form-data',
+					},
+				},
+			);
+			return data;
+		},
+		onSuccess: async (updatedUser) => {
+			await SecureStore.setItemAsync('user', JSON.stringify(updatedUser));
+			useAuthStore.setState({ user: updatedUser });
+			queryClient.invalidateQueries({ queryKey: userKeys.all });
+		},
+	});
+};
+
+export const useDeleteMyAvatarPhoto = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async () => {
+			const { data } = await api.delete<{ avatarPhotoUrl: null }>(
+				'/users/me/avatar-photo',
+			);
+			return data;
+		},
+		onSuccess: async () => {
+			const current = useAuthStore.getState().user;
+			if (current) {
+				const updated = { ...current, avatarPhotoUrl: null };
+				await SecureStore.setItemAsync('user', JSON.stringify(updated));
+				useAuthStore.setState({ user: updated });
+			}
+			queryClient.invalidateQueries({ queryKey: userKeys.all });
+		},
+	});
+};
+
 export const useUpdateUserAccount = (id: string) => {
 	const queryClient = useQueryClient();
 

@@ -15,9 +15,12 @@ import { useT } from '@/hooks/use-t';
 import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import {
 	useCancelPendingEmailChange,
+	useDeleteMyAvatarPhoto,
 	useUpdateMyAvatar,
 	useUpdateMyProfile,
+	useUploadMyAvatarPhoto,
 } from '@/hooks/use-users';
+import { getAvatarPhotoErrorMessage } from '@/utils/avatar-photo';
 import { formatJoinDate } from '@/lib/utils';
 import { MyProfileFormValues, myProfileSchema } from '@/schemas/users.zod';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -59,6 +62,8 @@ export default function MyProfileScreen() {
 	// ==========================================
 	const updateProfileMutation = useUpdateMyProfile();
 	const updateAvatarMutation = useUpdateMyAvatar();
+	const uploadAvatarPhotoMutation = useUploadMyAvatarPhoto();
+	const deleteAvatarPhotoMutation = useDeleteMyAvatarPhoto();
 	const cancelEmailChangeMutation = useCancelPendingEmailChange();
 
 	// ==========================================
@@ -87,6 +92,7 @@ export default function MyProfileScreen() {
 	const [saveError, setSaveError] = useState<string | null>(null);
 	const [profileNotice, setProfileNotice] = useState<string | null>(null);
 	const [avatarError, setAvatarError] = useState<string | null>(null);
+	const [photoError, setPhotoError] = useState<string | null>(null);
 
 	// ==========================================
 	// form
@@ -128,9 +134,43 @@ export default function MyProfileScreen() {
 			onSuccess: () => {
 				setAvatarConfig(newConfig);
 			},
-			onError: () => {
+			onError: (err) => {
 				setAvatarConfig(user?.avatar || DEFAULT_AVATAR);
-				setAvatarError(t('profile.avatarSaveError'));
+				setAvatarError(
+					getAvatarPhotoErrorMessage(err, 'avatar', locale),
+				);
+			},
+		});
+	};
+
+	const handleUploadAvatarPhoto = (uri: string) => {
+		setPhotoError(null);
+		setAvatarError(null);
+		uploadAvatarPhotoMutation.mutate(uri, {
+			onSuccess: () => {
+				setProfileNotice(t('profile.avatarPhotoUpdated'));
+				setIsEditorOpen(false);
+			},
+			onError: (err) => {
+				setPhotoError(
+					getAvatarPhotoErrorMessage(err, 'upload', locale),
+				);
+			},
+		});
+	};
+
+	const handleDeleteAvatarPhoto = () => {
+		setPhotoError(null);
+		setAvatarError(null);
+		deleteAvatarPhotoMutation.mutate(undefined, {
+			onSuccess: () => {
+				setProfileNotice(t('profile.avatarPhotoDeleted'));
+				setIsEditorOpen(false);
+			},
+			onError: (err) => {
+				setPhotoError(
+					getAvatarPhotoErrorMessage(err, 'delete', locale),
+				);
 			},
 		});
 	};
@@ -209,6 +249,7 @@ export default function MyProfileScreen() {
 					<View style={[sharedStyles.card, styles.header]}>
 						<Avatar
 							config={user?.avatar || DEFAULT_AVATAR}
+							photoUrl={user?.avatarPhotoUrl}
 							size={80}
 							shadowOffset={2}
 						/>
@@ -403,7 +444,11 @@ export default function MyProfileScreen() {
 									{t('profile.avatarLabel')}
 								</StyledText>
 								<View style={styles.avatarRow}>
-									<Avatar config={avatarConfig} size={80} />
+									<Avatar
+										config={avatarConfig}
+										photoUrl={user?.avatarPhotoUrl}
+										size={80}
+									/>
 									<Button
 										variant="secondary"
 										onPress={() => setIsEditorOpen(true)}
@@ -685,7 +730,16 @@ export default function MyProfileScreen() {
 				isOpen={isEditorOpen}
 				onClose={() => setIsEditorOpen(false)}
 				initialConfig={avatarConfig}
+				currentPhotoUrl={user?.avatarPhotoUrl}
+				isPhotoSaving={
+					uploadAvatarPhotoMutation.isPending ||
+					deleteAvatarPhotoMutation.isPending
+				}
+				photoError={photoError}
 				onSave={handleSaveAvatar}
+				onUploadPhoto={handleUploadAvatarPhoto}
+				onDeletePhoto={handleDeleteAvatarPhoto}
+				onClearPhotoError={() => setPhotoError(null)}
 			/>
 		</View>
 	);

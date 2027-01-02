@@ -225,6 +225,7 @@ export default function ManagerHome() {
 						>
 							<Avatar
 								config={user?.avatar}
+								photoUrl={user?.avatarPhotoUrl}
 								size={96}
 								shadowOffset={2}
 							/>

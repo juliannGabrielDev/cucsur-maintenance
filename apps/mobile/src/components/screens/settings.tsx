@@ -142,6 +142,7 @@ export default function SettingsScreen() {
 					>
 						<Avatar
 							config={user?.avatar || DEFAULT_AVATAR}
+							photoUrl={user?.avatarPhotoUrl}
 							size={56}
 							shadowOffset={1}
 						/>

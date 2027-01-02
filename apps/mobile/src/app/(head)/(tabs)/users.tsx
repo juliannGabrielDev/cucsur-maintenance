@@ -301,6 +301,7 @@ export default function HeadUsers() {
 									isActive={user.isActive}
 									specialties={user.specialties ?? []}
 									avatarConfig={user.avatar ?? null}
+									avatarPhotoUrl={user.avatarPhotoUrl}
 									department={user.department ?? null}
 								/>
 							))}

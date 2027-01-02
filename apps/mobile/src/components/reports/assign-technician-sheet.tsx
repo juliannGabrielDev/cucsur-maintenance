@@ -241,6 +241,7 @@ function AssignTechnicianForm({
 							>
 								<Avatar
 									config={tech.avatar ?? null}
+									photoUrl={tech.avatarPhotoUrl}
 									size="sm"
 									shape="circle"
 									borderWidth={0}

@@ -9,8 +9,9 @@ import {
 	DEFAULT_AVATAR,
 } from '@/constants/avatar-config';
 import { brand, spacing, ThemeColors } from '@/constants/theme';
+import { useAvatarPhotoPicker } from '@/hooks/use-avatar-photo';
 import { useT } from '@/hooks/use-t';
-import { useStyles } from '@/hooks/use-theme';
+import { useStyles, useThemeColors } from '@/hooks/use-theme';
 import type { TranslationKey } from '@/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import React, {
@@ -20,13 +21,26 @@ import React, {
 	useMemo,
 	useState,
 } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+	ActivityIndicator,
+	Image,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	View,
+} from 'react-native';
 
 export interface AvatarEditorProps {
 	isOpen: boolean;
 	onClose: () => void;
 	initialConfig?: Partial<AvatarConfig> | null;
+	currentPhotoUrl?: string | null;
+	isPhotoSaving?: boolean;
+	photoError?: string | null;
 	onSave: (config: AvatarConfig) => void;
+	onUploadPhoto?: (uri: string) => void;
+	onDeletePhoto?: () => void;
+	onClearPhotoError?: () => void;
 }
 
 type SlotKey = keyof typeof AVATAR_CATALOG.slots;
@@ -132,10 +146,34 @@ export default function AvatarEditor({
 	isOpen,
 	onClose,
 	initialConfig,
+	currentPhotoUrl,
+	isPhotoSaving = false,
+	photoError,
 	onSave,
+	onUploadPhoto,
+	onDeletePhoto,
+	onClearPhotoError,
 }: AvatarEditorProps) {
 	const styles = useStyles(createStyles);
-	const { t } = useT();
+	const { colors } = useThemeColors();
+	const { t, locale } = useT();
+
+	const [activeTab, setActiveTab] = useState<'humation' | 'photo'>('humation');
+	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+
+	const {
+		previewUri,
+		isProcessing: isProcessingPhoto,
+		photoError: localPhotoError,
+		photoWarning,
+		pickFromGallery,
+		takePhoto,
+		clearSelection,
+		clearError: clearLocalPhotoError,
+	} = useAvatarPhotoPicker(locale);
+
+	const isBusy = isProcessingPhoto || isPhotoSaving;
+	const displayedPhotoError = localPhotoError || photoError || null;
 
 	// Copia local para editar sin guardar
 	const [localConfig, setLocalConfig] = useState<AvatarConfig>({
@@ -156,11 +194,25 @@ export default function AvatarEditor({
 				...DEFAULT_AVATAR,
 				...initialConfig,
 			});
+			setActiveTab(currentPhotoUrl ? 'photo' : 'humation');
+			setIsConfirmingDelete(false);
 			setIsGridReady(false);
 		} else {
+			setIsConfirmingDelete(false);
 			setIsGridReady(false);
 		}
 	}
+
+	useEffect(() => {
+		if (!isOpen) {
+			clearSelection();
+			onClearPhotoError?.();
+		} else {
+			clearLocalPhotoError();
+			onClearPhotoError?.();
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [isOpen]);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -229,22 +281,129 @@ export default function AvatarEditor({
 		}));
 	};
 
+	const handleSwitchTab = (tab: 'humation' | 'photo') => {
+		if (isBusy) return;
+		setActiveTab(tab);
+		setIsConfirmingDelete(false);
+		clearLocalPhotoError();
+		onClearPhotoError?.();
+	};
+
 	const handleSave = () => {
+		if (isBusy) return;
 		onSave({ ...localConfig });
+		onClose();
+	};
+
+	const handleSavePhoto = () => {
+		if (!previewUri || isBusy) return;
+		clearLocalPhotoError();
+		onClearPhotoError?.();
+		onUploadPhoto?.(previewUri);
+	};
+
+	const handleConfirmDeletePhoto = () => {
+		if (isBusy) return;
+		setIsConfirmingDelete(false);
+		clearLocalPhotoError();
+		onClearPhotoError?.();
+		onDeletePhoto?.();
+	};
+
+	const handleClose = () => {
+		if (isBusy) return;
 		onClose();
 	};
 
 	const currentSlotOptions = AVATAR_CATALOG.slots[activeSlot];
 
+	const photoSaveLabel = isProcessingPhoto
+		? t('profile.avatarPhotoOptimizing')
+		: isPhotoSaving
+			? t('profile.avatarPhotoUploading')
+			: t('profile.avatarPhotoSave');
+
 	return (
 		<BottomSheet
 			isOpen={isOpen}
-			onClose={onClose}
+			onClose={handleClose}
 			title={t('avatar.editorTitle')}
 			snapPoints={['88%']}
 		>
 			{isOpen && (
 				<>
+					{/* Switcher de pestañas */}
+					<View style={styles.modeSwitcher}>
+						<Pressable
+							accessibilityRole="tab"
+							accessibilityState={{
+								selected: activeTab === 'humation',
+							}}
+							disabled={isBusy}
+							onPress={() => handleSwitchTab('humation')}
+							style={[
+								styles.modeTab,
+								activeTab === 'humation'
+									? styles.modeTabActive
+									: styles.modeTabInactive,
+							]}
+						>
+							<Ionicons
+								name="sparkles-outline"
+								size={15}
+								color={
+									activeTab === 'humation'
+										? ACCENTS.white
+										: colors.onSurfaceVariant
+								}
+							/>
+							<StyledText
+								style={[
+									styles.modeTabText,
+									activeTab === 'humation'
+										? styles.modeTabTextActive
+										: styles.modeTabTextInactive,
+								]}
+							>
+								{t('profile.avatarTabHumation')}
+							</StyledText>
+						</Pressable>
+						<Pressable
+							accessibilityRole="tab"
+							accessibilityState={{
+								selected: activeTab === 'photo',
+							}}
+							disabled={isBusy}
+							onPress={() => handleSwitchTab('photo')}
+							style={[
+								styles.modeTab,
+								activeTab === 'photo'
+									? styles.modeTabActive
+									: styles.modeTabInactive,
+							]}
+						>
+							<Ionicons
+								name="camera-outline"
+								size={15}
+								color={
+									activeTab === 'photo'
+										? ACCENTS.white
+										: colors.onSurfaceVariant
+								}
+							/>
+							<StyledText
+								style={[
+									styles.modeTabText,
+									activeTab === 'photo'
+										? styles.modeTabTextActive
+										: styles.modeTabTextInactive,
+								]}
+							>
+								{t('profile.avatarTabPhoto')}
+							</StyledText>
+						</Pressable>
+					</View>
+
 					<ScrollView
 						style={styles.scroll}
 						showsVerticalScrollIndicator={false}
@@ -252,29 +411,275 @@ export default function AvatarEditor({
 						nestedScrollEnabled
 						contentContainerStyle={styles.scrollContent}
 					>
-						{/* Vista Previa y Botón Aleatorio */}
-						<View style={styles.previewBlock}>
-							<Avatar
-								config={localConfig}
-								size="xl"
-								showShadow
-								shape="circle"
-								shadowOffset={2}
-							/>
+						{activeTab === 'photo' ? (
+							<View style={styles.photoSection}>
+								<View style={styles.photoPreviewContainer}>
+									{previewUri ? (
+										<View style={styles.photoPreviewFrame}>
+											<Image
+												source={{ uri: previewUri }}
+												style={styles.photoPreviewImage}
+												resizeMode="cover"
+											/>
+											{isBusy && (
+												<View
+													style={
+														styles.photoBusyOverlay
+													}
+												>
+													<ActivityIndicator
+														size="large"
+														color={ACCENTS.white}
+													/>
+													<StyledText
+														style={
+															styles.photoBusyText
+														}
+													>
+														{photoSaveLabel}
+													</StyledText>
+												</View>
+											)}
+										</View>
+									) : (
+										<View style={styles.photoFallbackWrap}>
+											<Avatar
+												config={localConfig}
+												photoUrl={currentPhotoUrl}
+												size="xl"
+												showShadow
+												shape="circle"
+												shadowOffset={2}
+											/>
+											{isBusy && (
+												<View
+													style={
+														styles.photoBusyOverlayCircle
+													}
+												>
+													<ActivityIndicator
+														size="large"
+														color={ACCENTS.white}
+													/>
+												</View>
+											)}
+										</View>
+									)}
+								</View>
 
-							<Button onPress={handleRandomize}>
-								<Button.Icon>
-									<Ionicons
-										name="shuffle"
-										size={18}
-										color="white"
+								<View style={styles.photoCopyBlock}>
+									<StyledText variant="h3">
+										{t('profile.avatarPhotoTitle')}
+									</StyledText>
+									<StyledText variant="caption" muted>
+										{t('profile.avatarPhotoHint')}
+									</StyledText>
+								</View>
+
+								<View style={styles.photoButtonsRow}>
+									<View style={{ flex: 1 }}>
+										<Button
+											variant="secondary"
+											disabled={isBusy}
+											onPress={() => {
+												clearLocalPhotoError();
+												onClearPhotoError?.();
+												void pickFromGallery();
+											}}
+										>
+											<Button.Icon>
+												<Ionicons
+													name="images-outline"
+													size={18}
+													color={colors.onSurface}
+												/>
+											</Button.Icon>
+											<Button.Text className="uppercase">
+												{t(
+													'profile.avatarPhotoGallery',
+												)}
+											</Button.Text>
+										</Button>
+									</View>
+									<View style={{ flex: 1 }}>
+										<Button
+											variant="secondary"
+											disabled={isBusy}
+											onPress={() => {
+												clearLocalPhotoError();
+												onClearPhotoError?.();
+												void takePhoto();
+											}}
+										>
+											<Button.Icon>
+												<Ionicons
+													name="camera-outline"
+													size={18}
+													color={colors.onSurface}
+												/>
+											</Button.Icon>
+											<Button.Text className="uppercase">
+												{t('profile.avatarPhotoCamera')}
+											</Button.Text>
+										</Button>
+									</View>
+								</View>
+
+								{currentPhotoUrl ? (
+									!isConfirmingDelete ? (
+										<Button
+											variant="danger"
+											disabled={isBusy}
+											onPress={() =>
+												setIsConfirmingDelete(true)
+											}
+										>
+											<Button.Icon>
+												<Ionicons
+													name="trash-outline"
+													size={18}
+													color="white"
+												/>
+											</Button.Icon>
+											<Button.Text className="uppercase">
+												{t('profile.avatarPhotoDelete')}
+											</Button.Text>
+										</Button>
+									) : (
+										<View style={styles.confirmDeleteBox}>
+											<StyledText
+												variant="captionBold"
+												style={{ color: brand.danger }}
+											>
+												{t(
+													'profile.avatarPhotoDeleteConfirm',
+												)}
+											</StyledText>
+											<View
+												style={
+													styles.confirmDeleteButtons
+												}
+											>
+												<View style={{ flex: 1 }}>
+													<Button
+														variant="danger"
+														disabled={isBusy}
+														onPress={
+															handleConfirmDeletePhoto
+														}
+													>
+														<Button.Text className="text-xs uppercase">
+															{t(
+																'profile.avatarPhotoDeleteYes',
+															)}
+														</Button.Text>
+													</Button>
+												</View>
+												<View style={{ flex: 1 }}>
+													<Button
+														variant="nothing"
+														disabled={isBusy}
+														onPress={() =>
+															setIsConfirmingDelete(
+																false,
+															)
+														}
+													>
+														<Button.Text className="text-xs uppercase">
+															{t(
+																'profile.avatarPhotoDeleteNo',
+															)}
+														</Button.Text>
+													</Button>
+												</View>
+											</View>
+										</View>
+									)
+								) : null}
+
+								{photoWarning ? (
+									<View style={styles.warningBanner}>
+										<Ionicons
+											name="information-circle-outline"
+											size={18}
+											color={colors.onSurface}
+										/>
+										<StyledText
+											variant="caption"
+											style={{ flex: 1 }}
+										>
+											{photoWarning}
+										</StyledText>
+									</View>
+								) : null}
+
+								{displayedPhotoError ? (
+									<View
+										accessibilityRole="alert"
+										style={styles.errorBanner}
+									>
+										<Ionicons
+											name="alert-circle-outline"
+											size={18}
+											color={brand.danger}
+										/>
+										<StyledText
+											variant="captionBold"
+											style={{
+												flex: 1,
+												color: brand.danger,
+											}}
+										>
+											{displayedPhotoError}
+										</StyledText>
+									</View>
+								) : null}
+							</View>
+						) : (
+							<>
+								{/* Vista Previa y Botón Aleatorio */}
+								<View style={styles.previewBlock}>
+									<Avatar
+										config={localConfig}
+										size="xl"
+										showShadow
+										shape="circle"
+										shadowOffset={2}
 									/>
-								</Button.Icon>
-								<Button.Text className="uppercase">
-									{t('avatar.random')}
-								</Button.Text>
-							</Button>
-						</View>
+
+									<Button onPress={handleRandomize}>
+										<Button.Icon>
+											<Ionicons
+												name="shuffle"
+												size={18}
+												color="white"
+											/>
+										</Button.Icon>
+										<Button.Text className="uppercase">
+											{t('avatar.random')}
+										</Button.Text>
+									</Button>
+
+									{currentPhotoUrl ? (
+										<View style={styles.priorityDivider}>
+											<View style={styles.warningBanner}>
+												<Ionicons
+													name="information-circle-outline"
+													size={18}
+													color={colors.onSurface}
+												/>
+												<StyledText
+													variant="caption"
+													style={{ flex: 1 }}
+												>
+													{t(
+														'profile.avatarPhotoPriorityNotice',
+													)}
+												</StyledText>
+											</View>
+										</View>
+									) : null}
+								</View>
 
 						{/* Pestañas de Partes */}
 						<ScrollView
@@ -419,23 +824,49 @@ export default function AvatarEditor({
 						))}
 							</View>
 					)}
+							</>
+						)}
 					</ScrollView>
 
 					{/* Botones de Acción */}
 					<View style={styles.actionRow}>
 						<View style={styles.actionButtonLeft}>
-							<Button variant="nothing" onPress={onClose}>
+							<Button
+								variant="nothing"
+								disabled={isBusy}
+								onPress={handleClose}
+							>
 								<Button.Text className="uppercase">
 									{t('common.cancel')}
 								</Button.Text>
 							</Button>
 						</View>
 						<View style={styles.actionButton}>
-							<Button variant="primary" onPress={handleSave}>
-								<Button.Text className="uppercase">
-									{t('common.save')}
-								</Button.Text>
-							</Button>
+							{activeTab === 'photo' ? (
+								<Button
+									variant="primary"
+									disabled={!previewUri || isBusy}
+									onPress={handleSavePhoto}
+								>
+									{isBusy ? (
+										<Button.Icon>
+											<ActivityIndicator
+												size="small"
+												color="white"
+											/>
+										</Button.Icon>
+									) : null}
+									<Button.Text className="uppercase">
+										{photoSaveLabel}
+									</Button.Text>
+								</Button>
+							) : (
+								<Button variant="primary" onPress={handleSave}>
+									<Button.Text className="uppercase">
+										{t('common.save')}
+									</Button.Text>
+								</Button>
+							)}
 						</View>
 					</View>
 				</>
@@ -453,6 +884,138 @@ const createStyles = (c: ThemeColors) =>
 			gap: spacing.sp5,
 			paddingBottom: spacing.sp6,
 			paddingTop: spacing.sp2,
+		},
+		modeSwitcher: {
+			flexDirection: 'row',
+			gap: spacing.sp2,
+			borderRadius: 20,
+			borderWidth: 1,
+			borderColor: c.outlineVariant,
+			backgroundColor: c.surfaceContainer,
+			padding: spacing.sp1_5,
+			marginBottom: spacing.sp2,
+		},
+		modeTab: {
+			flex: 1,
+			flexDirection: 'row',
+			alignItems: 'center',
+			justifyContent: 'center',
+			gap: spacing.sp1_5,
+			borderRadius: 9999,
+			borderWidth: 2,
+			borderColor: c.outline,
+			paddingVertical: spacing.sp2,
+			paddingHorizontal: spacing.sp3,
+		},
+		modeTabActive: {
+			backgroundColor: ACCENTS.primary,
+		},
+		modeTabInactive: {
+			backgroundColor: c.surface,
+		},
+		modeTabText: {
+			fontSize: 12,
+			fontWeight: '700',
+			textTransform: 'uppercase',
+		},
+		modeTabTextActive: {
+			color: ACCENTS.white,
+		},
+		modeTabTextInactive: {
+			color: c.onSurfaceVariant,
+		},
+		photoSection: {
+			gap: spacing.sp4,
+			paddingVertical: spacing.sp2,
+		},
+		photoPreviewContainer: {
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		photoPreviewFrame: {
+			width: 144,
+			height: 144,
+			borderRadius: 9999,
+			borderWidth: 4,
+			borderColor: c.outline,
+			overflow: 'hidden',
+			backgroundColor: c.surfaceContainerHigh,
+		},
+		photoPreviewImage: {
+			width: '100%',
+			height: '100%',
+		},
+		photoFallbackWrap: {
+			position: 'relative',
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		photoBusyOverlay: {
+			position: 'absolute',
+			inset: 0,
+			backgroundColor: 'rgba(0,0,0,0.5)',
+			alignItems: 'center',
+			justifyContent: 'center',
+			gap: spacing.sp1,
+		},
+		photoBusyOverlayCircle: {
+			position: 'absolute',
+			width: 128,
+			height: 128,
+			borderRadius: 9999,
+			backgroundColor: 'rgba(0,0,0,0.5)',
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		photoBusyText: {
+			color: ACCENTS.white,
+			fontSize: 12,
+			fontWeight: '700',
+		},
+		photoCopyBlock: {
+			gap: spacing.sp1,
+		},
+		photoButtonsRow: {
+			flexDirection: 'row',
+			gap: spacing.sp2,
+		},
+		confirmDeleteBox: {
+			gap: spacing.sp2,
+			borderRadius: 12,
+			borderWidth: 2,
+			borderColor: brand.danger,
+			backgroundColor: 'rgba(255, 107, 107, 0.12)',
+			padding: spacing.sp3,
+		},
+		confirmDeleteButtons: {
+			flexDirection: 'row',
+			gap: spacing.sp2,
+		},
+		warningBanner: {
+			flexDirection: 'row',
+			alignItems: 'flex-start',
+			gap: spacing.sp2,
+			borderRadius: 12,
+			borderWidth: 2,
+			borderColor: brand.brutalistYellow,
+			backgroundColor: 'rgba(255, 222, 89, 0.18)',
+			padding: spacing.sp3,
+		},
+		errorBanner: {
+			flexDirection: 'row',
+			alignItems: 'flex-start',
+			gap: spacing.sp2,
+			borderRadius: 12,
+			borderWidth: 2,
+			borderColor: brand.danger,
+			backgroundColor: 'rgba(255, 107, 107, 0.12)',
+			padding: spacing.sp3,
+		},
+		priorityDivider: {
+			width: '100%',
+			borderTopWidth: 1,
+			borderTopColor: c.outlineVariant,
+			paddingTop: spacing.sp3,
 		},
 		previewBlock: {
 			alignItems: 'center',

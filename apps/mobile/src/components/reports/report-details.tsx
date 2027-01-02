@@ -828,6 +828,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 					>
 						<Avatar
 							config={report.createdBy.avatar}
+							photoUrl={report.createdBy.avatarPhotoUrl}
 							size="md"
 							shape="circle"
 						/>
@@ -866,6 +867,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 				>
 					<Avatar
 						config={report.assignedTo.avatar}
+						photoUrl={report.assignedTo.avatarPhotoUrl}
 						size="md"
 						shape="circle"
 					/>
@@ -1074,6 +1076,10 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								{historyItem.changedBy ? (
 									<>
 										<Avatar
+											photoUrl={
+												historyItem.changedBy
+													.avatarPhotoUrl
+											}
 											config={
 												historyItem.changedBy.avatar
 											}
@@ -1161,6 +1167,7 @@ export default function ReportDetails({ report }: ReportDetailsProps) {
 								{t('reports.detail.commentBy')}
 							</StyledText>
 							<Avatar
+								photoUrl={workLog.technician.avatarPhotoUrl}
 								config={
 									typeof workLog.technician.avatar ===
 									'object'
