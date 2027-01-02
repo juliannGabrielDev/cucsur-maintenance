@@ -3,6 +3,8 @@ export const MAX_AVATAR_UPLOAD_BYTES = 2 * 1024 * 1024;
 export const AVATAR_TARGET_SIZE = 512;
 export const AVATAR_MIN_DIMENSION = 128;
 export const AVATAR_OUTPUT_QUALITY = 0.82;
+export const AVATAR_MIN_ZOOM = 1;
+export const AVATAR_MAX_ZOOM = 2.5;
 
 export const AVATAR_ALLOWED_TYPES = new Set([
 	'image/jpeg',
@@ -24,6 +26,68 @@ export const DEFAULT_AVATAR_CROP: AvatarCrop = {
 	offsetX: 0,
 	offsetY: 0,
 };
+
+export function clampAvatarCrop(crop: AvatarCrop): AvatarCrop {
+	const zoom = Number.isFinite(crop.zoom)
+		? Math.min(Math.max(crop.zoom, AVATAR_MIN_ZOOM), AVATAR_MAX_ZOOM)
+		: AVATAR_MIN_ZOOM;
+	const offsetX = Number.isFinite(crop.offsetX)
+		? Math.min(Math.max(crop.offsetX, -1), 1)
+		: 0;
+	const offsetY = Number.isFinite(crop.offsetY)
+		? Math.min(Math.max(crop.offsetY, -1), 1)
+		: 0;
+	return { zoom, offsetX, offsetY };
+}
+
+/**
+ * Single source of truth for both the circular CSS preview and the 512x512 canvas export.
+ * Guarantees the image always covers the entire square viewport (zero blank edges) and
+ * that pan/zoom offsets match identically between preview and output.
+ */
+export function computeAvatarCropGeometry(
+	naturalWidth: number,
+	naturalHeight: number,
+	crop: AvatarCrop,
+) {
+	const safe = clampAvatarCrop(crop);
+	const baseSide = Math.min(naturalWidth, naturalHeight);
+	const cropSide = baseSide / safe.zoom;
+
+	const maxShiftX = Math.max(0, (naturalWidth - cropSide) / 2);
+	const maxShiftY = Math.max(0, (naturalHeight - cropSide) / 2);
+
+	// Positive offsetX moves the image RIGHT in the preview, so the sampled source window shifts LEFT.
+	const sx = (naturalWidth - cropSide) / 2 - safe.offsetX * maxShiftX;
+	const sy = (naturalHeight - cropSide) / 2 - safe.offsetY * maxShiftY;
+
+	// Express the same window as percentage dimensions/position relative to the square viewport.
+	const widthPct = (naturalWidth / cropSide) * 100;
+	const heightPct = (naturalHeight / cropSide) * 100;
+	const leftPct = (-sx / cropSide) * 100;
+	const topPct = (-sy / cropSide) * 100;
+
+	return {
+		sx,
+		sy,
+		cropSide,
+		maxShiftX,
+		maxShiftY,
+		widthPct,
+		heightPct,
+		leftPct,
+		topPct,
+		previewStyle: {
+			position: 'absolute' as const,
+			maxWidth: 'none',
+			maxHeight: 'none',
+			width: `${widthPct}%`,
+			height: `${heightPct}%`,
+			left: `${leftPct}%`,
+			top: `${topPct}%`,
+		},
+	};
+}
 
 export function isValidAvatarPhotoUrl(url?: string | null): url is string {
 	return typeof url === 'string' && AVATAR_PHOTO_PATH_REGEX.test(url);
@@ -94,18 +158,11 @@ export async function renderOptimizedAvatarPhoto(
 		throw new Error('No se pudo inicializar el editor de imagen.');
 	}
 
-	const safeZoom = Math.min(Math.max(crop.zoom || 1, 1), 3);
-	const baseSide = Math.min(naturalWidth, naturalHeight);
-	const cropSide = baseSide / safeZoom;
-
-	const maxOffsetX = Math.max(0, (naturalWidth - cropSide) / 2);
-	const maxOffsetY = Math.max(0, (naturalHeight - cropSide) / 2);
-
-	const clampedX = Math.min(Math.max(crop.offsetX || 0, -1), 1);
-	const clampedY = Math.min(Math.max(crop.offsetY || 0, -1), 1);
-
-	const sx = (naturalWidth - cropSide) / 2 + clampedX * maxOffsetX;
-	const sy = (naturalHeight - cropSide) / 2 + clampedY * maxOffsetY;
+	const { sx, sy, cropSide } = computeAvatarCropGeometry(
+		naturalWidth,
+		naturalHeight,
+		crop,
+	);
 
 	ctx.clearRect(0, 0, AVATAR_TARGET_SIZE, AVATAR_TARGET_SIZE);
 	ctx.drawImage(

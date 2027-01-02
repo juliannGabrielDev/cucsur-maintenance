@@ -36,17 +36,37 @@
 </script>
 
 <template>
-	<div
-		v-if="photoSrc && !photoError"
-		class="relative shrink-0 overflow-hidden rounded-full border-4 border-outline bg-surface-container-high shadow-[4px_4px_0px_0px_var(--color-shadow)]"
-		:style="{ width: `${humationSize}px`, height: `${humationSize}px` }"
-	>
-		<img
-			:src="photoSrc"
-			:alt="alt || 'Foto de perfil'"
-			class="size-full object-cover"
-			@error="markError"
-		/>
-	</div>
-	<HumationAvatar v-else :config="parsedConfig" :size="humationSize" />
+	<Transition name="avatar-fade" mode="out-in">
+		<div
+			v-if="photoSrc && !photoError"
+			key="photo"
+			class="relative shrink-0 overflow-hidden rounded-full border-4 border-outline bg-surface-container-high shadow-[4px_4px_0px_0px_var(--color-shadow)]"
+			:style="{ width: `${humationSize}px`, height: `${humationSize}px` }"
+		>
+			<img
+				:src="photoSrc"
+				:alt="alt || 'Foto de perfil'"
+				class="size-full object-cover"
+				@error="markError"
+			/>
+		</div>
+		<HumationAvatar v-else key="humation" :config="parsedConfig" :size="humationSize" />
+	</Transition>
 </template>
+
+<style scoped>
+	.avatar-fade-enter-active,
+	.avatar-fade-leave-active {
+		transition: opacity 150ms ease;
+	}
+	.avatar-fade-enter-from,
+	.avatar-fade-leave-to {
+		opacity: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.avatar-fade-enter-active,
+		.avatar-fade-leave-active {
+			transition: none;
+		}
+	}
+</style>

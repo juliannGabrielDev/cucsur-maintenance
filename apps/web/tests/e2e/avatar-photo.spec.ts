@@ -116,12 +116,66 @@ test.describe('CUCSUR-AUTH-051 · Web profile photo upload', () => {
 		await expect(profileImg).toBeVisible();
 		await expect(profileImg).toHaveAttribute('src', /^blob:/);
 
-		// Re-open modal and delete photo -> falls back to Humation
+		// Re-open modal, verify Humation priority notice, and delete photo with 2-step confirmation
 		await page.getByRole('button', { name: 'Cambiar avatar' }).click();
+		await page.getByRole('button', { name: 'Avatar ilustrado' }).click();
+		await expect(page.getByText(/Tu foto de perfil tiene prioridad/)).toBeVisible();
+		await page.getByRole('button', { name: 'Foto de perfil' }).click();
 		await page.getByRole('button', { name: 'Eliminar foto' }).click();
+		await page.getByRole('button', { name: 'Sí, eliminar' }).click();
 
 		await expect.poll(() => deleteCalls).toBe(1);
 		await expect(profileImg).toHaveCount(0);
+	});
+
+	test('shows friendly Spanish message on 500 instead of Internal server error and clears stale error on close', async ({
+		page,
+		context,
+	}) => {
+		await context.addCookies([
+			{ name: 'authToken', value: 'valid-jwt', url: BASE_URL },
+			{
+				name: 'authUser',
+				value: encodeURIComponent(JSON.stringify(memberUser)),
+				url: BASE_URL,
+			},
+		]);
+
+		await page.route('**/api/notifications/**', (route) =>
+			route.fulfill({ status: 200, json: { count: 0, data: [] } }),
+		);
+		await page.route('**/api/users/me', (route) =>
+			route.fulfill({ status: 200, json: memberUser }),
+		);
+		await page.route('**/api/users/me/avatar-photo', (route) =>
+			route.fulfill({
+				status: 500,
+				json: { statusCode: 500, message: 'Internal server error' },
+			}),
+		);
+
+		await page.goto(`${BASE_URL}/member/profile`);
+		await page.getByRole('button', { name: 'Cambiar avatar' }).click();
+		await page.getByRole('button', { name: 'Foto de perfil' }).click();
+
+		const fileInput = page.locator('input[type="file"][aria-label="Seleccionar foto de perfil"]');
+		await fileInput.setInputFiles({
+			name: 'photo.png',
+			mimeType: 'image/png',
+			buffer: ONE_PIXEL_PNG,
+		});
+		await page.getByRole('button', { name: 'Guardar foto' }).click();
+
+		const alert = page.getByRole('alert');
+		await expect(alert).toBeVisible();
+		await expect(alert).toContainText('problema temporal en el servidor');
+		await expect(alert).not.toContainText(/internal server error/i);
+
+		// Close and reopen -> stale error is cleared
+		await page.getByRole('button', { name: 'Cancelar' }).click();
+		await page.getByRole('button', { name: 'Cambiar avatar' }).click();
+		await page.getByRole('button', { name: 'Foto de perfil' }).click();
+		await expect(page.getByRole('alert')).toHaveCount(0);
 	});
 
 	test('falls back to Humation avatar when photo fetch returns 404', async ({

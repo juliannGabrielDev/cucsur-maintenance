@@ -9,6 +9,7 @@
 	import { useAuthStore } from '~/stores/auth';
 	import type { ApiUser } from '~/types/api';
 	import { Role } from '~/types/domain.types';
+	import { getAvatarPhotoErrorMessage } from '~/utils/avatar-photo-error';
 	import { ROLE_CONFIG, TECHNICIAN_SPECIALTY_CONFIG, USER_STATUS_CONFIG } from '~/utils/labels';
 
 	useHead({ title: 'Mi Perfil' });
@@ -112,9 +113,12 @@
 			}
 		} catch (err: any) {
 			console.error(err);
-			avatarError.value =
-				err?.data?.message || 'No se pudo actualizar tu avatar. Intenta nuevamente.';
+			avatarError.value = getAvatarPhotoErrorMessage(err, 'avatar');
 		}
+	};
+
+	const clearPhotoError = () => {
+		photoError.value = '';
 	};
 
 	const handleAvatarPhotoUpload = async (file: File) => {
@@ -141,8 +145,7 @@
 			isAvatarModalOpen.value = false;
 		} catch (err: any) {
 			console.error(err);
-			photoError.value =
-				err?.data?.message || 'No se pudo subir tu foto de perfil. Intenta nuevamente.';
+			photoError.value = getAvatarPhotoErrorMessage(err, 'upload');
 		} finally {
 			isPhotoSaving.value = false;
 		}
@@ -169,8 +172,7 @@
 			isAvatarModalOpen.value = false;
 		} catch (err: any) {
 			console.error(err);
-			photoError.value =
-				err?.data?.message || 'No se pudo eliminar tu foto de perfil. Intenta nuevamente.';
+			photoError.value = getAvatarPhotoErrorMessage(err, 'delete');
 		} finally {
 			isPhotoSaving.value = false;
 		}
@@ -382,6 +384,17 @@
 					</div>
 				</div>
 			</header>
+
+			<div
+				v-if="avatarError"
+				role="alert"
+				class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
+			>
+				<div class="flex items-center gap-2">
+					<Icon icon="ion:alert-circle-outline" class="shrink-0" width="20" height="20" />
+					<span>{{ avatarError }}</span>
+				</div>
+			</div>
 
 			<!-- Section 1: Account Info -->
 			<section class="brutalist-section border-b-brutalist-cyan">
@@ -643,17 +656,6 @@
 				</form>
 			</section>
 
-			<div
-				v-if="avatarError"
-				role="alert"
-				class="rounded-xl border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger"
-			>
-				<div class="flex items-center gap-2">
-					<Icon icon="ion:alert-circle-outline" width="20" height="20" />
-					<span>{{ avatarError }}</span>
-				</div>
-			</div>
-
 			<!-- Avatar Selector Modal -->
 			<AvatarEditorModal
 				v-model="isAvatarModalOpen"
@@ -664,6 +666,7 @@
 				@save="handleAvatarSave"
 				@upload-photo="handleAvatarPhotoUpload"
 				@delete-photo="handleAvatarPhotoDelete"
+				@clear-photo-error="clearPhotoError"
 			/>
 		</template>
 	</div>
