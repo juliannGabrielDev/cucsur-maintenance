@@ -488,7 +488,7 @@
 							@click="navigateTo(`/head/users/${user.id}`)"
 						>
 							<td>
-								<UserAvatar :avatar="user.avatar" class="shadow-none" />
+								<UserAvatar :avatar="user.avatar" :photo-url="user.avatarPhotoUrl" class="shadow-none" />
 							</td>
 							<td class="font-bold">{{ user.name }}</td>
 							<td>{{ user.email }}</td>

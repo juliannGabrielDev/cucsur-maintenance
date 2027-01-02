@@ -606,6 +606,7 @@
 					<div v-if="department?.head" class="flex items-center gap-3">
 						<UserAvatar
 							:avatar="department.head.avatar"
+							:photo-url="department.head.avatarPhotoUrl"
 							size="md"
 							class="border shadow-none"
 						/>
@@ -817,6 +818,7 @@
 							<div class="flex min-w-0 items-center gap-3">
 								<UserAvatar
 									:avatar="selectedHead.avatar"
+									:photo-url="selectedHead.avatarPhotoUrl"
 									size="md"
 									class="border shadow-none"
 								/>
@@ -1709,7 +1711,7 @@
 							"
 						>
 							<td>
-								<UserAvatar :avatar="member.avatar" class="shadow-none" />
+								<UserAvatar :avatar="member.avatar" :photo-url="member.avatarPhotoUrl" class="shadow-none" />
 							</td>
 							<td class="font-bold">{{ member.name }}</td>
 							<td>

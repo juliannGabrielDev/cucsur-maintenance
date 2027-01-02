@@ -56,6 +56,7 @@
 				<div v-if="department.head" class="dept-card__head">
 					<UserAvatar
 						:avatar="department.head.avatar"
+						:photo-url="department.head.avatarPhotoUrl"
 						size="md"
 						class="dept-card__avatar"
 					/>

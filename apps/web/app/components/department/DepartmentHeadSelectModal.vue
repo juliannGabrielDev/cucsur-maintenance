@@ -168,7 +168,7 @@
 					@click="tempSelectedHead = head"
 				>
 					<div class="flex items-center gap-3">
-						<UserAvatar :avatar="head.avatar" size="md" class="shadow-none" />
+						<UserAvatar :avatar="head.avatar" :photo-url="head.avatarPhotoUrl" size="md" class="shadow-none" />
 						<div>
 							<p class="font-sans font-bold text-on-surface">
 								{{ head.name }}

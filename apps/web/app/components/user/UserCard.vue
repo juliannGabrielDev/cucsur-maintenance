@@ -56,7 +56,7 @@
 		<div class="user-card__body">
 			<header class="user-card__header">
 				<div class="user-card__identity">
-					<UserAvatar :avatar="user.avatar" class="user-card__avatar" />
+					<UserAvatar :avatar="user.avatar" :photo-url="user.avatarPhotoUrl" class="user-card__avatar" />
 					<div class="user-card__identity-info">
 						<h3 class="user-card__name">{{ user.name }}</h3>
 						<p class="user-card__email">{{ user.email }}</p>

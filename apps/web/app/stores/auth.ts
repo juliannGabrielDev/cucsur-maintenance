@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { clearAvatarPhotoCache } from '~/composables/useAvatarPhoto';
 import type { ApiUser } from '~/types/users.types';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -37,6 +38,10 @@ export const useAuthStore = defineStore('auth', () => {
 
 		tokenCookie.value = null;
 		userCookie.value = null;
+
+		if (import.meta.client) {
+			clearAvatarPhotoCache();
+		}
 	}
 
 	return {
